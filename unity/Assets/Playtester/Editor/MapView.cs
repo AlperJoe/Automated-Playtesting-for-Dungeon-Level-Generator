@@ -1,37 +1,106 @@
 // Part 5 in Unity, the map: draws a level from the game definition alone.
 // Every object is drawn from its Look (colour and shape), so this file has no
 // game-specific code. It is the Unity version of src/ui/map_view.cpp.
+//
+// On top of the level it can show marks: tiles a check found (red outlines),
+// a measured path (dots), an object the designer points at (its tiles light
+// up and pulse), the hero in the play preview, and short texts that rise from
+// a tile and fade ("-8 HP"). The map repaints itself only while something
+// moves, so the window is idle otherwise.
 
 using System.Collections.Generic;
 using Playtester.Core;
+using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace Playtester.Editor
 {
+    // Extra things drawn on top of the map.
+    public class MapMarks
+    {
+        public List<int> Bad = new List<int>();    // tiles of a failed check, outlined in red
+        public List<int> Path = new List<int>();   // a measured path, drawn as small dots
+        public int Highlight = -1;                 // an object whose tiles light up, or -1
+        public int Hero = -1;                      // the hero's tile in the play preview, or -1
+        public bool[] Removed;                     // things already removed in the play preview
+    }
+
     public class MapView : VisualElement
     {
         static readonly Color Grid = new Color32(45, 52, 72, 255);
         static readonly Color Bad = new Color32(229, 83, 75, 255);
+        static readonly Color PathDot = new Color32(241, 235, 221, 150);
+        static readonly Color HeroRing = new Color32(241, 235, 221, 255);
+        static readonly Color Dim = new Color32(18, 22, 31, 150);
         static readonly Color EdgeOfDarkTile = new Color32(107, 113, 132, 190);
+        const double PopupSeconds = 1.1;
 
         GameDefinition game;
         Level level;
-        List<int> bad = new List<int>();
+        MapMarks marks = new MapMarks();
+        List<Popup> popups = new List<Popup>();
+
+        readonly VisualElement popupLayer;
+        readonly List<Label> popupLabels = new List<Label>();
+        readonly Label emptyLabel;
+        readonly IVisualElementScheduledItem animation;
+
+        // The layout of the last frame: where tile (x0, y0) starts and how big a tile is.
+        Vector2 origin;
+        float cell;
+        int x0, y0, x1, y1;
 
         public MapView()
         {
+            AddToClassList("pt-map");
             style.flexGrow = 1;
             generateVisualContent += Draw;
+
+            emptyLabel = new Label("No level yet.");
+            emptyLabel.AddToClassList("pt-map__empty");
+            emptyLabel.pickingMode = PickingMode.Ignore;
+            Add(emptyLabel);
+
+            popupLayer = new VisualElement { pickingMode = PickingMode.Ignore };
+            popupLayer.style.position = Position.Absolute;
+            popupLayer.style.left = popupLayer.style.top = 0;
+            popupLayer.style.right = popupLayer.style.bottom = 0;
+            Add(popupLayer);
+
+            animation = schedule.Execute(Tick).Every(16);
+            animation.Pause();
         }
 
-        // Shows a level. `badCells` are outlined in red (tiles a check found).
-        public void Show(GameDefinition game, Level level, List<int> badCells)
+        // Shows a level with its marks. `popups` is the play preview's list;
+        // the map reads it and leaves it alone.
+        public void Show(GameDefinition game, Level level, MapMarks marks, List<Popup> popups)
         {
             this.game = game;
             this.level = level;
-            bad = badCells ?? new List<int>();
+            this.marks = marks ?? new MapMarks();
+            this.popups = popups ?? new List<Popup>();
+            emptyLabel.style.display = level == null || level.Empty ? DisplayStyle.Flex : DisplayStyle.None;
             MarkDirtyRepaint();
+            UpdatePopups();
+            if (Animating()) animation.Resume();
+        }
+
+        static double Now => EditorApplication.timeSinceStartup;
+
+        bool Animating()
+        {
+            if (marks.Highlight >= 0) return true;
+            foreach (Popup p in popups)
+                if (Now - p.Start < PopupSeconds) return true;
+            return false;
+        }
+
+        void Tick()
+        {
+            MarkDirtyRepaint();
+            UpdatePopups();
+            if (!Animating()) animation.Pause();
         }
 
         public static Color ColorOf(uint rgb, float alpha = 1f)
@@ -39,24 +108,33 @@ namespace Playtester.Editor
             return new Color(((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f, alpha);
         }
 
+        bool ComputeLayout()
+        {
+            if (game == null || level == null || level.Empty) return false;
+            Rect area = contentRect;
+            if (area.width <= 0 || area.height <= 0) return false;
+            // The empty border around the level is cropped, then the map is centred.
+            ContentBounds(level, out x0, out y0, out x1, out y1);
+            int cols = x1 - x0 + 1, rows = y1 - y0 + 1;
+            cell = Mathf.Max(2f, Mathf.Floor(Mathf.Min(area.width / cols, area.height / rows)));
+            origin = new Vector2(Mathf.Floor(area.x + (area.width - cell * cols) * 0.5f),
+                                 Mathf.Floor(area.y + (area.height - cell * rows) * 0.5f));
+            return true;
+        }
+
+        Vector2 TileMin(int i) => new Vector2(origin.x + (i % level.Width - x0) * cell, origin.y + (i / level.Width - y0) * cell);
+        Vector2 TileMid(int i) => TileMin(i) + new Vector2(cell * 0.5f, cell * 0.5f);
+        bool IsRemoved(int i) => marks.Removed != null && i < marks.Removed.Length && marks.Removed[i];
+
         void Draw(MeshGenerationContext ctx)
         {
-            if (game == null || level == null || level.Empty) return;
-            Rect area = contentRect;
-
-            // The empty border around the level is cropped, then the map is centred.
-            ContentBounds(level, out int x0, out int y0, out int x1, out int y1);
-            int cols = x1 - x0 + 1, rows = y1 - y0 + 1;
-            float cell = Mathf.Max(2f, Mathf.Floor(Mathf.Min(area.width / cols, area.height / rows)));
-            var origin = new Vector2(Mathf.Floor(area.x + (area.width - cell * cols) * 0.5f),
-                                     Mathf.Floor(area.y + (area.height - cell * rows) * 0.5f));
-            Vector2 TileMin(int i) => new Vector2(origin.x + (i % level.Width - x0) * cell,
-                                                  origin.y + (i / level.Width - y0) * cell);
-            Vector2 TileMid(int i) => TileMin(i) + new Vector2(cell * 0.5f, cell * 0.5f);
-
+            if (!ComputeLayout()) return;
             Painter2D p = ctx.painter2D;
+            int cols = x1 - x0 + 1, rows = y1 - y0 + 1;
+            bool highlighting = marks.Highlight >= 0;
 
-            // Ground first, then the things on top.
+            // Ground first, then the measured path, then the things, so the
+            // path's dots never cover an object.
             for (int y = y0; y <= y1; ++y)
                 for (int x = x0; x <= x1; ++x)
                 {
@@ -72,24 +150,85 @@ namespace Playtester.Editor
                         Line(p, new Vector2(a.x, a.y + cell - 0.5f), new Vector2(a.x + cell, a.y + cell - 0.5f), Grid, 1f);
                     }
                 }
+            for (int k = 1; k + 1 < marks.Path.Count; ++k)   // without its two ends
+                Circle(p, TileMid(marks.Path[k]), Mathf.Max(1.5f, cell * 0.09f), PathDot);
+
+            // While an object is highlighted, everything else steps back.
+            if (highlighting)
+                FillRect(p, origin, origin + new Vector2(cell * cols, cell * rows), Dim);
+            float pulse = 0.65f + 0.35f * Mathf.Sin((float)Now * 5f);
             for (int y = y0; y <= y1; ++y)
                 for (int x = x0; x <= x1; ++x)
                 {
                     int i = level.Cell(x, y);
+                    bool litGround = highlighting && level.Ground[i] == marks.Highlight;
                     int t = level.Thing[i];
-                    if (t >= 0) DrawIcon(p, game.Objects[t].Look, TileMid(i), cell * 0.32f, 1f);
+                    bool litThing = highlighting && t == marks.Highlight && !IsRemoved(i);
+                    Vector2 a = TileMin(i);
+                    if (litGround)   // redraw the tile on top of the dimming
+                        FillRect(p, a, a + new Vector2(cell, cell), ColorOf(game.Objects[level.Ground[i]].Look.Color));
+                    if (t >= 0 && !IsRemoved(i))
+                    {
+                        float alpha = highlighting && !litThing ? 110f / 255f : 1f;
+                        DrawIcon(p, game.Objects[t].Look, TileMid(i), cell * 0.32f, alpha);
+                    }
+                    if (litGround || litThing)
+                        StrokeRect(p, a + new Vector2(1.5f, 1.5f), a + new Vector2(cell - 1.5f, cell - 1.5f),
+                                   Palette.WithAlpha(HeroRing, pulse), Mathf.Max(1.5f, cell * 0.06f));
                 }
 
-            foreach (int i in bad)
+            foreach (int i in marks.Bad)
             {
                 if (i < 0 || i >= level.Width * level.Height) continue;
                 Vector2 a = TileMin(i);
                 StrokeRect(p, a + Vector2.one, a + new Vector2(cell - 1, cell - 1), Bad, Mathf.Max(2f, cell * 0.08f));
             }
+            if (marks.Hero >= 0)
+            {
+                Vector2 c = TileMid(marks.Hero);
+                Look look = new Look(0xA8F0A0, Shape.Circle);
+                foreach (ObjectDef o in game.Objects)
+                    if (o.Category == Category.MainCharacter && o.Layer == Layer.None) { look = o.Look; break; }
+                Circle(p, c, cell * 0.38f, HeroRing);
+                DrawIcon(p, look, c, cell * 0.3f, 1f);
+            }
         }
 
-        // One object's icon, centred on c with half-size r. The panel will use
-        // the same icons, so the panel and the map read as one language.
+        // The rising texts are labels on top of the map, moved and faded each frame.
+        void UpdatePopups()
+        {
+            int shown = 0;
+            if (ComputeLayout())
+            {
+                foreach (Popup pop in popups)
+                {
+                    float age = (float)((Now - pop.Start) / PopupSeconds);
+                    if (age < 0f || age >= 1f || pop.Cell < 0) continue;
+                    if (shown == popupLabels.Count)
+                    {
+                        var made = new Label { pickingMode = PickingMode.Ignore };
+                        made.AddToClassList("pt-popup");
+                        popupLabels.Add(made);
+                        popupLayer.Add(made);
+                    }
+                    Label label = popupLabels[shown++];
+                    const float width = 160f;
+                    float size = Mathf.Max(13f, cell * 0.42f);
+                    Vector2 c = TileMid(pop.Cell);
+                    label.text = pop.Text;
+                    label.style.display = DisplayStyle.Flex;
+                    label.style.fontSize = size;
+                    label.style.width = width;
+                    label.style.left = c.x - width * 0.5f;
+                    label.style.top = c.y - cell * 0.55f - cell * 0.6f * age - size * 0.7f;
+                    label.style.color = Palette.WithAlpha(pop.Color, 1f - age * age);
+                }
+            }
+            for (int i = shown; i < popupLabels.Count; ++i) popupLabels[i].style.display = DisplayStyle.None;
+        }
+
+        // One object's icon, centred on c with half-size r. The panel uses the
+        // same icons, so the panel and the map read as one language.
         public static void DrawIcon(Painter2D p, Look look, Vector2 c, float r, float alpha)
         {
             Color col = ColorOf(look.Color, alpha);
