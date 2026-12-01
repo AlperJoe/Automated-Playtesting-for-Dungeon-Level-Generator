@@ -5,12 +5,15 @@
 //
 // It sets itself up in whatever scene is open, so no scene file is needed.
 // When the window wrote no play session, it does nothing and the scene plays
-// as usual. It uses the same C# rules as the window's play preview, so what
-// the designer tested is what is played here. The look follows the window's
-// map: every object is drawn from its Look, and there is no game-specific
-// code. A game-like look comes later.
+// as usual. It uses the same C# rules as the window's Scout, so what the
+// designer tested is what is played here.
 //
-// Keys: the arrow keys or W, A, S, D move; R starts the level (or the run) again.
+// The look is the window's (Vanguard): ink, bone, blood and brass, the board
+// in a thick ink frame with a red shadow beside it, and the same two fonts
+// (Big Shoulders Stencil and Big Shoulders, loaded from Resources). Every
+// object is drawn from its Look, so there is no game-specific code.
+//
+// Keys: the arrow keys or W, A, S, D move; R restarts the level (or the run).
 
 using System.Collections.Generic;
 using Playtester.Core;
@@ -20,16 +23,20 @@ namespace Playtester.Runtime
 {
     public class LevelGame : MonoBehaviour
     {
-        // The tool's colours, the same as in the window (src/ui/ui_style.hpp).
-        static readonly Color Canvas = new Color32(0x16, 0x1B, 0x27, 255);
-        static readonly Color Grid = new Color32(45, 52, 72, 255);
-        static readonly Color Frame = new Color32(0x23, 0x2A, 0x3C, 255);
-        static readonly Color Text = new Color32(0xF1, 0xEB, 0xDD, 255);
-        static readonly Color Muted = new Color32(0x9A, 0xA0, 0xAE, 255);
+        // The Vanguard colours, the same as in the window (Editor/Theme.cs).
+        static readonly Color Canvas = new Color32(0x12, 0x10, 0x16, 255);    // ink
+        static readonly Color InkDeep = new Color32(0x0A, 0x09, 0x0C, 255);   // the board's frame
+        static readonly Color Grid = new Color32(42, 48, 66, 255);
+        static readonly Color Frame = new Color32(0x2A, 0x24, 0x2B, 255);     // an empty bar
+        static readonly Color Text = new Color32(0xED, 0xE3, 0xCF, 255);      // bone
+        static readonly Color Muted = new Color32(0xB5, 0xAA, 0x9C, 255);
         static readonly Color Good = new Color32(0x7C, 0xC5, 0x76, 255);
-        static readonly Color Warn = new Color32(0xF2, 0xB0, 0x4A, 255);
-        static readonly Color Bad = new Color32(0xE5, 0x53, 0x4B, 255);
-        static readonly Color HeroRing = new Color32(241, 235, 221, 255);
+        static readonly Color Brass = new Color32(0xD9, 0xA4, 0x41, 255);
+        static readonly Color Blood = new Color32(0xC8, 0x35, 0x2B, 255);
+        static readonly Color HeroRing = new Color32(0xED, 0xE3, 0xCF, 255);
+
+        // The board's frame and its red shadow, in tiles.
+        const float FrameTiles = 0.14f, ShadowTiles = 0.24f;
 
         // Sizes in tiles, as in the window's map.
         const float ThingRadius = 0.32f, HeroRingRadius = 0.38f, HeroRadius = 0.3f;
@@ -66,7 +73,7 @@ namespace Playtester.Runtime
         }
         readonly List<FloatingText> floating = new List<FloatingText>();
 
-        GUIStyle titleStyle, labelStyle, valueStyle, bigStyle, popupStyle;
+        GUIStyle titleStyle, labelStyle, valueStyle, bigStyle, popupStyle, tagStyle;
         float styleUnit = -1f;
 
         // Runs after the first scene is loaded in Play mode. It starts the game
@@ -76,11 +83,11 @@ namespace Playtester.Runtime
         {
             PlaySession s = PlaySession.Read();
             if (s == null) return;
-            var go = new GameObject("Playtester Game");
+            var go = new GameObject("Vanguard Game");
             go.AddComponent<LevelGame>().session = s;
             Debug.Log(s.Roguelite
-                ? "Playtester: playing the run of " + s.Levels.Length + " levels from the window."
-                : "Playtester: playing the level from the window.");
+                ? "Vanguard: playing the run of " + s.Levels.Length + " levels from the window."
+                : "Vanguard: playing the level from the window.");
         }
 
         bool Roguelite => session != null && session.Roguelite && levels.Count > 1;
@@ -90,7 +97,7 @@ namespace Playtester.Runtime
             if (session == null || !session.Rebuild(out game, out levels, out seeds, out problem))
             {
                 if (string.IsNullOrEmpty(problem)) problem = "There is no level to play.";
-                Debug.LogWarning("Playtester: " + problem);
+                Debug.LogWarning("Vanguard: " + problem);
                 return;
             }
             shapes = new ShapeSprites();
@@ -134,6 +141,13 @@ namespace Playtester.Runtime
             board = new GameObject("Board").transform;
             board.SetParent(transform, false);
             things = new SpriteRenderer[level.Width * level.Height];
+
+            // The red shadow and the ink frame behind the tiles, like a poster on a wall.
+            int cols = x1 - x0 + 1, rows = y1 - y0 + 1;
+            var middle = new Vector3((cols - 1) / 2f, -(rows - 1) / 2f, 0f);
+            var size = new Vector3(cols + 2f * FrameTiles, rows + 2f * FrameTiles, 1f);
+            AddSprite("Shadow", Shape.Fill, Blood, middle + new Vector3(ShadowTiles, -ShadowTiles, 0f), 1f, -2).transform.localScale = size;
+            AddSprite("Frame", Shape.Fill, InkDeep, middle, 1f, -1).transform.localScale = size;
 
             for (int y = y0; y <= y1; ++y)
                 for (int x = x0; x <= x1; ++x)
@@ -270,7 +284,7 @@ namespace Playtester.Runtime
                     {
                         World = TileCentre(e.Cell),
                         Text = (e.Change > 0 ? "+" : "") + e.Change + " " + game.Stats[e.Stat].Label,
-                        Color = e.Change < 0 ? Bad : Good,
+                        Color = e.Change < 0 ? Blood : Good,
                         Start = Time.time,
                     });
                 if (state.Result != PlayResult.Playing) endText = WithoutResult(e.Text);
@@ -292,7 +306,7 @@ namespace Playtester.Runtime
             Camera cam = Camera.main;
             if (cam == null)
             {
-                var go = new GameObject("Playtester Camera") { tag = "MainCamera" };
+                var go = new GameObject("Vanguard Camera") { tag = "MainCamera" };
                 cam = go.AddComponent<Camera>();
             }
             int cols = x1 - x0 + 1, rows = y1 - y0 + 1;
@@ -315,80 +329,80 @@ namespace Playtester.Runtime
             if (state == null)
             {
                 if (!string.IsNullOrEmpty(problem))
-                    GUI.Label(new Rect(u, u, Screen.width - 2 * u, 4 * u), "Playtester: " + problem, labelStyle);
+                    GUI.Label(new Rect(u, u, Screen.width - 2 * u, 4 * u), "Vanguard: " + problem, labelStyle);
                 return;
             }
 
-            // The game's name (and the level of the run), then one line of stats.
-            float x = u, y = u * 0.7f;
-            float afterName = Label(x, y, game.Name, titleStyle, Text, u * 0.8f);
+            // The game's name, the level's name (and which level of the run),
+            // then one line of stats.
+            float x = u, y = u * 0.6f;
+            float afterName = Label(x, y, game.Name.ToUpperInvariant(), titleStyle, Text, u * 0.7f);
+            afterName = Label(afterName, y + u * 0.35f, LevelNames.For((ulong)seeds[levelIndex]), labelStyle, Muted, u * 0.7f);
             if (Roguelite)
-                Label(afterName, y + u * 0.2f, "Level " + (levelIndex + 1) + " of " + levels.Count, labelStyle, Muted, 0f);
-            y += u * 1.8f;
+                Tag(afterName, y + u * 0.3f, "Level " + (levelIndex + 1) + " of " + levels.Count, u);
+            y += u * 2f;
             for (int i = 0; i < game.Stats.Count && i < state.Stats.Count; ++i)
             {
                 if (IsLimitOfAnother(i)) continue;   // shown as the end of another stat's bar
                 Stat stat = game.Stats[i];
-                x = Label(x, y, stat.Label, labelStyle, Muted, u * 0.4f);
+                x = Label(x, y, stat.Label.ToUpperInvariant(), labelStyle, Muted, u * 0.4f);
                 int max = game.StatIndex(stat.MaxStat);
                 if (max >= 0 && max < state.Stats.Count)
                 {
                     float w = u * 8f, h = u * 0.55f;
                     float f = state.Stats[max] > 0 ? Mathf.Clamp01((float)state.Stats[i] / state.Stats[max]) : 0f;
-                    Color col = f > 0.5f ? Good : (f > 0.25f ? Warn : Bad);
+                    Color col = f > 0.5f ? Good : (f > 0.25f ? Brass : Blood);
                     var bar = new Rect(x, y + (u * 1.2f - h) / 2f, w, h);
                     Fill(bar, Frame);
                     if (f > 0f) Fill(new Rect(bar.x, bar.y, w * f, h), col);
                     x += w + u * 0.4f;
-                    x = Label(x, y, state.Stats[i] + " / " + state.Stats[max], valueStyle, Text, u * 1.2f);
+                    x = Label(x, y - u * 0.15f, state.Stats[i] + " / " + state.Stats[max], valueStyle, Text, u * 1.2f);
                 }
                 else
                 {
-                    x = Label(x, y, state.Stats[i].ToString(), valueStyle, Text, u * 1.2f);
+                    x = Label(x, y - u * 0.15f, state.Stats[i].ToString(), valueStyle, Text, u * 1.2f);
                 }
             }
             Label(x, y, "Turn " + state.Turn, labelStyle, Muted, 0f);
 
-            // The end of the level (or run), in the middle of the screen.
+            // The end of the level (or run): a dark band across the middle
+            // of the screen with a red line above it and big stencil words.
             if (state.Result != PlayResult.Playing)
             {
                 bool won = state.Result == PlayResult.Won;
-                float top = Screen.height * 0.38f;
-                string big, line, again;
+                float top = Screen.height * 0.36f;
+                string big, line, again = "Press R to restart.";
                 if (!Roguelite)
                 {
-                    big = won ? "Won" : "Lost";
+                    big = won ? "WON" : "LOST";
                     line = endText;
-                    again = "Press R to play again";
                 }
                 else if (!won)
                 {
-                    big = "Run over";
+                    big = "RUN OVER";
                     line = endText + " Level " + (levelIndex + 1) + " of " + levels.Count + ".";
-                    again = "Press R to start the run again";
                 }
                 else if (HasNextLevel)
                 {
-                    big = "Level " + (levelIndex + 1) + " cleared";
-                    line = "Level " + (levelIndex + 2) + " is next.";
+                    big = "LEVEL " + (levelIndex + 1) + " CLEARED";
+                    line = "Level " + (levelIndex + 2) + " of " + levels.Count + " is next.";
                     again = "";
                 }
                 else
                 {
-                    big = "Run complete";
+                    big = "RUN COMPLETE";
                     line = "All " + levels.Count + " levels cleared.";
-                    again = "Press R to play the run again";
                 }
-                Centered(top, big, bigStyle, won ? Good : Bad);
-                Centered(top + u * 2.6f, line, labelStyle, Text);
-                if (again.Length > 0) Centered(top + u * 4f, again, labelStyle, Muted);
+                float bandTop = top - u * 0.8f, bandHeight = u * 6.6f;
+                Fill(new Rect(0f, bandTop, Screen.width, bandHeight), new Color(Canvas.r, Canvas.g, Canvas.b, 0.9f));
+                Fill(new Rect(0f, bandTop, Screen.width, Mathf.Max(3f, u * 0.25f)), Blood);
+                Centered(top, big, bigStyle, won ? Brass : Blood);
+                Centered(top + u * 3.1f, line, labelStyle, Text);
+                if (again.Length > 0) Centered(top + u * 4.4f, again, labelStyle, Muted);
             }
             else
             {
-                Centered(Screen.height - u * 1.8f,
-                         Roguelite ? "Arrow keys or W, A, S, D to move.  R starts the run again."
-                                   : "Arrow keys or W, A, S, D to move.  R starts again.",
-                         labelStyle, Muted);
+                Centered(Screen.height - u * 1.8f, "Arrow keys or W, A, S, D to move.  R to restart.", labelStyle, Muted);
             }
 
             // "-8 HP" rises from the tile and fades.
@@ -428,15 +442,55 @@ namespace Playtester.Runtime
             return false;
         }
 
+        // The window's fonts, from Resources/VanguardFonts. The weight is in
+        // each font, so the styles ask for no bold. Without the files, Unity's
+        // own font is used in bold.
+        static Font stencil, stencilBold, plain, heavy;
+
+        static void LoadFonts()
+        {
+            if (plain != null) return;
+            stencil = Resources.Load<Font>("VanguardFonts/BigShouldersStencil-Black");
+            stencilBold = Resources.Load<Font>("VanguardFonts/BigShouldersStencil-Bold");
+            plain = Resources.Load<Font>("VanguardFonts/BigShoulders-Bold");
+            heavy = Resources.Load<Font>("VanguardFonts/BigShoulders-ExtraBold");
+        }
+
+        static GUIStyle Style(Font font, float size, bool wrap = false)
+        {
+            return new GUIStyle(GUI.skin.label)
+            {
+                font = font,
+                fontSize = Mathf.RoundToInt(size),
+                fontStyle = font != null ? FontStyle.Normal : FontStyle.Bold,
+                wordWrap = wrap,
+            };
+        }
+
         void MakeStyles(float u)
         {
             if (Mathf.Approximately(u, styleUnit) && titleStyle != null) return;
             styleUnit = u;
-            titleStyle = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(u * 1.3f), fontStyle = FontStyle.Bold };
-            labelStyle = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(u), wordWrap = false };
-            valueStyle = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(u), fontStyle = FontStyle.Bold };
-            bigStyle = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(u * 2.4f), fontStyle = FontStyle.Bold };
-            popupStyle = new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold };
+            LoadFonts();
+            titleStyle = Style(stencil, u * 1.6f);
+            labelStyle = Style(heavy, u * 1.05f);
+            valueStyle = Style(stencil, u * 1.4f);
+            bigStyle = Style(stencil, u * 3.2f);
+            popupStyle = Style(stencilBold, u);
+            tagStyle = Style(heavy, u * 0.95f);
+        }
+
+        // A brass tag with dark words, like the one on the window's poster.
+        float Tag(float x, float y, string text, float u)
+        {
+            Vector2 size = tagStyle.CalcSize(new GUIContent(text));
+            float pad = u * 0.35f;
+            Fill(new Rect(x, y, size.x + 2f * pad, size.y), Brass);
+            Color old = tagStyle.normal.textColor;
+            tagStyle.normal.textColor = Canvas;
+            GUI.Label(new Rect(x + pad, y, size.x + 2f, size.y), text, tagStyle);
+            tagStyle.normal.textColor = old;
+            return x + size.x + 2f * pad;
         }
 
         // Draws a text and returns where the next one starts.
