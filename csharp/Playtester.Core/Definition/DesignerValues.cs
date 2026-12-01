@@ -42,8 +42,7 @@ namespace Playtester.Core
         public static int Apply(GameDefinition game, IEnumerable<ValueEntry> entries)
         {
             if (entries == null) return 0;
-            var byPath = new Dictionary<string, Param>();
-            foreach (var (path, p) in Editable(game)) byPath[path] = p;
+            Dictionary<string, Param> byPath = ByPath(game);
 
             int used = 0;
             foreach (ValueEntry e in entries)
@@ -79,21 +78,48 @@ namespace Playtester.Core
 
         static int Clamp(int v, int lo, int hi) => v < lo ? lo : (v > hi ? hi : v);
 
+        // Where a value lives, as a path (see ValueEntry).
+        public static string ObjectPath(ObjectDef o, Param p) => "object/" + o.Id + "/" + p.Id;
+        public static string CheckPath(Check c, Param p) => "check/" + c.Id + "/" + p.Id;
+        public static string GeneratorPath(Param p) => "generator/" + p.Id;
+
+        // Every value the designer can change, by its path. The window uses it
+        // to find a value's default in a fresh copy of the game.
+        public static Dictionary<string, Param> ByPath(GameDefinition game)
+        {
+            var map = new Dictionary<string, Param>();
+            foreach (var (path, p) in Editable(game)) map[path] = p;
+            return map;
+        }
+
+        // True when two params hold the same value. A random amount compares
+        // its range, a fixed one its number.
+        public static bool SameValue(Param a, Param b)
+        {
+            if (a == null || b == null) return a == b;
+            if (a.Type == ParamType.Amount)
+            {
+                if (a.Random != b.Random) return false;
+                return a.Random ? a.Lo == b.Lo && a.Hi == b.Hi : a.Value == b.Value;
+            }
+            return a.Value == b.Value;
+        }
+
         // The designer's values with their paths, in definition order.
         static IEnumerable<(string, Param)> Editable(GameDefinition game)
         {
             foreach (ObjectDef o in game.Objects)
             {
                 foreach (Param p in o.Properties)
-                    if (p.Editable) yield return ("object/" + o.Id + "/" + p.Id, p);
+                    if (p.Editable) yield return (ObjectPath(o, p), p);
                 foreach (Param p in o.Placement)
-                    if (p.Editable) yield return ("object/" + o.Id + "/" + p.Id, p);
+                    if (p.Editable) yield return (ObjectPath(o, p), p);
             }
             foreach (Check c in game.Goal.Checks)
                 foreach (Param p in c.Settings)
-                    if (p.Editable) yield return ("check/" + c.Id + "/" + p.Id, p);
+                    if (p.Editable) yield return (CheckPath(c, p), p);
             Param tries = game.Generator.TryLimit;
-            if (tries != null && tries.Editable) yield return ("generator/" + tries.Id, tries);
+            if (tries != null && tries.Editable) yield return (GeneratorPath(tries), tries);
         }
     }
 }
