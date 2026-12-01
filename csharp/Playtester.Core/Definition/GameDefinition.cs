@@ -16,6 +16,7 @@ namespace Playtester.Core
         public string Id = "";
         public string Name = "";
         public string Description = "";
+        public string Tagline = "";       // one short line for the game's card on the start screen; empty uses Description
 
         public List<ObjectDef> Objects = new List<ObjectDef>();
         public List<Stat> Stats = new List<Stat>();
