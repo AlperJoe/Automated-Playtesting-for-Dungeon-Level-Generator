@@ -1,126 +1,178 @@
-// Part 5 in Unity, the right side above the map: one row of actions and one
-// status line. The map itself is MapView.
+// Part 5 in Unity, the right side above the map.
 //
-// Actions: make a new level, see or type its level ID, open one of the game's
-// original levels, and play the level on screen in Unity's Game view.
-// Status: the check results as small labels, and a short note on what is on
-// screen (an original level, how many tries the generator needed, or that
-// the level is being played).
+// Actions: the mode (Solo or Roguelite) and the level ID on one row, then two
+// big buttons: make a new level (or run) and play it in Unity's Game view.
+// Status: one short line that says whether the level (or run) can be
+// survived; clicking it opens the Solver panel with the details. In
+// Roguelite, a row of 10 numbered tiles picks which level the map shows.
+// The map itself is MapView.
 
-using System.Collections.Generic;
-using System.IO;
 using Playtester.Core;
-using UnityEditor;
 using UnityEngine.UIElements;
 
 namespace Playtester.Editor
 {
     public static class CanvasArea
     {
-        public static void BuildActions(PlaytesterWindow window, VisualElement row)
+        public static void BuildActions(PlaytesterWindow window, VisualElement area)
         {
             ToolState state = window.State;
             Binder binder = window.ActionBinder;
             binder.Clear();
-            row.Clear();
+            area.Clear();
 
-            row.Add(Widgets.MakeButton("Generate new level", window.NewLevel, "pt-button--primary",
-                                       "Makes a new level with a new level ID. Shortcut: G."));
-
-            var idBox = Widgets.Row("pt-actions__id-box");
-            if (state.ShowingOriginal) idBox.AddToClassList("pt-faded");
-            idBox.Add(Widgets.Text("Level ID", "pt-actions__id"));
+            // The mode and the ID.
+            var top = Widgets.Row("pt-actions__top");
+            var modes = Widgets.Pills(new[] { "Solo", "Roguelite" }, (int)state.Mode, i => window.SetMode((ToolMode)i));
+            modes.AddToClassList("pt-actions__modes");
+            modes.tooltip = "Solo: one level.\nRoguelite: a run of " + Runs.Length +
+                            " levels played one after another; the HP carries from level to level.";
+            top.Add(modes);
+            top.Add(Widgets.Spacer());
+            top.Add(Widgets.Text(state.Roguelite ? "Run ID" : "Level ID", "pt-actions__id"));
             var id = new LongField { value = state.Seed, isDelayed = true };
-            id.tooltip = "Every generated level has an ID. Type an ID to get the same level back.";
+            id.tooltip = state.Roguelite
+                ? "Every run has an ID. Type an ID to get the same run back."
+                : "Every level has an ID. Type an ID to get the same level back.";
             id.AddToClassList("pt-actions__seed");
             id.RegisterValueChangedCallback(e => window.SeedChanged(e.newValue));
             binder.Add(() => id.SetValueWithoutNotify(state.Seed));
-            idBox.Add(id);
-            row.Add(idBox);
+            top.Add(id);
+            area.Add(top);
 
-            if (state.Game.LevelFiles.Count > 0)
-            {
-                var choices = new List<string> { "Choose an original level" };
-                foreach (string file in state.Game.LevelFiles) choices.Add(Path.GetFileNameWithoutExtension(file));
-                var originals = new DropdownField { choices = choices, index = state.ShowingOriginal ? state.File + 1 : 0 };
-                originals.tooltip = "The game's original levels. They are fixed, and the checks still run on them.";
-                originals.AddToClassList("pt-actions__originals");
-                originals.RegisterValueChangedCallback(e =>
-                {
-                    int i = choices.IndexOf(e.newValue);
-                    if (i <= 0) window.ShowGenerated();
-                    else window.ShowOriginal(i - 1);
-                });
-                row.Add(originals);
-            }
-
-            row.Add(Widgets.Spacer());
-            if (EditorApplication.isPlaying)
-            {
-                row.Add(Widgets.MakeButton("Stop", window.StopPlaying, "pt-button--stop",
-                                           "Stops playing and comes back to the tool."));
-            }
-            else
-            {
-                var play = Widgets.MakeButton("Play", window.Play, "pt-button--primary",
-                                              "Plays this level in Unity's Game view, with the arrow keys or W, A, S, D.");
-                play.AddToClassList("pt-button--play");
-                play.SetEnabled(!state.Report.Level.Empty);
-                row.Add(play);
-            }
+            // The two big buttons.
+            var buttons = Widgets.Row("pt-actions__big");
+            var generate = Widgets.MakeButton(state.Roguelite ? "Generate new run" : "Generate new level", window.NewLevel,
+                                              "pt-button--primary",
+                                              (state.Roguelite ? "Makes a new run of " + Runs.Length + " levels with a new run ID."
+                                                               : "Makes a new level with a new level ID.") + " Shortcut: G.");
+            generate.AddToClassList("pt-button--big");
+            buttons.Add(generate);
+            var play = Widgets.MakeButton("Play", window.Play, "pt-button--play",
+                                          state.Roguelite
+                                              ? "Plays the run in Unity's Game view, from level 1, with the arrow keys or W, A, S, D."
+                                              : "Plays this level in Unity's Game view, with the arrow keys or W, A, S, D.");
+            play.AddToClassList("pt-button--big");
+            play.SetEnabled(!state.Report.Level.Empty);
+            buttons.Add(play);
+            area.Add(buttons);
         }
 
-        public static void BuildStatus(PlaytesterWindow window, VisualElement row)
+        public static void BuildStatus(PlaytesterWindow window, VisualElement area)
         {
             ToolState state = window.State;
-            row.Clear();
+            area.Clear();
 
-            if (EditorApplication.isPlaying)
-            {
-                var playing = Widgets.Row("pt-status__playing");
-                playing.Add(Widgets.Dot(Palette.Good, true, 7f));
-                playing.Add(Widgets.Text("Playing in the Game view.", "pt-status__playing-text"));
-                row.Add(playing);
-            }
+            var line = Widgets.Row("pt-status__line");
+            line.tooltip = "Click to see what the solver found.";
+            line.RegisterCallback<ClickEvent>(e => window.ShowSolver());
+            Summary(state, out string text, out UnityEngine.Color color);
+            line.Add(Widgets.Dot(color, true, 9f));
+            var label = Widgets.Text(text, "pt-status__text");
+            label.style.color = color;
+            line.Add(label);
+            line.Add(Widgets.Spacer());
+            line.Add(Widgets.Text("Details", "pt-status__more"));
+            area.Add(line);
 
-            GenerationReport r = state.Report;
-            foreach (CheckResult res in r.Results)
-            {
-                if (!res.Ran) continue;
-                string text = res.Label;
-                CheckKind kind = state.KindOf(res.Id);
-                if (kind == CheckKind.Distance && res.Value >= 0) text += ": " + res.Value + " steps";
-                if (kind == CheckKind.ThreatsOnWay && res.Value >= 0) text += ": " + res.Value;
-                string tip = res.Reason;
-                if (!res.Passed)
-                    foreach (Check c in state.Game.Goal.Checks)
-                        if (c.Id == res.Id && !string.IsNullOrEmpty(c.Hint)) tip += "\n" + c.Hint;
-                var chip = Widgets.Chip(text, res.Passed ? Palette.Good : Palette.Bad, true, tip);
-                string id = res.Id;
-                chip.RegisterCallback<PointerEnterEvent>(e => window.SetHoverCheck(id));
-                chip.RegisterCallback<PointerLeaveEvent>(e => window.SetHoverCheck(""));
-                row.Add(chip);
-            }
+            if (state.Roguelite && state.Run != null)
+                area.Add(RunTiles(window));
+        }
 
-            if (state.ShowingOriginal)
+        // The status line's words and colour.
+        static void Summary(ToolState state, out string text, out UnityEngine.Color color)
+        {
+            color = Palette.Good;
+            if (state.Report.Level.Empty)
             {
-                row.Add(Widgets.Text("Original level: it is fixed, and the checks still run on it.", "pt-status__note"));
+                text = "No level yet.";
+                color = Palette.Faint;
+                return;
             }
-            else if (!r.Level.Empty)
+            if (state.Roguelite && state.Run != null)
             {
-                if (r.Passed)
+                RunReport run = state.Run;
+                string stat = run.Stat >= 0 ? state.Game.Stats[run.Stat].Label : "";
+                if (run.Survivable)
                 {
-                    if (r.Tries > 1) row.Add(Widgets.Text("made in " + r.Tries + " tries", "pt-status__note"));
+                    text = "The run can be survived" +
+                           (run.Chain.Count > 0 && stat.Length > 0 ? ": it ends with " + run.Chain[run.Chain.Count - 1] + " " + stat : "") +
+                           ".";
                 }
                 else
                 {
-                    string tip = "";
-                    foreach (CheckFailures f in r.Failures)
-                        tip += f.Label + " failed in " + f.Count + " of " + r.Tries + " tries. " + f.Hint + "\n";
-                    row.Add(Widgets.Chip("No level passed the checks in " + r.TryLimit + " tries", Palette.Warn, false,
-                                         tip + "The map shows the level of this ID."));
+                    text = "The run cannot be survived: the hero dies in level " + (run.FailedAt + 1) + ".";
+                    color = Palette.Bad;
                 }
+                return;
             }
+            CheckResult survival = state.SurvivalResult;
+            if (!state.Report.Passed)
+            {
+                text = "No level passed the checks in " + state.Report.TryLimit + " tries.";
+                color = Palette.Warn;
+                if (survival != null && !survival.Passed) text = "Cannot be survived. " + text;
+                return;
+            }
+            if (survival == null)
+            {
+                text = state.SurvivalCheck != null ? "Passes the checks. The survival check is off." : "Passes the checks.";
+                return;
+            }
+            int main = Solver.MainStat(state.Game, out _);
+            text = survival.Value >= 0 && main >= 0
+                ? "Can be survived: " + survival.Value + " " + state.Game.Stats[main].Label + " left."
+                : "Can be survived.";
+        }
+
+        // Roguelite: one tile per level of the run, with a dot that says how
+        // the hero does there with the carried HP.
+        static VisualElement RunTiles(PlaytesterWindow window)
+        {
+            ToolState state = window.State;
+            RunReport run = state.Run;
+            var row = Widgets.Row("pt-run");
+            for (int i = 0; i < run.Levels.Count; ++i)
+            {
+                int index = i;
+                RunLevel level = run.Levels[i];
+                var tile = Widgets.Row("pt-run__tile");
+                if (i == state.RunLevel) tile.AddToClassList("pt-run__tile--on");
+                UnityEngine.Color color;
+                string tip;
+                if (level.Solve == null)
+                {
+                    color = Palette.Faint;
+                    tip = "Level " + (i + 1) + ": the hero does not get this far.";
+                }
+                else if (level.Solve.Survivable)
+                {
+                    color = Palette.Good;
+                    tip = "Level " + (i + 1) + ": survived" + StatWords(state, level) + ".";
+                }
+                else
+                {
+                    color = Palette.Bad;
+                    tip = "Level " + (i + 1) + ": the hero dies here with the HP carried from the levels before.";
+                }
+                tile.tooltip = tip;
+                tile.Add(Widgets.Text((i + 1).ToString(), "pt-run__number"));
+                tile.Add(Widgets.Dot(color, true, 6f));
+                tile.RegisterCallback<ClickEvent>(e => window.ShowRunLevel(index));
+                row.Add(tile);
+            }
+            return row;
+        }
+
+        // ", 40 HP in, 31 HP out" for one level of a run.
+        public static string StatWords(ToolState state, RunLevel level)
+        {
+            int stat = state.Run != null ? state.Run.Stat : -1;
+            if (stat < 0 || level.Solve == null || level.StartStats.Count <= stat) return "";
+            string name = state.Game.Stats[stat].Label;
+            string text = ", " + level.StartStats[stat] + " " + name + " in";
+            if (level.Solve.Survivable) text += ", " + level.Solve.StatLeft + " " + name + " out";
+            return text;
         }
     }
 }

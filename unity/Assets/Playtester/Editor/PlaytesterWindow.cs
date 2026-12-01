@@ -5,20 +5,23 @@
 // where the designer picks a game. The tool screen then shows that game;
 // clicking the game's name at the top of its strip goes back.
 //
-// Tool screen layout, as in the C++ tool: a strip of categories on the left, the objects
-// of the chosen category in the middle, and the level on the right with its
-// actions above it. The panel and the map are linked: pointing at an object
-// lights up its tiles on the map. Everything is drawn from the game
-// definition, so a new game needs no change here.
+// Tool screen layout: a strip on the left with the five elements and the
+// Solver, the chosen element (or the Solver's results) in the middle, and the
+// level on the right with the mode, two big buttons and one status line above
+// it. The panel and the map are linked: pointing at an object lights up its
+// tiles on the map. Everything is drawn from the game definition, so a new
+// game needs no change here.
 //
 // This file owns the window, its layout, the keys and undo. The state is in
 // ToolState, the parts of the screen are in StripView, ObjectPanel,
-// GoalPanel, CanvasArea and MapView, and the look is in Playtester.uss.
+// GoalPanel, SolverPanel, CanvasArea and MapView, and the look is in
+// Playtester.uss.
 //
 // The window's Play button starts Unity's Play mode. Just before Play mode
-// starts, the window writes the level on screen and the designer's values
-// into a play session file, and the game (Playtester.Runtime.LevelGame)
-// reads it.
+// starts, the window writes the level (or run) on screen and the designer's
+// values into a play session file, and the game (Playtester.Runtime.LevelGame)
+// reads it. While the game runs, the window shrinks to a small window at the
+// side with one big red Stop button; Stop brings it back at its old size.
 //
 // Two kinds of redraw. After a value change, only what depends on the values
 // is updated in place (the map, the check results, the markers), so a number
@@ -45,8 +48,12 @@ namespace Playtester.Editor
         {
             "pt-strip__game", "pt-panel__title", "pt-object__name", "pt-goal__checks", "pt-check__name",
             "pt-check__name--agents", "pt-button--primary", "pt-button--stop", "pt-group-title", "pt-chip__text",
-            "pt-start__title", "pt-card__name", "pt-step__number",
+            "pt-start__title", "pt-card__name", "pt-step__number", "pt-button--big", "pt-button--huge",
+            "pt-solver__headline", "pt-solver__level", "pt-solver__check-name", "pt-run__number",
         };
+
+        static readonly Vector2 FullMinSize = new Vector2(1000, 560);
+        static readonly Vector2 PlayingSize = new Vector2(200, 110);
 
         // Kept when Unity reloads scripts, which it also does when Play mode
         // starts. The designer's values are kept as JSON (see ValueSet).
@@ -54,9 +61,11 @@ namespace Playtester.Editor
         [SerializeField] int category = (int)Category.Threat;
         [SerializeField] List<string> openObjects = new List<string>();
         [SerializeField] string designerValues = "";
-        [SerializeField] int sourceMode = (int)LevelSourceMode.Generator;
-        [SerializeField] int levelFile;
+        [SerializeField] int mode = (int)ToolMode.Solo;
+        [SerializeField] int runLevel;
         [SerializeField] int gameIndex;
+        [SerializeField] Rect positionBeforePlay;   // where the window was before it shrank for Play
+        [SerializeField] bool shrunkForPlay;
         [SerializeField] bool onStartScreen = true;
         [SerializeField] PlaytesterUndoState undoState;
 
@@ -64,7 +73,7 @@ namespace Playtester.Editor
         public Binder PanelBinder { get; } = new Binder();    // the controls in the middle panel
         public Binder ActionBinder { get; } = new Binder();   // the controls in the action row
 
-        VisualElement start, tool, strip, actions, status;
+        VisualElement start, tool, playing, strip, actions, status;
         ScrollView panel;
         MapView map;
         bool refreshQueued;
@@ -76,22 +85,21 @@ namespace Playtester.Editor
         {
             var window = GetWindow<PlaytesterWindow>();
             window.titleContent = new GUIContent("Playtester");
-            window.minSize = new Vector2(1000, 560);
+            window.minSize = FullMinSize;
         }
 
         void CreateGUI()
         {
             // Also here, not only in Open: a window that was already open
             // before an update keeps its old, smaller minimum size otherwise.
-            minSize = new Vector2(1000, 560);
+            // While it is shrunk for Play, it keeps the small size.
+            minSize = EditorApplication.isPlaying && shrunkForPlay ? PlayingSize : FullMinSize;
 
             State?.Dispose();
-            State = new ToolState { Seed = seed, Category = category };
-            foreach (string id in openObjects) State.Open.Add(id);
+            State = new ToolState { Seed = seed, Category = category, Mode = (ToolMode)mode, RunLevel = runLevel };
+            if (openObjects.Count > 0) State.Open.Add(openObjects[0]);   // one open row at a time
             // The designer's values from before the reload; each game takes only its own.
             foreach (GameDefinition g in State.Games) ValueSet.Apply(g, designerValues);
-            State.Source = (LevelSourceMode)sourceMode;
-            State.File = levelFile;
 
             VisualElement root = rootVisualElement;
             var sheet = AssetDatabase.LoadAssetAtPath<StyleSheet>(StylePath);
@@ -112,12 +120,21 @@ namespace Playtester.Editor
             tool.AddToClassList("pt-tool");
             root.Add(tool);
 
+            // While the game runs: only a big red Stop.
+            playing = new VisualElement();
+            playing.AddToClassList("pt-playing");
+            var stop = Widgets.MakeButton("Stop", StopPlaying, "pt-button--stop", "Stops the game and brings the tool back.");
+            stop.AddToClassList("pt-button--huge");
+            playing.Add(stop);
+            root.Add(playing);
+
             strip = new VisualElement();
             strip.AddToClassList("pt-strip");
             tool.Add(strip);
 
             panel = new ScrollView(ScrollViewMode.Vertical);
             panel.AddToClassList("pt-panel");
+            panel.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
             tool.Add(panel);
 
             var canvas = new VisualElement();
@@ -169,37 +186,64 @@ namespace Playtester.Editor
         }
 
         // Unity's Play button, or the window's: hand the level on screen to the
-        // game. When Play mode ends, the hand-over file goes away, so a later
-        // Play without the window does not replay an old level.
+        // game, and make room for it. When Play mode ends, the hand-over file
+        // goes away, so a later Play without the window does not replay an old
+        // level, and the window comes back at its old size.
         void OnPlayModeChanged(PlayModeStateChange change)
         {
             if (change == PlayModeStateChange.ExitingEditMode)
             {
                 SaveViewState();
-                // On the start screen no game is chosen, so Play plays nothing of ours.
-                if (State == null || onStartScreen || State.Report.Level.Empty)
-                {
-                    PlaySession.Delete();
-                    return;
-                }
-                try
-                {
-                    PlaySession.From(State.Game, State.Report.Level, State.Report.Seed).Write();
-                }
-                catch (IOException e)
-                {
-                    Debug.LogWarning("Playtester: cannot write the play session: " + e.Message);
-                }
+                // A docked window cannot shrink; it only shows the Stop button.
+                shrunkForPlay = !docked;
+                if (shrunkForPlay) positionBeforePlay = position;
+                WriteSession();
             }
             else if (change == PlayModeStateChange.EnteredPlayMode)
             {
-                QueueRefresh();   // Play becomes Stop
+                if (shrunkForPlay) Shrink();
+                ShowScreen();
             }
             else if (change == PlayModeStateChange.EnteredEditMode)
             {
                 PlaySession.Delete();
-                QueueRefresh();   // Stop becomes Play
+                if (shrunkForPlay) RestoreSize();
+                ShowScreen();
             }
+        }
+
+        void WriteSession()
+        {
+            // On the start screen no game is chosen, so Play plays nothing of ours.
+            if (State == null || onStartScreen || State.Report.Level.Empty)
+            {
+                PlaySession.Delete();
+                return;
+            }
+            try
+            {
+                PlaySession.From(State.Game, State.Report.Level, State.Report.Seed).Write();
+            }
+            catch (IOException e)
+            {
+                Debug.LogWarning("Playtester: cannot write the play session: " + e.Message);
+            }
+        }
+
+        // A small window at the top right of Unity, out of the game's way.
+        void Shrink()
+        {
+            minSize = PlayingSize;
+            Rect main = EditorGUIUtility.GetMainWindowPosition();
+            position = new Rect(main.xMax - PlayingSize.x - 24, main.y + 96, PlayingSize.x, PlayingSize.y);
+        }
+
+        void RestoreSize()
+        {
+            shrunkForPlay = false;
+            minSize = FullMinSize;
+            if (positionBeforePlay.width >= FullMinSize.x && positionBeforePlay.height >= FullMinSize.y)
+                position = positionBeforePlay;
         }
 
         // Copies what must survive a script reload into the serialized fields.
@@ -210,8 +254,8 @@ namespace Playtester.Editor
             category = State.Category;
             openObjects = new List<string>(State.Open);
             designerValues = ValueSet.ToJson(State.Game);
-            sourceMode = (int)State.Source;
-            levelFile = State.File;
+            mode = (int)State.Mode;
+            runLevel = State.RunLevel;
             gameIndex = State.GameIndex;
         }
 
@@ -219,8 +263,16 @@ namespace Playtester.Editor
 
         void ShowScreen()
         {
-            start.style.display = onStartScreen ? DisplayStyle.Flex : DisplayStyle.None;
-            tool.style.display = onStartScreen ? DisplayStyle.None : DisplayStyle.Flex;
+            if (playing == null) return;   // not built yet; CreateGUI shows the screen when it is
+            bool gameRuns = EditorApplication.isPlaying;
+            playing.style.display = gameRuns ? DisplayStyle.Flex : DisplayStyle.None;
+            start.style.display = !gameRuns && onStartScreen ? DisplayStyle.Flex : DisplayStyle.None;
+            tool.style.display = !gameRuns && !onStartScreen ? DisplayStyle.Flex : DisplayStyle.None;
+            if (gameRuns)
+            {
+                ApplyFonts(playing);
+                return;
+            }
             if (onStartScreen)
             {
                 StartScreen.Build(this, start);
@@ -319,7 +371,8 @@ namespace Playtester.Editor
         {
             State.Generate();
             SaveViewState();   // at once, in case Play is pressed before the next redraw
-            if (rebuild) QueueRefresh();
+            // The Solver panel only shows results, so it is built again after every change.
+            if (rebuild || State.Category == ToolState.SolverView) QueueRefresh();
             else RefreshValues();
         }
 
@@ -341,37 +394,44 @@ namespace Playtester.Editor
             ValueChanged("Reset " + o.Name, true);
         }
 
-        // A new generated level with a new ID. When an original level was on
-        // screen, this goes back to generated levels.
+        // A new level (Solo) or run (Roguelite) with a new ID. The Solver
+        // panel shows what the new one got, so it is built again when open.
         public void NewLevel()
         {
-            bool wasOriginal = State.ShowingOriginal;
             State.Seed = Random.Range(0, 100000);   // short IDs are easier to read and type
-            State.Source = LevelSourceMode.Generator;
-            Regenerate(wasOriginal);
+            State.RunLevel = 0;
+            Regenerate(State.Category == ToolState.SolverView);
         }
 
-        // The designer typed a level ID.
+        // The designer typed an ID.
         public void SeedChanged(long value)
         {
-            bool wasOriginal = State.ShowingOriginal;
             State.Seed = System.Math.Max(0, value);
-            State.Source = LevelSourceMode.Generator;
-            Regenerate(wasOriginal);
+            State.RunLevel = 0;
+            Regenerate(State.Category == ToolState.SolverView);
         }
 
-        public void ShowOriginal(int file)
+        public void SetMode(ToolMode newMode)
         {
-            State.Source = LevelSourceMode.File;
-            State.File = file;
+            if (State.Mode == newMode) return;
+            State.Mode = newMode;
+            State.RunLevel = 0;
             Regenerate(true);
         }
 
-        public void ShowGenerated()
+        // Roguelite: show another level of the run on the map.
+        public void ShowRunLevel(int index)
         {
-            if (!State.ShowingOriginal) return;
-            State.Source = LevelSourceMode.Generator;
-            Regenerate(true);
+            State.ShowRunLevel(index);
+            SaveViewState();
+            QueueRefresh();
+        }
+
+        public void ShowSolver()
+        {
+            if (State.Category == ToolState.SolverView) return;
+            State.Category = ToolState.SolverView;
+            QueueRefresh();
         }
 
         public void Play()
@@ -461,9 +521,13 @@ namespace Playtester.Editor
                 if (!res.Ran) continue;
                 CheckKind kind = State.KindOf(res.Id);
                 if (kind == CheckKind.Connectivity && !res.Passed) marks.Bad.AddRange(res.Cells);
-                // A path appears while its check is pointed at, in the chips or the Goal panel.
+                // A path appears while its check is pointed at, in the Solver or Goal panel.
                 if (kind != CheckKind.Connectivity && State.HoverCheck == res.Id) marks.Path = res.Cells;
             }
+            // Roguelite: the way through this level with the HP carried in.
+            RunLevel level = State.CurrentRunLevel;
+            if (State.HoverCheck == ToolState.RunPath && level != null && level.Solve != null)
+                marks.Path = level.Solve.Path;
             map.Show(State.Game, State.Report.Level, marks, null);
         }
 

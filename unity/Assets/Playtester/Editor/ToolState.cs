@@ -1,11 +1,13 @@
 // Part 5 in Unity, the tool's state without the screen: the games with the
-// designer's values, the level on screen, and its check results. It is the
-// Unity version of `struct App` in src/ui/main.cpp. The panels read it and
-// call it; it never touches the screen itself.
+// designer's values, the level (or run of levels) on screen, and what the
+// checks and the solver found. It is the Unity version of `struct App` in
+// src/ui/main.cpp. The panels read it and call it; it never touches the
+// screen itself.
 //
-// The level on screen is either a generated level (made from the designer's
-// values and the level ID) or one of the game's original levels, which is
-// fixed. Playing a level happens in Unity's Game view, not here.
+// Two modes. Solo shows one generated level. Roguelite shows a run of 10
+// generated levels that are played one after another, with the HP carried
+// from level to level; the map shows one level of the run at a time.
+// Playing happens in Unity's Game view, not here.
 
 using System;
 using System.Collections.Generic;
@@ -16,45 +18,47 @@ using UnityEngine;
 
 namespace Playtester.Editor
 {
-    // Where the level on screen comes from. The window keeps this across
-    // reloads as a number, so the order of the names must not change.
-    public enum LevelSourceMode { Generator, File }
+    // The window keeps this across reloads as a number, so the order of the
+    // names must not change.
+    public enum ToolMode { Solo, Roguelite }
 
     public class ToolState : IDisposable
     {
+        // The middle panel shows a category (0 to 4) or the solver's results.
+        public const int SolverView = Def.CategoryCount;
+
         public List<GameDefinition> Games = new List<GameDefinition>();      // with the designer's values
         public List<GameDefinition> Defaults = new List<GameDefinition>();   // as the programmer wrote them
         public int GameIndex;
-        public LevelSourceMode Source = LevelSourceMode.Generator;
-        public int File;                                              // the original level shown, when Source is File
-        public long Seed = 42;
-        public int Category = (int)Playtester.Core.Category.Threat;   // the most telling first view
-        public HashSet<string> Open = new HashSet<string>();          // objects whose details are open
+        public ToolMode Mode = ToolMode.Solo;
+        public long Seed = 42;                                        // the level ID (Solo) or the run ID (Roguelite)
+        public int Category = (int)Playtester.Core.Category.Threat;   // a category, or SolverView
+        public HashSet<string> Open = new HashSet<string>();          // the object whose details are open (one at most)
 
         public GeneratorSource Generator;
-        public GenerationReport Report = new GenerationReport();
-        public string FileError = "";
+        public GenerationReport Report = new GenerationReport();     // the level on the map, with its checks
+        public RunReport Run;                                         // Roguelite: the whole run, else null
+        public int RunLevel;                                          // Roguelite: which level of the run is on the map
         public string BridgeProblem = "";
 
-        // What the pointer is on, so the map can answer.
+        // What the pointer is on, so the map can answer. HoverCheck is a
+        // check's id, or RunPath for the way through the run's level.
+        public const string RunPath = "@run";
         public int HoverObject = -1;
         public string HoverCheck = "";
 
         DateTime scriptTime;
         Dictionary<string, Param> defaultsByPath;
         int defaultsGame = -1;
+        readonly Dictionary<string, OriginalsSummary> originals = new Dictionary<string, OriginalsSummary>();
 
         public GameDefinition Game => Games[GameIndex];
         public GameDefinition Default => Defaults[GameIndex];
-
-        // True while one of the game's original levels is on screen. It is
-        // fixed, so the values that feed the generator do not change it.
-        public bool ShowingOriginal => Source == LevelSourceMode.File && Game.LevelFiles.Count > 0;
+        public bool Roguelite => Mode == ToolMode.Roguelite;
 
         // The repository folder: the Unity project is its "unity" subfolder.
         public static string RepoRoot => Path.GetFullPath(Path.Combine(Application.dataPath, "..", ".."));
         public string ScriptPath => Path.Combine(RepoRoot, "scripts", Game.Generator.Script);
-        public string LevelPath => Path.Combine(RepoRoot, "levels", Game.LevelDir, Game.LevelFiles[File]);
 
         public ToolState()
         {
@@ -71,8 +75,6 @@ namespace Playtester.Editor
         public void SelectGame(int index)
         {
             GameIndex = Mathf.Clamp(index, 0, Games.Count - 1);
-            if (Game.LevelFiles.Count == 0) Source = LevelSourceMode.Generator;
-            File = Mathf.Clamp(File, 0, Math.Max(0, Game.LevelFiles.Count - 1));
             LoadScript();
             Generate();
         }
@@ -125,47 +127,52 @@ namespace Playtester.Editor
             return false;
         }
 
-        // True when this value only feeds the generator and an original level
-        // is on screen, so changing it does not change what the designer sees.
-        public bool IsFaded(Param p)
-        {
-            if (!ShowingOriginal || p == null) return false;
-            return !string.IsNullOrEmpty(p.GeneratorParam) || p == Game.Generator.TryLimit;
-        }
-
         public void LoadScript()
         {
             if (!GeneratorSource.BridgeAvailable(out BridgeProblem)) return;
             if (Generator == null) Generator = new GeneratorSource();
             Generator.Load(ScriptPath);
-            scriptTime = System.IO.File.Exists(ScriptPath) ? System.IO.File.GetLastWriteTimeUtc(ScriptPath) : default;
+            scriptTime = File.Exists(ScriptPath) ? File.GetLastWriteTimeUtc(ScriptPath) : default;
         }
 
-        // Makes the level on screen again from the current values.
+        // Makes the level (Solo) or the run (Roguelite) again from the
+        // current values and ID.
         public void Generate()
         {
-            FileError = "";
-            if (!ShowingOriginal)
+            if (Generator == null || !Generator.Ready)
             {
-                if (Generator == null || !Generator.Ready)
-                {
-                    Report = new GenerationReport();
-                    return;
-                }
-                Report = GenerationLoop.GenerateUntilPass(Game, Generator, (ulong)Math.Max(0, Seed));
+                Report = new GenerationReport();
+                Run = null;
                 return;
             }
-            LevelLoad load = LevelFile.Load(Game, LevelPath);
-            FileError = load.Error;
-            Report = GenerationLoop.CheckLevel(Game, load.Level);
+            ulong seed = (ulong)Math.Max(0, Seed);
+            if (!Roguelite)
+            {
+                Run = null;
+                Report = GenerationLoop.GenerateUntilPass(Game, Generator, seed);
+                return;
+            }
+            Run = Runs.Make(Game, Generator, seed);
+            ShowRunLevel(RunLevel);
         }
+
+        // Roguelite: puts one level of the run on the map.
+        public void ShowRunLevel(int index)
+        {
+            if (Run == null || Run.Levels.Count == 0) return;
+            RunLevel = Mathf.Clamp(index, 0, Run.Levels.Count - 1);
+            Report = Run.Levels[RunLevel].Report;
+        }
+
+        // Roguelite: the level of the run on the map, or null.
+        public RunLevel CurrentRunLevel => Run != null && RunLevel < Run.Levels.Count ? Run.Levels[RunLevel] : null;
 
         // True when the script file changed since it was read; it is then read
         // again, so edits to the script show up without a reload button.
         public bool ScriptChanged()
         {
-            if (Generator == null || !System.IO.File.Exists(ScriptPath)) return false;
-            DateTime t = System.IO.File.GetLastWriteTimeUtc(ScriptPath);
+            if (Generator == null || !File.Exists(ScriptPath)) return false;
+            DateTime t = File.GetLastWriteTimeUtc(ScriptPath);
             if (t == scriptTime) return false;
             LoadScript();
             return true;
@@ -185,7 +192,98 @@ namespace Playtester.Editor
             return CheckKind.Connectivity;
         }
 
-        // Script errors, unknown params, file errors and warnings, as text.
+        // The game's first survival check, or null.
+        public Check SurvivalCheck
+        {
+            get
+            {
+                foreach (Check c in Game.Goal.Checks)
+                    if (c.Kind == CheckKind.Survival && !c.NeedsAgents) return c;
+                return null;
+            }
+        }
+
+        // The survival check's result on the level on the map, or null when
+        // the game has none or it is off.
+        public CheckResult SurvivalResult
+        {
+            get
+            {
+                Check c = SurvivalCheck;
+                if (c == null) return null;
+                CheckResult r = ResultOf(c.Id);
+                return r != null && r.Ran ? r : null;
+            }
+        }
+
+        // The survival check's setting for how random amounts are counted
+        // (MiniDungeons calls it "Monster damage"), or null.
+        public Param SurvivalSetting
+        {
+            get
+            {
+                Check c = SurvivalCheck;
+                if (c == null) return null;
+                foreach (Param p in c.Settings)
+                    if (p.Id == "random" && p.Type == ParamType.Choice && p.Value >= 0 && p.Value < p.Options.Count)
+                        return p;
+                return null;
+            }
+        }
+
+        // True when everything the solver part reports is fine: every check
+        // that ran passed, and in Roguelite the run can be survived.
+        public bool AllGood
+        {
+            get
+            {
+                if (Report.Level.Empty || !Report.Passed) return false;
+                return !Roguelite || (Run != null && Run.Survivable);
+            }
+        }
+
+        // ── The original levels, for comparison ─────────────────────────────
+
+        public class OriginalsSummary
+        {
+            public int Count;          // levels read
+            public int Survivable;     // levels the hero can survive
+            public float StatLeft;     // the main stat left at the exit, on average over the survivable ones
+            public float Steps;        // steps of the solver's way, on average over the survivable ones
+        }
+
+        // The solver over the game's original levels, with the current
+        // damage setting. Worked out once per setting and kept.
+        public OriginalsSummary Originals()
+        {
+            if (Game.LevelFiles.Count == 0) return null;
+            RandomMode mode = Checks.SurvivalMode(Game);
+            string key = Game.Id + "/" + mode;
+            if (originals.TryGetValue(key, out OriginalsSummary known)) return known;
+
+            var sum = new OriginalsSummary();
+            float stat = 0, steps = 0;
+            foreach (string file in Game.LevelFiles)
+            {
+                LevelLoad load = LevelFile.Load(Game, Path.Combine(RepoRoot, "levels", Game.LevelDir, file));
+                if (!load.Ok) continue;
+                ++sum.Count;
+                SolverResult s = Solver.Solve(Game, load.Level, null, mode);
+                if (!s.Ran || !s.Survivable) continue;
+                ++sum.Survivable;
+                stat += s.StatLeft;
+                steps += s.Steps;
+            }
+            if (sum.Survivable > 0)
+            {
+                sum.StatLeft = stat / sum.Survivable;
+                sum.Steps = steps / sum.Survivable;
+            }
+            originals[key] = sum;
+            return sum;
+        }
+
+        // Script errors, unknown params and warnings, as text.
         public string Problems(out string warnings)
         {
             string text = "";
@@ -198,7 +296,6 @@ namespace Playtester.Editor
                     foreach (string name in Generator.UnknownParams(Game))
                         text += "The script has no param '" + name + "'.\n";
             }
-            if (!string.IsNullOrEmpty(FileError)) text += FileError + "\n";
             warnings = Generator != null && Generator.Ready ? Generator.Warnings : "";
             return text.TrimEnd('\n');
         }

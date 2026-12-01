@@ -38,12 +38,6 @@
     white-space: normal;
 }
 
-/* A value that does not change what is on screen right now: it only feeds
-   the generator, and an original level is shown. */
-.pt-faded {
-    opacity: 0.45;
-}
-
 /* ── Columns ─────────────────────────────────────────────────────────── */
 
 .pt-tool {
@@ -115,9 +109,31 @@
     color: var(--pt-text);
 }
 
-.pt-root .unity-button.pt-button--play,
-.pt-root .unity-button.pt-button--stop {
-    min-width: 76px;
+/* The two big buttons above the map, and the huge Stop while the game runs. */
+.pt-root .unity-button.pt-button--big {
+    flex-grow: 1;
+    flex-basis: 0;
+    height: 40px;
+    margin: 0 4px 0 0;
+    border-radius: 6px;
+    font-size: 15px;
+}
+
+.pt-root .unity-button.pt-button--play {
+    background-color: var(--pt-text);
+    color: #12161F;
+    -unity-font-style: bold;
+}
+
+.pt-root .unity-button.pt-button--play:hover {
+    background-color: #FFFFFF;
+}
+
+.pt-root .unity-button.pt-button--huge {
+    flex-grow: 1;
+    margin: 0;
+    border-radius: 10px;
+    font-size: 26px;
 }
 
 .pt-root .unity-button.pt-button--stop {
@@ -293,12 +309,21 @@
     color: var(--pt-text);
 }
 
+.pt-strip__heading {
+    font-size: 11px;
+    color: var(--pt-faint);
+    margin: 14px 0 4px 10px;
+}
+
 .pt-strip__list {
-    margin-top: 16px;
+}
+
+.pt-strip__gap {
+    height: 14px;
 }
 
 .pt-cat {
-    height: 36px;
+    height: 32px;
     align-items: center;
     padding: 0 10px;
     margin-bottom: 2px;
@@ -343,15 +368,6 @@
     margin-bottom: 10px;
 }
 
-.pt-panel__note {
-    color: var(--pt-muted);
-    white-space: normal;
-    background-color: rgba(35, 42, 60, 0.55);
-    border-radius: 6px;
-    padding: 6px 10px;
-    margin-bottom: 10px;
-}
-
 .pt-problem {
     color: var(--pt-bad);
     white-space: normal;
@@ -381,7 +397,7 @@
 
 .pt-object__header {
     align-items: center;
-    min-height: 44px;
+    min-height: 38px;
 }
 
 .pt-object__hit {
@@ -515,8 +531,12 @@
 .pt-check {
     background-color: rgba(35, 42, 60, 0.25);
     border-radius: 6px;
-    padding: 6px 10px;
-    margin-top: 6px;
+    padding: 4px 10px;
+    margin-top: 5px;
+}
+
+.pt-check--off .pt-check__name {
+    color: var(--pt-muted);
 }
 
 .pt-check:hover {
@@ -541,13 +561,11 @@
 .pt-check__name {
     -unity-font-style: bold;
     color: var(--pt-text);
-    margin-left: 8px;
 }
 
 .pt-check__name--agents {
     -unity-font-style: bold;
     color: var(--pt-faint);
-    margin-left: 8px;
 }
 
 .pt-check__agents {
@@ -584,21 +602,30 @@
     flex-shrink: 0;
 }
 
-/* ── Canvas: actions, status line, map ───────────────────────────────── */
+/* ── Canvas: mode and ID, big buttons, status line, run tiles, map ──── */
 
 .pt-actions {
+    flex-direction: column;
+    margin-bottom: 8px;
+}
+
+.pt-actions__top {
+    flex-direction: row;
     align-items: center;
     margin-bottom: 8px;
 }
 
-.pt-actions__id-box {
+.pt-actions__modes {
+    align-self: auto;
+    width: 190px;
+}
+
+.pt-actions__big {
     flex-direction: row;
-    align-items: center;
 }
 
 .pt-actions__id {
     color: var(--pt-faint);
-    margin-left: 14px;
     margin-right: 6px;
 }
 
@@ -607,32 +634,176 @@
     margin: 0;
 }
 
-.pt-actions__originals {
-    width: 200px;
-    margin: 0 0 0 14px;
-}
-
 .pt-status {
-    flex-wrap: wrap;
-    align-items: center;
-    min-height: 28px;
+    flex-direction: column;
     margin-bottom: 6px;
 }
 
-.pt-status__note {
+/* One line: can the level be survived? Clicking it opens the Solver. */
+.pt-status__line {
+    flex-direction: row;
+    align-items: center;
+    min-height: 30px;
+    padding: 0 10px;
+    border-radius: 6px;
+    background-color: rgba(35, 42, 60, 0.35);
+}
+
+.pt-status__line:hover {
+    background-color: rgba(35, 42, 60, 0.7);
+}
+
+.pt-status__text {
+    margin-left: 8px;
+    flex-shrink: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pt-status__more {
+    padding-left: 10px;
     color: var(--pt-faint);
 }
 
-.pt-status__playing {
+/* Roguelite: one tile per level of the run. */
+.pt-run {
     flex-direction: row;
+    margin-top: 6px;
+}
+
+.pt-run__tile {
+    flex-grow: 1;
+    flex-basis: 0;
+    height: 26px;
+    margin-right: 3px;
     align-items: center;
-    margin-right: 12px;
+    justify-content: center;
+    border-radius: 5px;
+    background-color: rgba(35, 42, 60, 0.35);
+}
+
+.pt-run__tile:hover {
+    background-color: var(--pt-frame-hi);
+}
+
+.pt-run__tile--on,
+.pt-run__tile--on:hover {
+    background-color: var(--pt-frame-on);
+}
+
+.pt-run__number {
+    color: var(--pt-text);
+    margin-right: 5px;
+}
+
+/* ── While the game runs ─────────────────────────────────────────────── */
+
+.pt-playing {
+    flex-grow: 1;
+}
+
+/* ── Solver panel ────────────────────────────────────────────────────── */
+
+.pt-solver__level {
+    color: var(--pt-text);
+    -unity-font-style: bold;
     margin-bottom: 4px;
 }
 
-.pt-status__playing-text {
-    color: var(--pt-good);
-    margin-left: 6px;
+.pt-solver__card {
+    background-color: rgba(35, 42, 60, 0.4);
+    border-radius: 6px;
+    padding: 8px 10px;
+    margin-bottom: 8px;
+}
+
+.pt-solver__card:hover {
+    background-color: rgba(35, 42, 60, 0.65);
+}
+
+.pt-solver__header {
+    flex-direction: row;
+    align-items: center;
+}
+
+.pt-solver__headline {
+    font-size: 15px;
+    -unity-font-style: bold;
+    margin-left: 8px;
+}
+
+.pt-solver__detail {
+    color: var(--pt-text);
+    white-space: normal;
+    margin-top: 4px;
+}
+
+.pt-solver__note {
+    color: var(--pt-muted);
+    white-space: normal;
+    margin-top: 4px;
+}
+
+.pt-solver__chain {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-top: 2px;
+}
+
+.pt-solver__chain .pt-solver__note {
+    margin-right: 6px;
+}
+
+.pt-solver__chain-value {
+    color: var(--pt-text);
+    margin: 4px 6px 0 0;
+}
+
+.pt-solver__chain-value--on {
+    -unity-font-style: bold;
+    border-bottom-width: 2px;
+    border-bottom-color: var(--pt-text);
+}
+
+.pt-solver__checks {
+    margin-bottom: 8px;
+}
+
+.pt-solver__check {
+    border-radius: 6px;
+    padding: 3px 6px;
+}
+
+.pt-solver__check:hover {
+    background-color: rgba(35, 42, 60, 0.45);
+}
+
+.pt-solver__check-header {
+    flex-direction: row;
+    align-items: center;
+}
+
+.pt-solver__check-name {
+    -unity-font-style: bold;
+    color: var(--pt-text);
+    margin-left: 8px;
+}
+
+.pt-solver__check-reason {
+    color: var(--pt-muted);
+    white-space: normal;
+    margin-left: 16px;
+}
+
+.pt-solver__compare {
+    color: var(--pt-muted);
+    white-space: normal;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top-width: 1px;
+    border-top-color: var(--pt-frame);
 }
 
 .pt-map {
