@@ -59,18 +59,18 @@ namespace Playtester.Editor
             holder.Clear();
 
             // The HUD band.
-            var hud = Widgets.Row("vg-game__hud");
+            var hud = Widgets.Row("vg-ingame__hud");
             var names = new VisualElement();
-            names.AddToClassList("vg-game__names");
-            names.Add(Theme.Text(play.Game.Name.ToUpperInvariant(), "vg-stencil-bold", "vg-game__game-name"));
-            levelName = Theme.Text("", "vg-stencil", "vg-game__level-name");
+            names.AddToClassList("vg-ingame__names");
+            names.Add(Theme.Text(play.Game.Name.ToUpperInvariant(), "vg-stencil-bold", "vg-ingame__game-name"));
+            levelName = Theme.Text("", "vg-stencil", "vg-ingame__level-name");
             names.Add(levelName);
             hud.Add(names);
-            levelTag = Theme.Text("", "vg-stencil-bold", "vg-game__tag");
+            levelTag = Theme.Text("", "vg-stencil-bold", "vg-ingame__tag");
             hud.Add(levelTag);
-            stats = Widgets.Row("vg-game__stats");
+            stats = Widgets.Row("vg-ingame__stats");
             hud.Add(stats);
-            Button leave = Widgets.MakeButton("LEAVE", window.LeaveGame, "vg-game__leave", "Back to the level page.");
+            Button leave = Widgets.MakeButton("LEAVE", window.LeaveGame, "vg-ingame__leave", "Back to the level page.");
             leave.AddToClassList("vg-stencil-bold");
             leave.focusable = false;   // the arrow keys stay with the game
             hud.Add(leave);
@@ -78,13 +78,13 @@ namespace Playtester.Editor
 
             // The board, with the end of the game on top of it.
             boardHolder = new VisualElement();
-            boardHolder.AddToClassList("vg-game__board");
+            boardHolder.AddToClassList("vg-ingame__board");
             board = new MapView();
             boardHolder.Add(board);
             boardHolder.Add(BuildEnd());
             holder.Add(boardHolder);
 
-            holder.Add(Theme.Text("Arrow keys or W, A, S, D move.   R restarts.   Esc leaves.", null, "vg-game__help"));
+            holder.Add(Theme.Text("Arrow keys or W, A, S, D move.   R restarts.   Esc leaves.", null, "vg-ingame__help"));
 
             ShowLevel();
         }
@@ -93,29 +93,29 @@ namespace Playtester.Editor
         VisualElement BuildEnd()
         {
             endLayer = new VisualElement();
-            endLayer.AddToClassList("vg-game__end");
-            stamp = Theme.Text("", "vg-stencil", "vg-game__stamp");
+            endLayer.AddToClassList("vg-ingame__end");
+            stamp = Theme.Text("", "vg-stencil", "vg-ingame__stamp");
             endLayer.Add(stamp);
-            endLine = Theme.Text("", null, "vg-game__end-line");
+            endLine = Theme.Text("", null, "vg-ingame__end-line");
             endLayer.Add(endLine);
 
-            buttons = Widgets.Row("vg-game__buttons");
+            buttons = Widgets.Row("vg-ingame__buttons");
             mainWrap = new VisualElement();
-            mainWrap.AddToClassList("vg-game__main-wrap");
+            mainWrap.AddToClassList("vg-ingame__main-wrap");
             var shadow = new VisualElement { pickingMode = PickingMode.Ignore };
             shadow.AddToClassList("vg-shadow");
             mainWrap.Add(shadow);
             var main = new VisualElement { tooltip = "Back to the level page." };
-            main.AddToClassList("vg-game__main");
+            main.AddToClassList("vg-ingame__main");
             main.Add(Theme.Halftone("halftone-ink", 7));
-            mainText = Theme.Text("BACK TO THE LEVEL", "vg-stencil", "vg-game__main-text");
+            mainText = Theme.Text("BACK TO THE LEVEL", "vg-stencil", "vg-ingame__main-text");
             main.Add(mainText);
             main.RegisterCallback<ClickEvent>(e => window.LeaveGame());
             Widgets.Pressable(main, main, mainWrap);
             mainWrap.Add(main);
             buttons.Add(mainWrap);
 
-            again = Widgets.MakeButton("PLAY AGAIN", Restart, "vg-game__again",
+            again = Widgets.MakeButton("PLAY AGAIN", Restart, "vg-ingame__again",
                                        play.Roguelite ? "Starts the run again." : "Plays the level again.");
             again.AddToClassList("vg-stencil-bold");
             again.focusable = false;
@@ -255,30 +255,30 @@ namespace Playtester.Editor
                     int max = game.StatIndex(stat.MaxStat);
                     bool hasBar = max >= 0 && max < state.Stats.Count;
                     if (hasBar != (pass == 0)) continue;
-                    var item = Widgets.Row("vg-game__stat");
-                    item.Add(Theme.Text(stat.Label.ToUpperInvariant(), "vg-heavy", "vg-game__stat-name"));
+                    var item = Widgets.Row("vg-ingame__stat");
+                    item.Add(Theme.Text(stat.Label.ToUpperInvariant(), "vg-heavy", "vg-ingame__stat-name"));
                     if (hasBar)
                     {
                         float f = state.Stats[max] > 0 ? Mathf.Clamp01((float)state.Stats[i] / state.Stats[max]) : 0f;
                         var bar = new VisualElement();
-                        bar.AddToClassList("vg-game__bar");
+                        bar.AddToClassList("vg-ingame__bar");
                         var fill = new VisualElement();
-                        fill.AddToClassList("vg-game__bar-fill");
+                        fill.AddToClassList("vg-ingame__bar-fill");
                         fill.style.width = Length.Percent(f * 100f);
                         fill.style.backgroundColor = f > 0.5f ? Theme.Alive : f > 0.25f ? Theme.Brass : Theme.Blood;
                         bar.Add(fill);
                         item.Add(bar);
-                        item.Add(Theme.Text(state.Stats[i] + " / " + state.Stats[max], "vg-stencil", "vg-game__stat-value"));
+                        item.Add(Theme.Text(state.Stats[i] + " / " + state.Stats[max], "vg-stencil", "vg-ingame__stat-value"));
                     }
                     else
                     {
-                        item.Add(Theme.Text(state.Stats[i].ToString(), "vg-stencil", "vg-game__stat-value"));
+                        item.Add(Theme.Text(state.Stats[i].ToString(), "vg-stencil", "vg-ingame__stat-value"));
                     }
                     stats.Add(item);
                 }
-            var turn = Widgets.Row("vg-game__stat");
-            turn.Add(Theme.Text("TURN", "vg-heavy", "vg-game__stat-name"));
-            turn.Add(Theme.Text(state.Turn.ToString(), "vg-stencil", "vg-game__stat-value"));
+            var turn = Widgets.Row("vg-ingame__stat");
+            turn.Add(Theme.Text("TURN", "vg-heavy", "vg-ingame__stat-name"));
+            turn.Add(Theme.Text(state.Turn.ToString(), "vg-stencil", "vg-ingame__stat-value"));
             stats.Add(turn);
             Theme.ApplyFonts(window.rootVisualElement, stats);
         }
@@ -314,10 +314,10 @@ namespace Playtester.Editor
                 stamp.text = won ? "RUN COMPLETE" : "RUN OVER";
                 endLine.text = won ? "All " + n + " levels cleared." : play.EndText + " Level " + k + " of " + n + ".";
             }
-            stamp.EnableInClassList("vg-game__stamp--lost", !won);
+            stamp.EnableInClassList("vg-ingame__stamp--lost", !won);
             buttons.style.display = cleared ? DisplayStyle.None : DisplayStyle.Flex;
-            mainWrap.EnableInClassList("vg-game__main-wrap--won", won);
-            mainWrap.EnableInClassList("vg-game__main-wrap--lost", !won);
+            mainWrap.EnableInClassList("vg-ingame__main-wrap--won", won);
+            mainWrap.EnableInClassList("vg-ingame__main-wrap--lost", !won);
 
             endLayer.style.display = DisplayStyle.Flex;
             Widgets.EnterSoftly(endLayer);

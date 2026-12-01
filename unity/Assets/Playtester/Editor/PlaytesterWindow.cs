@@ -180,7 +180,7 @@ namespace Playtester.Editor
             root.Add(playing);
 
             gameRoot = new VisualElement();
-            gameRoot.AddToClassList("vg-game");
+            gameRoot.AddToClassList("vg-ingame");
             root.Add(gameRoot);
 
             // Reload the script when its file changes, so edits show up at once.
