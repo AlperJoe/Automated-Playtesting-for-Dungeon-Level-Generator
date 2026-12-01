@@ -1,6 +1,6 @@
 @echo off
 rem Builds the tool on Windows with the Visual Studio C++ tools.
-rem   build.cmd        build
+rem   build.cmd        build, and copy ls_bridge.dll into the Unity project
 rem   build.cmd run    build, then open the tool
 rem   build.cmd test   build, then run the tests (the tool and the Unity bridge)
 setlocal
@@ -24,6 +24,11 @@ if not exist build\build.ninja cmake -S . -B build -G Ninja
 if errorlevel 1 goto failed
 cmake --build build
 if errorlevel 1 goto failed
+
+rem Copy the LevelScript bridge into the Unity project. Unity keeps the DLL
+rem locked while it is open, so a new DLL can only be copied with Unity closed.
+if not exist unity\Assets\Plugins\x86_64 mkdir unity\Assets\Plugins\x86_64
+fc /b build\ls_bridge.dll unity\Assets\Plugins\x86_64\ls_bridge.dll >nul 2>nul || copy /y build\ls_bridge.dll unity\Assets\Plugins\x86_64\ >nul 2>nul || echo Unity is open, so the Unity project still has the old ls_bridge.dll. Close Unity and run build.cmd again.
 
 if /i "%~1"=="run" build\playtester.exe
 if /i "%~1"=="test" (

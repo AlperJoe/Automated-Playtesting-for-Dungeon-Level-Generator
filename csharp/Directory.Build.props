@@ -1,0 +1,9 @@
+<Project>
+  <!-- Build output goes to csharp/.build, outside the source folders. Unity
+       reads csharp/Playtester.Core as a package and would otherwise also try
+       to compile the generated files in obj/. -->
+  <PropertyGroup>
+    <BaseOutputPath>$(MSBuildThisFileDirectory).build/$(MSBuildProjectName)/bin/</BaseOutputPath>
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory).build/$(MSBuildProjectName)/obj/</BaseIntermediateOutputPath>
+  </PropertyGroup>
+</Project>

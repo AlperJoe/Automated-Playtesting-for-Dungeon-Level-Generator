@@ -1,0 +1,19 @@
+# Made by Unity on every machine; never commit these.
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Bb]uild/
+/[Bb]uilds/
+/.vs/
+/.vscode/
+/.idea/
+*.csproj
+*.sln
+*.slnx
+
+# Built from the C++ project and copied here by build.cmd.
+/Assets/Plugins/x86_64/ls_bridge.dll
+/Assets/Plugins/x86_64/ls_bridge.dll.meta
+/Assets/Plugins/x86_64/libls_bridge.*

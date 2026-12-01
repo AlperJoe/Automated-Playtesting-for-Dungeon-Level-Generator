@@ -30,6 +30,24 @@ The first build downloads and builds SDL3 and Dear ImGui, so it takes a few minu
 
 The build stores the full paths of `scripts` and `assets` in the program. If you move the folder, build again.
 
+## Unity version
+
+The Unity version of the tool is a window inside the Unity editor. It needs Unity 6.3 LTS (6000.3.29f1).
+
+1. Close Unity, then run `.\build.cmd test` once. It builds `ls_bridge.dll` (LevelScript as a library) and copies it into `unity\Assets\Plugins\x86_64`.
+2. In Unity Hub, choose Projects, then Add, then "Add project from disk", and pick the `unity` folder of this repository.
+3. Open the project and choose Tools > Alper's Playtester.
+
+Unity keeps `ls_bridge.dll` locked while it is open. After a change to the C++ code, close Unity before running `build.cmd`, or the old DLL stays in the project. Changes to the generator scripts in `scripts` need no rebuild; the window reloads a script when its file changes.
+
+Where the Unity version lives:
+
+- `src/bridge`: `ls_bridge`, a plain C interface to LevelScript that C# can call. `bridge_tests` checks that it gives the same levels as the C++ tool.
+- `csharp/Playtester.Core`: the core in C# (parts 1 to 4 and the game definitions), a port of `src/core` and `src/games`. Unity reads it as a local package; it has no Unity code. See `csharp/README.md` for its tests.
+- `unity`: the Unity project with the editor window (part 5) in `Assets/Playtester/Editor`.
+
+The C++ core in `src/core` is kept as the reference: the C# tests compare their results with numbers measured on it.
+
 ## Build on other platforms
 
 ```
