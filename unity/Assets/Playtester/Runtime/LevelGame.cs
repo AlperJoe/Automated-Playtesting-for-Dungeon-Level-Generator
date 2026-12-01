@@ -1,5 +1,7 @@
 // The game: plays the level from the editor window when the designer presses
-// Unity's Play button.
+// Unity's Play button. In Roguelite it plays the run: the levels one after
+// another, with the HP and the other stats carried from level to level. Dying
+// ends the run; clearing the last level completes it.
 //
 // It sets itself up in whatever scene is open, so no scene file is needed.
 // When the window wrote no play session, it does nothing and the scene plays
@@ -8,7 +10,7 @@
 // map: every object is drawn from its Look, and there is no game-specific
 // code. A game-like look comes later.
 //
-// Keys: the arrow keys or W, A, S, D move; R starts the level again.
+// Keys: the arrow keys or W, A, S, D move; R starts the level (or the run) again.
 
 using System.Collections.Generic;
 using Playtester.Core;
@@ -33,12 +35,18 @@ namespace Playtester.Runtime
         const float ThingRadius = 0.32f, HeroRingRadius = 0.38f, HeroRadius = 0.3f;
         const float WalkableTileScale = 0.95f;   // the gap shows the grid colour, like the window's grid lines
         const float SlideSeconds = 0.09f, PopupSeconds = 1.1f;
+        const float NextLevelSeconds = 0.9f;   // Roguelite: the pause between a cleared level and the next
 
         PlaySession session;
         GameDefinition game;
+        List<Level> levels = new List<Level>();
+        List<long> seeds = new List<long>();
+        int levelIndex;
         Level level;
         PlayState state;
         string problem = "";
+        float nextLevelAt = -1f;               // Roguelite: when the next level starts, or -1
+        List<int> carried;                     // Roguelite: the stats the next level starts with
 
         ShapeSprites shapes;
         Transform board;
@@ -70,20 +78,22 @@ namespace Playtester.Runtime
             if (s == null) return;
             var go = new GameObject("Playtester Game");
             go.AddComponent<LevelGame>().session = s;
-            Debug.Log("Playtester: playing the level from the window (ID " + s.Seed + ").");
+            Debug.Log(s.Roguelite
+                ? "Playtester: playing the run of " + s.Levels.Length + " levels from the window."
+                : "Playtester: playing the level from the window.");
         }
+
+        bool Roguelite => session != null && session.Roguelite && levels.Count > 1;
 
         void Start()
         {
-            if (session == null || !session.Rebuild(out game, out level, out problem))
+            if (session == null || !session.Rebuild(out game, out levels, out seeds, out problem))
             {
                 if (string.IsNullOrEmpty(problem)) problem = "There is no level to play.";
                 Debug.LogWarning("Playtester: " + problem);
                 return;
             }
             shapes = new ShapeSprites();
-            CropBounds();
-            BuildBoard();
             Restart();
         }
 
@@ -120,6 +130,7 @@ namespace Playtester.Runtime
 
         void BuildBoard()
         {
+            if (board != null) Destroy(board.gameObject);
             board = new GameObject("Board").transform;
             board.SetParent(transform, false);
             things = new SpriteRenderer[level.Width * level.Height];
@@ -186,11 +197,25 @@ namespace Playtester.Runtime
 
         // ── Playing ─────────────────────────────────────────────────────────
 
+        // The first level with the game's start stats. In Roguelite this
+        // starts the whole run again.
         void Restart()
         {
-            state = Rules.Start(game, level, (ulong)session.Seed);
-            for (int i = 0; i < things.Length; ++i)
-                if (things[i] != null) things[i].enabled = true;
+            LoadLevel(0, null);
+        }
+
+        // Puts a level on the board. `stats` are the stats carried from the
+        // level before (Roguelite), or null for the game's start values.
+        void LoadLevel(int index, List<int> stats)
+        {
+            levelIndex = index;
+            level = levels[index];
+            nextLevelAt = -1f;
+            CropBounds();
+            BuildBoard();
+            state = Rules.Start(game, level, (ulong)seeds[index]);
+            if (stats != null)
+                for (int i = 0; i < state.Stats.Count && i < stats.Count; ++i) state.Stats[i] = stats[i];
             floating.Clear();
             endText = state.Result == PlayResult.Playing ? "" : "The level has no start tile.";
             heroFrom = heroTo = state.Hero >= 0 ? TileCentre(state.Hero) : Vector3.zero;
@@ -198,12 +223,20 @@ namespace Playtester.Runtime
             hero.gameObject.SetActive(state.Hero >= 0);
         }
 
+        bool HasNextLevel => Roguelite && levelIndex + 1 < levels.Count;
+
         void Update()
         {
             if (state == null) return;
             if (Input.GetKeyDown(KeyCode.R))
             {
                 Restart();
+                return;
+            }
+            // Roguelite: after a short pause, the next level starts with the stats carried over.
+            if (nextLevelAt > 0f && Time.time >= nextLevelAt)
+            {
+                LoadLevel(levelIndex + 1, carried);
                 return;
             }
             if (state.Result == PlayResult.Playing)
@@ -241,6 +274,11 @@ namespace Playtester.Runtime
                         Start = Time.time,
                     });
                 if (state.Result != PlayResult.Playing) endText = WithoutResult(e.Text);
+            }
+            if (state.Result == PlayResult.Won && HasNextLevel)
+            {
+                carried = new List<int>(state.Stats);
+                nextLevelAt = Time.time + NextLevelSeconds;
             }
             for (int i = 0; i < things.Length; ++i)
                 if (things[i] != null && i < state.Removed.Length) things[i].enabled = !state.Removed[i];
@@ -281,9 +319,11 @@ namespace Playtester.Runtime
                 return;
             }
 
-            // The game's name, then one line of stats.
+            // The game's name (and the level of the run), then one line of stats.
             float x = u, y = u * 0.7f;
-            Shadowed(new Rect(x, y, Screen.width, u * 1.6f), game.Name, titleStyle, Text);
+            float afterName = Label(x, y, game.Name, titleStyle, Text, u * 0.8f);
+            if (Roguelite)
+                Label(afterName, y + u * 0.2f, "Level " + (levelIndex + 1) + " of " + levels.Count, labelStyle, Muted, 0f);
             y += u * 1.8f;
             for (int i = 0; i < game.Stats.Count && i < state.Stats.Count; ++i)
             {
@@ -309,18 +349,46 @@ namespace Playtester.Runtime
             }
             Label(x, y, "Turn " + state.Turn, labelStyle, Muted, 0f);
 
-            // The end of the game, in the middle of the screen.
+            // The end of the level (or run), in the middle of the screen.
             if (state.Result != PlayResult.Playing)
             {
                 bool won = state.Result == PlayResult.Won;
                 float top = Screen.height * 0.38f;
-                Centered(top, won ? "Won" : "Lost", bigStyle, won ? Good : Bad);
-                Centered(top + u * 2.6f, endText, labelStyle, Text);
-                Centered(top + u * 4f, "Press R to play again", labelStyle, Muted);
+                string big, line, again;
+                if (!Roguelite)
+                {
+                    big = won ? "Won" : "Lost";
+                    line = endText;
+                    again = "Press R to play again";
+                }
+                else if (!won)
+                {
+                    big = "Run over";
+                    line = endText + " Level " + (levelIndex + 1) + " of " + levels.Count + ".";
+                    again = "Press R to start the run again";
+                }
+                else if (HasNextLevel)
+                {
+                    big = "Level " + (levelIndex + 1) + " cleared";
+                    line = "Level " + (levelIndex + 2) + " is next.";
+                    again = "";
+                }
+                else
+                {
+                    big = "Run complete";
+                    line = "All " + levels.Count + " levels cleared.";
+                    again = "Press R to play the run again";
+                }
+                Centered(top, big, bigStyle, won ? Good : Bad);
+                Centered(top + u * 2.6f, line, labelStyle, Text);
+                if (again.Length > 0) Centered(top + u * 4f, again, labelStyle, Muted);
             }
             else
             {
-                Centered(Screen.height - u * 1.8f, "Arrow keys or W, A, S, D to move.  R starts again.", labelStyle, Muted);
+                Centered(Screen.height - u * 1.8f,
+                         Roguelite ? "Arrow keys or W, A, S, D to move.  R starts the run again."
+                                   : "Arrow keys or W, A, S, D to move.  R starts again.",
+                         labelStyle, Muted);
             }
 
             // "-8 HP" rises from the tile and fades.

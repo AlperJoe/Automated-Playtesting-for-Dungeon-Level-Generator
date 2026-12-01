@@ -41,10 +41,13 @@ The Unity version of the tool is a window inside the Unity editor. It needs Unit
 Using the window:
 
 - It opens on a start screen with one card per game. Click a game to open it; click the game's name (or "All games") at the top of the left strip to go back.
-- The left strip has the five categories. Each object shows its level settings, which you can change, and the game's rules, which have a lock: the programmer fixed them for this game. A small blue dot marks a value you changed; each object has its own Reset, and "Reset all values" resets everything.
-- Above the map: "Generate new level" (or the G key) makes a new level, "Level ID" brings a level back by its ID, and "Original levels" opens one of the game's own levels. An original level is fixed, so the level settings do not change it, but the checks still run on it.
+- The left strip has two parts. "Elements" holds the five categories. Each object shows its level settings, which you can change, and the game's rules, which have a lock: the programmer fixed them for this game. A small blue dot marks a value you changed; each object has its own Reset, and "Reset all values" resets everything. "Solver" shows what the level got (see below).
+- Above the map: Solo or Roguelite, the level ID, and two big buttons. "Generate new level" (or the G key) makes a new level; typing an ID brings a level back. Roguelite makes a run of 10 levels instead, and a row of 10 tiles picks which level the map shows.
+- Under the buttons, one line says whether the level (or run) can be survived. Click it to open the Solver panel.
+- The Solver panel: can the hero reach the exit alive, with how much HP left and in how many steps (point at it to see the way on the map); in Roguelite, the HP after each level of the run and where the hero dies; the other checks with their reasons; how many tries the generator needed; and how the game's original levels compare. The solver counts monster damage as Average or Worst case, as set in Goal.
+- Goal holds what every level must pass: the checks and their settings.
 - Edit > Undo (Ctrl+Z) and Redo (Ctrl+Y) undo and redo value changes.
-- Play plays the level on screen in Unity's Game view; it is the same as Unity's own Play button. Move with the arrow keys or W, A, S, D, and press R to start again. Stop comes back to the tool. The window keeps your values when Play starts and ends, and when Unity reloads scripts.
+- Play plays the level (or the run, from level 1) in Unity's Game view; it is the same as Unity's own Play button. Move with the arrow keys or W, A, S, D, and press R to start again. In a run, the HP carries to the next level, and dying ends the run. While the game runs, the window shrinks to a small window with one big red Stop; Stop comes back to the tool at its old size. The window keeps your values when Play starts and ends, and when Unity reloads scripts.
 
 Unity keeps `ls_bridge.dll` locked while it is open. After a change to the C++ code, close Unity before running `build.cmd`, or the old DLL stays in the project. Changes to the generator scripts in `scripts` need no rebuild; the window reloads a script when its file changes.
 

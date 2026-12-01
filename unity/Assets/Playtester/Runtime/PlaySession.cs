@@ -2,11 +2,13 @@
 //
 // When the designer presses Unity's Play button, Unity reloads all scripts
 // and forgets everything the window had in memory. So just before that, the
-// window writes the level on screen and the designer's values into a small
-// file in the project's Library folder, and the game reads it when it
-// starts. The Library folder is Unity's own and is never committed.
+// window writes the level on screen (or, in Roguelite, every level of the
+// run) and the designer's values into a small file in the project's Library
+// folder, and the game reads it when it starts. The Library folder is
+// Unity's own and is never committed.
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using Playtester.Core;
 using Playtester.Core.Games;
@@ -42,30 +44,61 @@ namespace Playtester.Runtime
         }
     }
 
+    // One level to play: its seed (the game's dice start from it) and its tiles.
+    [Serializable]
+    public class SessionLevel
+    {
+        public long Seed;
+        public int Width, Height;
+        public int[] Ground = new int[0]; // object index per tile, row by row, or -1
+        public int[] Thing = new int[0];
+
+        public static SessionLevel From(Level level, ulong seed)
+        {
+            return new SessionLevel
+            {
+                Seed = (long)seed,
+                Width = level.Width,
+                Height = level.Height,
+                Ground = (int[])level.Ground.Clone(),
+                Thing = (int[])level.Thing.Clone(),
+            };
+        }
+    }
+
     [Serializable]
     public class PlaySession
     {
         public string GameId = "";
-        public long Seed;                 // the seed that made the level; the game's dice start from it
-        public int Width, Height;
-        public int[] Ground = new int[0]; // object index per tile, row by row, or -1
-        public int[] Thing = new int[0];
+        public bool Roguelite;            // false: one level; true: the levels of a run, in order
+        public SessionLevel[] Levels = new SessionLevel[0];
         public ValueEntry[] Values = new ValueEntry[0];
 
         // <project>/Library/Playtester/PlaySession.json
         public static string FilePath =>
             Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Library", "Playtester", "PlaySession.json"));
 
+        // Solo: one level.
         public static PlaySession From(GameDefinition game, Level level, ulong seed)
         {
             return new PlaySession
             {
                 GameId = game.Id,
-                Seed = (long)seed,
-                Width = level.Width,
-                Height = level.Height,
-                Ground = (int[])level.Ground.Clone(),
-                Thing = (int[])level.Thing.Clone(),
+                Levels = new[] { SessionLevel.From(level, seed) },
+                Values = DesignerValues.Capture(game).ToArray(),
+            };
+        }
+
+        // Roguelite: every level of the run, in order.
+        public static PlaySession FromRun(GameDefinition game, RunReport run)
+        {
+            var levels = new List<SessionLevel>();
+            foreach (RunLevel l in run.Levels) levels.Add(SessionLevel.From(l.Report.Level, l.Report.Seed));
+            return new PlaySession
+            {
+                GameId = game.Id,
+                Roguelite = true,
+                Levels = levels.ToArray(),
                 Values = DesignerValues.Capture(game).ToArray(),
             };
         }
@@ -101,12 +134,14 @@ namespace Playtester.Runtime
             catch (IOException) { }
         }
 
-        // The game with the designer's values, and the level. On a problem
-        // both are null and `error` says what is wrong in words.
-        public bool Rebuild(out GameDefinition game, out Level level, out string error)
+        // The game with the designer's values, and the levels with their
+        // seeds. On a problem `error` says what is wrong in words and the
+        // result is false.
+        public bool Rebuild(out GameDefinition game, out List<Level> levels, out List<long> seeds, out string error)
         {
             game = null;
-            level = null;
+            levels = new List<Level>();
+            seeds = new List<long>();
             error = "";
             foreach (GameDefinition g in GameList.All())
                 if (g.Id == GameId) game = g;
@@ -116,26 +151,49 @@ namespace Playtester.Runtime
                 return false;
             }
             DesignerValues.Apply(game, Values);
-
-            int n = Width * Height;
-            if (Width <= 0 || Height <= 0 || Ground == null || Thing == null || Ground.Length != n || Thing.Length != n)
+            if (Levels == null || Levels.Length == 0)
             {
-                error = "The level in the session file is empty or broken.";
+                error = "The session file has no level.";
                 game = null;
                 return false;
             }
-            var result = new Level();
-            result.Resize(Width, Height);
-            for (int i = 0; i < n; ++i)
+            foreach (SessionLevel l in Levels)
             {
-                if (Ground[i] >= game.Objects.Count || Thing[i] >= game.Objects.Count)
+                if (!ToLevel(game, l, out Level level, out error))
                 {
-                    error = "The level uses objects the game does not have. Generate it again in the window.";
                     game = null;
+                    levels.Clear();
+                    seeds.Clear();
                     return false;
                 }
-                result.Ground[i] = Ground[i] < 0 ? -1 : Ground[i];
-                result.Thing[i] = Thing[i] < 0 ? -1 : Thing[i];
+                levels.Add(level);
+                seeds.Add(l.Seed);
+            }
+            return true;
+        }
+
+        static bool ToLevel(GameDefinition game, SessionLevel l, out Level level, out string error)
+        {
+            level = null;
+            error = "";
+            int n = l == null ? 0 : l.Width * l.Height;
+            if (l == null || l.Width <= 0 || l.Height <= 0 || l.Ground == null || l.Thing == null ||
+                l.Ground.Length != n || l.Thing.Length != n)
+            {
+                error = "A level in the session file is empty or broken.";
+                return false;
+            }
+            var result = new Level();
+            result.Resize(l.Width, l.Height);
+            for (int i = 0; i < n; ++i)
+            {
+                if (l.Ground[i] >= game.Objects.Count || l.Thing[i] >= game.Objects.Count)
+                {
+                    error = "The level uses objects the game does not have. Generate it again in the window.";
+                    return false;
+                }
+                result.Ground[i] = l.Ground[i] < 0 ? -1 : l.Ground[i];
+                result.Thing[i] = l.Thing[i] < 0 ? -1 : l.Thing[i];
             }
             level = result;
             return true;
