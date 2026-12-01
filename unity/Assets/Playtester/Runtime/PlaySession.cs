@@ -120,7 +120,7 @@ namespace Playtester.Runtime
             }
             catch (Exception e) when (e is IOException || e is ArgumentException || e is UnauthorizedAccessException)
             {
-                Debug.LogWarning("Playtester: cannot read " + FilePath + ": " + e.Message);
+                Debug.LogWarning("Vanguard: cannot read " + FilePath + ": " + e.Message);
                 return null;
             }
         }

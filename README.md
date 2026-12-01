@@ -32,22 +32,22 @@ The build stores the full paths of `scripts` and `assets` in the program. If you
 
 ## Unity version
 
-The Unity version of the tool is a window inside the Unity editor. It needs Unity 6.3 LTS (6000.3.29f1).
+The Unity version of the tool is Vanguard, a window inside the Unity editor. It needs Unity 6.3 LTS (6000.3.29f1).
 
 1. Close Unity, then run `.\build.cmd test` once. It builds `ls_bridge.dll` (LevelScript as a library) and copies it into `unity\Assets\Plugins\x86_64`.
 2. In Unity Hub, choose Projects, then Add, then "Add project from disk", and pick the `unity` folder of this repository.
-3. Open the project and choose Tools > Alper's Playtester.
+3. Open the project and choose Tools > Vanguard.
 
 Using the window:
 
-- It opens on a start screen with one card per game. Click a game to open it; click the game's name (or "All games") at the top of the left strip to go back.
-- The left strip has two parts. "Elements" holds the five categories. Each object shows its level settings, which you can change, and the game's rules, which have a lock: the programmer fixed them for this game. A small blue dot marks a value you changed; each object has its own Reset, and "Reset all values" resets everything. "Solver" shows what the level got (see below).
-- Above the map: Solo or Roguelite, the level ID, and two big buttons. "Generate new level" (or the G key) makes a new level; typing an ID brings a level back. Roguelite makes a run of 10 levels instead, and a row of 10 tiles picks which level the map shows.
-- Under the buttons, one line says whether the level (or run) can be survived. Click it to open the Solver panel.
-- The Solver panel: can the hero reach the exit alive, with how much HP left and in how many steps (point at it to see the way on the map); in Roguelite, the HP after each level of the run and where the hero dies; the other checks with their reasons; how many tries the generator needed; and how the game's original levels compare. The solver counts monster damage as Average or Worst case, as set in Goal.
-- Goal holds what every level must pass: the checks and their settings.
+- It opens on a start screen with one poster card per game. Click a card to open that game. ALL GAMES at the top left of the tool goes back.
+- The left panel has two tabs. GAME ELEMENTS shows the game's five parts as cards. Click a card to open it. It lists the objects with their level settings, which you can change, and the game's rules, which have a lock because the programmer fixed them for this game. A brass dot marks a value you changed, and each object has its own Reset. The Goal card holds the orders every level must meet (the checks) and their settings.
+- The right side has two pages. The first page, CHOOSE YOUR EXPEDITION, has two posters. ONE LEVEL makes one level. ROGUELITE makes a run of 10 levels that are played one after another, and the HP carries from level to level. Click a poster to make the level.
+- The second page shows the level: its name and number (for example THE DROWNED VAULT #42), the map, a big PLAY and BACK TO GENERATE. The same number always gives the same level, so you can type a number to get a level back. G makes another level. In Roguelite, the floor tiles pick which level of the run the map shows.
+- THE SCOUT tab is the report on the level. The Scout goes in first: the solver tries every way through the level. The report says whether the Scout survived, the HP left at the exit with a bar, and the number of steps. Point at the steps to see the way on the map. Below that are the orders with what each one measured, the HP after each floor in Roguelite, and how the game's original levels compare.
+- The damage filter on THE SCOUT sets how monster damage is counted. Fate rolls each monster's damage once when the level starts, from the level's number, so the Scout's answer is the game you will play. Fortune counts every monster at its lowest damage, Fair fight at the middle, and Doom at the highest.
 - Edit > Undo (Ctrl+Z) and Redo (Ctrl+Y) undo and redo value changes.
-- Play plays the level (or the run, from level 1) in Unity's Game view; it is the same as Unity's own Play button. Move with the arrow keys or W, A, S, D, and press R to start again. In a run, the HP carries to the next level, and dying ends the run. While the game runs, the window shrinks to a small window with one big red Stop; Stop comes back to the tool at its old size. The window keeps your values when Play starts and ends, and when Unity reloads scripts.
+- PLAY plays the level (or the run, from level 1) in Unity's Game view. It is the same as Unity's own Play button. Move with the arrow keys or W, A, S, D, and press R to restart. In a run, the HP carries to the next level, and dying ends the run. While the game runs, the window shrinks to a small window with one big red STOP. STOP brings the tool back at its old size. The window keeps your values when Play starts and ends, and when Unity reloads scripts.
 
 Unity keeps `ls_bridge.dll` locked while it is open. After a change to the C++ code, close Unity before running `build.cmd`, or the old DLL stays in the project. Changes to the generator scripts in `scripts` need no rebuild; the window reloads a script when its file changes.
 
@@ -55,9 +55,11 @@ Where the Unity version lives:
 
 - `src/bridge`: `ls_bridge`, a plain C interface to LevelScript that C# can call. `bridge_tests` checks that it gives the same levels as the C++ tool.
 - `csharp/Playtester.Core`: the core in C# (parts 1 to 4 and the game definitions), a port of `src/core` and `src/games`. Unity reads it as a local package; it has no Unity code. See `csharp/README.md` for its tests.
-- `unity`: the Unity project with the editor window (part 5) in `Assets/Playtester/Editor`.
+- `unity`: the Unity project with the editor window (part 5) in `Assets/Playtester/Editor`, its pictures in `Assets/Playtester/Editor/Art`, the game that runs in the Game view in `Assets/Playtester/Runtime`, and the fonts in `Assets/Playtester/Resources/VanguardFonts`.
 
-The C++ core in `src/core` is kept as the reference: the C# tests compare their results with numbers measured on it.
+The C++ core in `src/core` is kept as the reference: the C# tests compare their results with numbers measured on it. Three things exist only in the C# core: Fate (damage rolled once per level), Fortune (the best case) and the level names. Fair fight and Doom are the C++ tool's Average and Worst case and give the same numbers.
+
+Credits for the Unity version: the fonts Big Shoulders and Big Shoulders Stencil come from Google Fonts under the SIL Open Font License (see `unity/Assets/Playtester/Resources/VanguardFonts/OFL.txt`). The Scout's portrait, the five emblems, the poster pictures and the halftone tiles were drawn for this project.
 
 ## Build on other platforms
 
