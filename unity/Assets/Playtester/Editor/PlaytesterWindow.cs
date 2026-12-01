@@ -46,6 +46,10 @@ namespace Playtester.Editor
 
         void CreateGUI()
         {
+            // Also here, not only in Open: a window that was already open
+            // before an update keeps its old, smaller minimum size otherwise.
+            minSize = new Vector2(1000, 560);
+
             State?.Dispose();
             State = new ToolState { Seed = seed, Category = category };
             foreach (string id in openObjects) State.Open.Add(id);
