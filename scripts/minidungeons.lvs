@@ -1,0 +1,164 @@
+// MiniDungeons level generator.
+//
+// Makes levels in the style of MiniDungeons (Liapis et al. 2015): a small grid
+// of corridors and small rooms with one entrance, one exit, monsters,
+// treasures and potions. The default values come from measuring the 11 levels
+// of the MiniDungeons 1 repository: 12x12 tiles, 54 to 76 walls, 8 monsters,
+// 7 treasures and 4 potions, and 14 to 34 steps from the entrance to the exit.
+//
+// The tool sets the params from the game definition. Checks that need a
+// finished level (connectivity, distance) run in the tool after generation.
+
+tag level {
+    floor, wall
+    edge                  // a temporary border around the map while carving
+    solid = wall | edge
+}
+
+tag entities { entrance, exit, monster, treasure, potion }
+
+params {
+    map_width  : number = 12
+    map_height : number = 12
+    walls_min  : number = 54
+    walls_max  : number = 76
+    monsters   : number = 8
+    treasures  : number = 7
+    potions    : number = 4
+
+    walls       = random(walls_min, walls_max)
+    floors      = max(1, map_width * map_height - walls)
+    exit_reach  = random(16, 30)     // how far the exit should be, in steps
+    corridor_share = 95              // percent of the floor carved as corridors
+}
+
+layers {
+    level    : grid of level        // @view=fill
+    entities : grid of entities     // @view=shape
+    dist     : grid of number       // @view=text   steps from the entrance
+}
+
+// ── Carving ───────────────────────────────────────────────────────────────────
+// Start from solid wall and carve floor out of it, one tile per step, always
+// next to existing floor. This keeps every floor tile connected.
+
+rule start_carving { level[wall] => level[floor] }
+
+// Corridors first: carve a wall tile whose other three sides are solid, so a
+// corridor stays one tile wide and never makes a loop. The temporary border
+// counts as solid, so corridors can also run along the edge of the map.
+rule carve_corridor(rotation=all) {
+    level[
+        * solid *
+        floor wall solid
+        * solid * ]
+    => level[
+        * * *
+        * floor *
+        * * * ]
+}
+
+// Then widen: carve any wall next to floor. This makes small rooms and loops.
+rule carve_open(rotation=all) { level[floor wall] => level[floor floor] }
+
+// ── Distance from the entrance ────────────────────────────────────────────────
+// A breadth-first wave over the floor: each pass gives the next ring of tiles
+// its step count.
+
+rule mark_entrance { entities[entrance] => dist[(0)] }
+
+rule spread(rotation=all) {
+    dist[?d .]
+    level[floor floor]
+    =>
+    dist[* (d + 1)]
+}
+
+// ── Placing ───────────────────────────────────────────────────────────────────
+
+// The entrance prefers a dead end, so the hero starts at the end of a corridor.
+rule place_entrance(rotation=all) { ordered
+    entities[
+        * * *
+        * . *
+        * * * ]
+    level[
+        * wall *
+        floor floor wall
+        * wall * ]
+    =>
+    entities[
+        * * *
+        * entrance *
+        * * * ]
+
+    entities[.] level[floor] => entities[entrance]
+}
+
+// The exit goes as far from the entrance as the target allows. The target is
+// a random number of steps (exit_reach). When no tile is that far, the next
+// line lowers the limit by two steps, so the exit ends up in the farthest band
+// there is. `ordered` uses the first line that has a match.
+rule place_exit { ordered
+    entities[.] level[floor] where[(dist >= exit_reach)] => entities[exit]
+    entities[.] level[floor] where[(dist >= exit_reach - 2)] => entities[exit]
+    entities[.] level[floor] where[(dist >= exit_reach - 4)] => entities[exit]
+    entities[.] level[floor] where[(dist >= exit_reach - 6)] => entities[exit]
+    entities[.] level[floor] where[(dist >= exit_reach - 8)] => entities[exit]
+    entities[.] level[floor] where[(dist >= exit_reach - 10)] => entities[exit]
+    entities[.] level[floor] where[(dist >= exit_reach - 12)] => entities[exit]
+    entities[.] level[floor] where[(dist >= exit_reach - 14)] => entities[exit]
+    entities[.] level[floor] where[(dist >= exit_reach - 16)] => entities[exit]
+    entities[.] level[floor] where[(dist >= exit_reach - 18)] => entities[exit]
+    entities[.] level[floor] where[(dist >= exit_reach - 20)] => entities[exit]
+    entities[.] level[floor] where[(dist >= exit_reach - 22)] => entities[exit]
+    entities[.] level[floor] where[(dist >= exit_reach - 24)] => entities[exit]
+    entities[.] level[floor] where[(dist >= exit_reach - 26)] => entities[exit]
+    entities[.] level[floor] where[(dist >= exit_reach - 28)] => entities[exit]
+    entities[.] level[floor] where[(dist >= 1)] => entities[exit]
+}
+
+// Treasures like dead ends: a floor tile with walls on three sides.
+rule treasure_in_dead_end(rotation=all) {
+    entities[
+        * * *
+        * . *
+        * * * ]
+    level[
+        * wall *
+        floor floor wall
+        * wall * ]
+    =>
+    entities[
+        * * *
+        * treasure *
+        * * * ]
+}
+
+rule place_treasure { entities[.] level[floor] => entities[treasure] }
+rule place_monster  { entities[.] level[floor] => entities[monster] }
+rule place_potion   { entities[.] level[floor] => entities[potion] }
+
+sequence main {
+    resize(map_width + 2, map_height + 2)
+    everywhere { level[.] => level[wall] }
+    everywhere { level[*] where[(x == 0 || y == 0 || x == width - 1 || y == height - 1)] => level[edge] }
+
+    once start_carving
+    grow(floors * corridor_share / 100) carve_corridor
+    grow(floors - count(level[floor])) carve_open
+
+    once place_entrance
+    everywhere mark_entrance
+    settle spread
+
+    once place_exit
+
+    scatter(treasures / 2) treasure_in_dead_end
+    scatter(treasures - count(entities[treasure])) place_treasure
+    scatter(monsters) place_monster
+    scatter(potions) place_potion
+
+    everywhere { level[edge] => level[.] }
+    trim()
+}
