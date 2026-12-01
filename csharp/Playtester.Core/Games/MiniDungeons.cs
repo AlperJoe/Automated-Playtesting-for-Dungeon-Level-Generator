@@ -7,7 +7,13 @@
 // 40, a treasure adds 1. The symbols are the characters of that repository's
 // level files. The generator limits come from measuring its 11 levels.
 //
-// The values are the same as in src/games/minidungeons.cpp.
+// The game's core rules are fixed here: the designer sees them but cannot
+// change them, because changing them would make a different game. The map
+// size, the hero's HP, the damage, the healing and the treasure value are such
+// rules. The designer changes the level's content (walls and how many of each
+// thing) and the goals (the checks). The C++ definition in
+// src/games/minidungeons.cpp is the frozen first version and still lets the
+// designer change the rules; the values themselves are the same.
 
 using System.Collections.Generic;
 using static Playtester.Core.Def;
@@ -40,12 +46,16 @@ namespace Playtester.Core.Games
             {
                 Id = "map",
                 Name = "Map",
-                Description = "The size of the level in tiles. The paper levels are 12 by 12.",
+                Description = "The size of the level in tiles. Every MiniDungeons level is 12 by 12.",
                 Category = Category.Environment,
                 Properties =
                 {
-                    Bound(Number("width", "Width", 12, 8, 20, "Tiles from left to right."), "map_width"),
-                    Bound(Number("height", "Height", 12, 8, 20, "Tiles from top to bottom."), "map_height"),
+                    Fixed(Bound(Number("width", "Width", 12, 8, 20,
+                                       "Tiles from left to right. Every MiniDungeons level is 12 tiles wide. " +
+                                       "A rule of MiniDungeons."), "map_width")),
+                    Fixed(Bound(Number("height", "Height", 12, 8, 20,
+                                       "Tiles from top to bottom. Every MiniDungeons level is 12 tiles high. " +
+                                       "A rule of MiniDungeons."), "map_height")),
                 },
             };
 
@@ -93,7 +103,7 @@ namespace Playtester.Core.Games
                 Look = new Look(0x7CC576, Shape.Circle),
                 HeroStart = true,
                 GeneratorTags = { "entities.entrance" },
-                Placement = { Fixed(Number("count", "Count", 1, 1, 1, "A level has one entrance.")) },
+                Placement = { Fixed(Number("count", "Count", 1, 1, 1, "A level has one entrance. A rule of MiniDungeons.")) },
             };
 
             var exit = new ObjectDef
@@ -106,7 +116,7 @@ namespace Playtester.Core.Games
                 Symbol = 'X',
                 Look = new Look(0xB392F0, Shape.Diamond),
                 GeneratorTags = { "entities.exit" },
-                Placement = { Fixed(Number("count", "Count", 1, 1, 1, "A level has one exit.")) },
+                Placement = { Fixed(Number("count", "Count", 1, 1, 1, "A level has one exit. A rule of MiniDungeons.")) },
             };
 
             // ── Main character ──────────────────────────────────────────────
@@ -119,10 +129,12 @@ namespace Playtester.Core.Games
                 Look = new Look(0xA8F0A0, Shape.Circle),
                 Properties =
                 {
-                    Number("hp", "Start HP", 40, 1, 100, "The hero's hit points at the start. At 0 the hero dies."),
-                    Number("max_hp", "Max HP", 40, 1, 100, "Potions cannot heal the hero above this."),
+                    Fixed(Number("hp", "Start HP", 40, 1, 100,
+                                 "The hero starts with 40 hit points and dies at 0. A rule of MiniDungeons.")),
+                    Fixed(Number("max_hp", "Max HP", 40, 1, 100,
+                                 "Potions never heal the hero above 40 HP. A rule of MiniDungeons.")),
                     Fixed(Choice("moves", "Movement", new[] { "1 tile, 4 directions" }, 0,
-                                 "Each turn the hero moves one tile up, down, left or right.")),
+                                 "Each turn the hero moves one tile up, down, left or right. A rule of MiniDungeons.")),
                 },
             };
 
@@ -139,9 +151,9 @@ namespace Playtester.Core.Games
                 GeneratorTags = { "entities.monster" },
                 Properties =
                 {
-                    AmountRange("damage", "Damage", 5, 14, 0, 40,
-                                "The damage a monster deals when the hero steps on it. The paper uses a " +
-                                "random number from 5 to 14."),
+                    Fixed(AmountRange("damage", "Damage", 5, 14, 0, 40,
+                                      "Each monster deals a random 5 to 14 damage when the hero steps on it. " +
+                                      "A rule of MiniDungeons.")),
                 },
                 Behaviors = { new Behavior(Trigger.OnEnter, ChangeStat("hp", "damage", -1), RemoveSelf()) },
                 Placement =
@@ -162,7 +174,7 @@ namespace Playtester.Core.Games
                 Symbol = 'r',
                 Look = new Look(0xF2C14E, Shape.Square),
                 GeneratorTags = { "entities.treasure" },
-                Properties = { Fixed(Number("value", "Value", 1, 1, 1, "Each treasure adds 1 to the count.")) },
+                Properties = { Fixed(Number("value", "Value", 1, 1, 1, "Each treasure adds 1 to the treasure count. A rule of MiniDungeons.")) },
                 Behaviors = { new Behavior(Trigger.OnEnter, ChangeStat("treasures", "value"), RemoveSelf()) },
                 Placement =
                 {
@@ -181,7 +193,11 @@ namespace Playtester.Core.Games
                 Symbol = 'p',
                 Look = new Look(0x5CC8E6, Shape.Circle),
                 GeneratorTags = { "entities.potion" },
-                Properties = { Number("heal", "Heal", 10, 0, 40, "How much HP a potion gives back.") },
+                Properties =
+                {
+                    Fixed(Number("heal", "Heal", 10, 0, 40,
+                                 "A potion heals 10 HP, but never above 40. A rule of MiniDungeons.")),
+                },
                 Behaviors = { new Behavior(Trigger.OnEnter, ChangeStat("hp", "heal"), RemoveSelf()) },
                 Placement =
                 {
@@ -206,9 +222,9 @@ namespace Playtester.Core.Games
             var connectivity = new Check
             {
                 Id = "connectivity",
-                Label = "Connectivity",
+                Label = "Everything reachable",
                 Help = "Every monster, treasure, potion and the exit can be reached from the entrance.",
-                Hint = "Lower the number of walls.",
+                Hint = "Lower the number of walls, so fewer tiles are cut off.",
                 Kind = CheckKind.Connectivity,
                 Settings = { Fixed(Toggle("enabled", "On", true, "Always on.")) },
             };
@@ -219,7 +235,7 @@ namespace Playtester.Core.Games
                 Label = "Entrance to exit",
                 Help = "The shortest path from the entrance to the exit must be at least this many " +
                        "steps. In the paper levels it is 14 to 34.",
-                Hint = "Lower the minimum distance, lower the number of walls, or make the map bigger.",
+                Hint = "Lower the minimum distance, or change the number of walls.",
                 Kind = CheckKind.Distance,
                 Settings =
                 {

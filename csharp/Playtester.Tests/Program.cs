@@ -681,11 +681,9 @@ namespace Playtester.Tests
             Console.WriteLine("designer values are kept and put back, inside their limits");
             GameDefinition changed = MiniDungeons.Create();
             changed.FindParam("monster", "count").Value = 11;
-            Param damage = changed.FindParam("monster", "damage");
-            damage.Random = true; damage.Lo = 3; damage.Hi = 20;
+            changed.FindParam("potion", "count").Value = 2;
             Param walls = changed.FindParam("wall", "count");
             walls.Random = false; walls.Value = 60;
-            changed.FindParam("hero", "hp").Value = 25;
             changed.CheckSetting("distance", "min").Value = 18;
             changed.CheckSetting("threats_on_way", "enabled").Value = 1;
             changed.Generator.TryLimit.Value = 80;
@@ -693,6 +691,10 @@ namespace Playtester.Tests
             List<ValueEntry> entries = DesignerValues.Capture(changed);
             Check(entries.Count > 0, "there are values to keep");
             Check(entries.TrueForAll(e => e.Path != "object/hero/moves"), "fixed values are not kept");
+            // MiniDungeons' core rules are fixed, so they are not designer values.
+            foreach (string rule in new[] { "object/map/width", "object/map/height", "object/hero/hp", "object/hero/max_hp",
+                                            "object/monster/damage", "object/potion/heal", "object/treasure/value" })
+                Check(entries.TrueForAll(e => e.Path != rule), "the rule " + rule + " is not a designer value");
             Check(entries.TrueForAll(e => e.Path != "check/connectivity/enabled"), "fixed check settings are not kept");
 
             GameDefinition fresh = MiniDungeons.Create();
@@ -706,7 +708,7 @@ namespace Playtester.Tests
                       "value " + a.Path + " comes back the same");
             }
             CheckEq(fresh.FindParam("monster", "count").Value, 11, "monster count");
-            CheckEq(fresh.FindParam("monster", "damage").Hi, 20, "damage range");
+            CheckEq(fresh.FindParam("potion", "count").Value, 2, "potion count");
             CheckEq(fresh.FindParam("wall", "count").Random, false, "walls switched to a fixed number");
             CheckEq(fresh.CheckSetting("distance", "min").Value, 18, "distance setting");
             CheckEq(fresh.Generator.TryLimit.Value, 80, "try limit");
@@ -728,26 +730,50 @@ namespace Playtester.Tests
             {
                 new ValueEntry { Path = "object/hero/moves", Value = 5 },
                 new ValueEntry { Path = "object/entrance/count", Value = 3 },
+                new ValueEntry { Path = "object/hero/hp", Value = 25 },
+                new ValueEntry { Path = "object/monster/damage", Random = true, Lo = 3, Hi = 20 },
             };
             CheckEq(DesignerValues.Apply(other, fixedOnes), 0, "fixed values cannot be set");
             CheckEq(other.FindParam("entrance", "count").Value, 1, "entrance count stays 1");
+            CheckEq(other.FindParam("hero", "hp").Value, 40, "start HP stays 40");
+            Check(other.FindParam("monster", "damage").Lo == 5 && other.FindParam("monster", "damage").Hi == 14,
+                  "damage stays 5 to 14");
 
             // Values outside the limits are pulled back inside them.
             var wild = new List<ValueEntry>
             {
                 new ValueEntry { Path = "object/monster/count", Value = 999 },
-                new ValueEntry { Path = "object/potion/heal", Value = -5 },
-                new ValueEntry { Path = "object/monster/damage", Random = true, Lo = 90, Hi = -10 },
+                new ValueEntry { Path = "object/potion/count", Value = -5 },
+                new ValueEntry { Path = "object/wall/count", Random = true, Lo = 900, Hi = -10 },
                 new ValueEntry { Path = "check/distance/enabled", Value = 7 },
             };
             CheckEq(DesignerValues.Apply(other, wild), 4, "all four are used");
             Param count = other.FindParam("monster", "count");
             CheckEq(count.Value, count.Max, "too many monsters is cut to the maximum");
-            Param heal = other.FindParam("potion", "heal");
-            CheckEq(heal.Value, heal.Min, "a negative heal is raised to the minimum");
-            Param dmg = other.FindParam("monster", "damage");
-            Check(dmg.Lo == dmg.Min && dmg.Hi == dmg.Max, "a swapped, too wide range is put in order and cut to the limits");
+            Param potions = other.FindParam("potion", "count");
+            CheckEq(potions.Value, potions.Min, "a negative count is raised to the minimum");
+            Param wallRange = other.FindParam("wall", "count");
+            Check(wallRange.Lo == wallRange.Min && wallRange.Hi == wallRange.Max,
+                  "a swapped, too wide range is put in order and cut to the limits");
             CheckEq(other.CheckSetting("distance", "enabled").Value, 1, "a toggle becomes 0 or 1");
+
+            // Finding a value's default by its path, and comparing values.
+            GameDefinition mine = MiniDungeons.Create(), theirs = MiniDungeons.Create();
+            Dictionary<string, Param> defaults = DesignerValues.ByPath(theirs);
+            CheckEq(defaults.Count, DesignerValues.Capture(theirs).Count, "one path per designer value");
+            Param aWalls = mine.FindParam("wall", "count");
+            string wallPath = DesignerValues.ObjectPath(mine.FindObject("wall"), aWalls);
+            Check(DesignerValues.SameValue(aWalls, defaults[wallPath]), "an unchanged value is the same as its default");
+            aWalls.Hi += 1;
+            Check(!DesignerValues.SameValue(aWalls, defaults[wallPath]), "a changed range differs from its default");
+            aWalls.Hi -= 1;
+            aWalls.Value += 5;   // a random amount does not use its fixed number
+            Check(DesignerValues.SameValue(aWalls, defaults[wallPath]), "a random amount compares only its range");
+            aWalls.Random = false;
+            Check(!DesignerValues.SameValue(aWalls, defaults[wallPath]), "switching to a fixed number is a change");
+            Check(defaults.ContainsKey(DesignerValues.CheckPath(theirs.Goal.Checks[1], theirs.Goal.Checks[1].Settings[1])),
+                  "check settings have paths");
+            Check(defaults.ContainsKey(DesignerValues.GeneratorPath(theirs.Generator.TryLimit)), "the try limit has a path");
         }
 
         public static int Main(string[] args)
