@@ -88,7 +88,7 @@ namespace Playtester.Core
             for (int i = 0; i < run.Levels.Count; ++i)
             {
                 RunLevel level = run.Levels[i];
-                SolverResult s = Solver.Solve(game, level.Report.Level, stats, mode);
+                SolverResult s = Solver.Solve(game, level.Report.Level, stats, mode, level.Report.Seed);
                 level.StartStats = stats != null ? new List<int>(stats) : Rules.Start(game, level.Report.Level, 0).Stats;
                 level.Solve = s;
                 if (!s.Ran || !s.Survivable)

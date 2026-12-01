@@ -268,15 +268,17 @@ namespace Playtester.Core.Games
                 Help = "There is a way from the entrance to the exit on which the hero stays alive. " +
                        "The solver looks at every way, with potions, and counts monster damage as chosen below.",
                 Hint = "Change the number of walls, so the generator makes other layouts, or count monster " +
-                       "damage as Average.",
+                       "damage as Fair fight.",
                 Kind = CheckKind.Survival,
                 Settings =
                 {
                     Toggle("enabled", "On", true),
-                    Choice("random", "Monster damage", new[] { "Average", "Worst case" }, 0,
-                           "Average counts each monster as 9 damage, the middle of 5 to 14. Worst case counts 14, " +
-                           "the most a monster can deal. With Worst case, one of the 11 paper levels (map8) cannot " +
-                           "be survived."),
+                    Choice("random", "Monster damage", new[] { "Fate", "Fortune", "Fair fight", "Doom" }, 0,
+                           "Fate rolls each monster's damage once when the level starts, like the real game, so " +
+                           "the answer is the game that will be played for this level. Fortune counts every " +
+                           "monster as 5, the least it can deal. Fair fight counts 9, the middle of 5 to 14. " +
+                           "Doom counts 14, the most. With Doom, one of the 11 paper levels (map8) cannot be " +
+                           "survived."),
                 },
             };
 
