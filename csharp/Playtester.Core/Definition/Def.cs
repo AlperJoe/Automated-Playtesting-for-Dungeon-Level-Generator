@@ -1,0 +1,202 @@
+// Part 1: a game as pure data. This file holds the categories, the builders
+// that make a definition read like a list, and the checks on a definition.
+//
+// Write `using static Playtester.Core.Def;` to use the builders without a
+// prefix, like the C++ definitions do with `using namespace def;`.
+
+using System.Collections.Generic;
+
+namespace Playtester.Core
+{
+    // The tabs the designer sees.
+    public enum Category { Environment, MainCharacter, Threat, Supplement, Goal }
+
+    public static class Def
+    {
+        public const int CategoryCount = 5;
+
+        public static string CategoryName(Category c)
+        {
+            switch (c)
+            {
+                case Category.Environment:   return "Environment";
+                case Category.MainCharacter: return "Main Character";
+                case Category.Threat:        return "Threat";
+                case Category.Supplement:    return "Supplement/Items";
+                case Category.Goal:          return "Goal";
+            }
+            return "?";
+        }
+
+        // ── Parameter builders ──────────────────────────────────────────────
+
+        public static Param Number(string id, string label, int value, int min, int max, string help = "")
+        {
+            return new Param
+            {
+                Id = id, Label = label, Help = help, Type = ParamType.Number,
+                Value = value, Min = min, Max = max,
+            };
+        }
+
+        public static Param AmountFixed(string id, string label, int value, int min, int max, string help = "")
+        {
+            Param p = Number(id, label, value, min, max, help);
+            p.Type = ParamType.Amount;
+            p.Random = false;
+            p.Lo = value;
+            p.Hi = value;
+            return p;
+        }
+
+        public static Param AmountRange(string id, string label, int lo, int hi, int min, int max, string help = "")
+        {
+            Param p = Number(id, label, (lo + hi) / 2, min, max, help);
+            p.Type = ParamType.Amount;
+            p.Random = true;
+            p.Lo = lo;
+            p.Hi = hi;
+            return p;
+        }
+
+        public static Param Toggle(string id, string label, bool on, string help = "")
+        {
+            Param p = Number(id, label, on ? 1 : 0, 0, 1, help);
+            p.Type = ParamType.Toggle;
+            return p;
+        }
+
+        public static Param Choice(string id, string label, IList<string> options, int index, string help = "")
+        {
+            Param p = Number(id, label, index, 0, options.Count == 0 ? 0 : options.Count - 1, help);
+            p.Type = ParamType.Choice;
+            p.Options = new List<string>(options);
+            return p;
+        }
+
+        // Chainable setters. Like the C++ ones they return a changed copy.
+        public static Param Fixed(Param p)  { p = p.Clone(); p.Editable = false; return p; }                     // visible, not editable
+        public static Param Hidden(Param p) { p = p.Clone(); p.Visible = false; p.Editable = false; return p; }  // not visible, not editable
+        public static Param Bound(Param p, string generatorParam) { p = p.Clone(); p.GeneratorParam = generatorParam; return p; }
+
+        public static Effect ChangeStat(string stat, string param, int sign = +1)
+        {
+            return new Effect { Kind = EffectKind.ChangeStat, Stat = stat, Param = param, Sign = sign };
+        }
+
+        public static Effect RemoveSelf() => new Effect { Kind = EffectKind.Remove };
+
+        public static List<Param> CloneParams(List<Param> list)
+        {
+            var copy = new List<Param>(list.Count);
+            foreach (var p in list) copy.Add(p.Clone());
+            return copy;
+        }
+
+        // The value of a setting such as a check's "enabled" or "min".
+        public static int Setting(Check check, string paramId, int fallback)
+        {
+            foreach (var p in check.Settings)
+                if (p.Id == paramId) return p.Value;
+            return fallback;
+        }
+
+        // ── Validation ──────────────────────────────────────────────────────
+
+        // Problems a programmer made in a definition: repeated ids or symbols,
+        // or a reference to an object, stat or parameter that does not exist.
+        // An empty list means the definition is consistent.
+        public static List<string> Validate(GameDefinition game)
+        {
+            var problems = new List<string>();
+            void Problem(string s) => problems.Add(game.Id + ": " + s);
+
+            var ids = new HashSet<string>();
+            var symbols = new HashSet<char>();
+            foreach (var o in game.Objects)
+            {
+                if (string.IsNullOrEmpty(o.Id)) Problem("an object has no id");
+                if (!ids.Add(o.Id)) Problem("object id '" + o.Id + "' is used twice");
+                if (o.Symbol != '\0')
+                {
+                    if (o.Layer == Layer.None)
+                        Problem("object '" + o.Id + "' has a symbol but is not on the map");
+                    if (!symbols.Add(o.Symbol))
+                        Problem("symbol '" + o.Symbol + "' is used twice");
+                }
+                var pids = new HashSet<string>();
+                foreach (var list in new[] { o.Properties, o.Placement })
+                    foreach (var p in list)
+                        if (!pids.Add(p.Id))
+                            Problem("object '" + o.Id + "' has parameter '" + p.Id + "' twice");
+                foreach (var b in o.Behaviors)
+                    foreach (var e in b.Effects)
+                    {
+                        if (e.Kind != EffectKind.ChangeStat) continue;
+                        if (game.StatIndex(e.Stat) < 0)
+                            Problem("object '" + o.Id + "' changes unknown stat '" + e.Stat + "'");
+                        bool found = false;
+                        foreach (var p in o.Properties) found |= p.Id == e.Param;
+                        if (!found)
+                            Problem("object '" + o.Id + "' reads unknown property '" + e.Param + "'");
+                    }
+            }
+
+            var sids = new HashSet<string>();
+            foreach (var s in game.Stats)
+            {
+                if (!sids.Add(s.Id)) Problem("stat '" + s.Id + "' is used twice");
+                if (!string.IsNullOrEmpty(s.StartParam) && game.FindParam(s.StartObject, s.StartParam) == null)
+                    Problem("stat '" + s.Id + "' starts from unknown parameter '" + s.StartObject +
+                            "." + s.StartParam + "'");
+                if (!string.IsNullOrEmpty(s.MaxStat) && game.StatIndex(s.MaxStat) < 0)
+                    Problem("stat '" + s.Id + "' has unknown upper limit '" + s.MaxStat + "'");
+            }
+
+            void CheckCondition(Condition c)
+            {
+                if (c.Kind == ConditionKind.OnObject && game.ObjectIndex(c.Object) < 0)
+                    Problem("a condition refers to unknown object '" + c.Object + "'");
+                if (c.Kind != ConditionKind.OnObject && game.StatIndex(c.Stat) < 0)
+                    Problem("a condition refers to unknown stat '" + c.Stat + "'");
+            }
+            foreach (var c in game.Goal.Win) CheckCondition(c);
+            foreach (var c in game.Goal.Lose) CheckCondition(c);
+            if (game.Goal.Win.Count == 0) Problem("the goal has no win condition");
+
+            var cids = new HashSet<string>();
+            foreach (var c in game.Goal.Checks)
+                if (!cids.Add(c.Id)) Problem("check '" + c.Id + "' is used twice");
+
+            if (game.HeroStartObject() < 0) Problem("no object marks where the hero starts");
+            if (game.LevelFiles.Count > 0 && game.DefaultGround() < 0)
+                Problem("level files need a default ground object");
+            return problems;
+        }
+
+        // Generator parameter values from every bound parameter in the definition.
+        public static List<(string Name, int Value)> GeneratorValues(GameDefinition game)
+        {
+            var values = new List<(string Name, int Value)>();
+            void Add(Param p)
+            {
+                if (string.IsNullOrEmpty(p.GeneratorParam)) return;
+                if (p.Type == ParamType.Amount)
+                {
+                    values.Add((p.GeneratorParam + "_min", p.Random ? p.Lo : p.Value));
+                    values.Add((p.GeneratorParam + "_max", p.Random ? p.Hi : p.Value));
+                }
+                else
+                {
+                    values.Add((p.GeneratorParam, p.Value));
+                }
+            }
+            foreach (var o in game.Objects)
+            {
+                foreach (var p in o.Properties) Add(p);
+                foreach (var p in o.Placement) Add(p);
+            }
+            return values;
+        }
+    }
+}
