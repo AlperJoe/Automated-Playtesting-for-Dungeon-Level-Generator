@@ -2,8 +2,10 @@
 //
 // The Scout is the one who goes in first. The solver walks every way through
 // the level, and the Scout reports what it found: a stamp (SURVIVED or DIED),
-// the main stat at the goal with a bar ("HP AT THE EXIT"), and the steps it
-// took; pointing at the steps shows the way on the map. Then:
+// the main stat at the goal with a bar ("HP AT EXIT"), and the steps of the
+// Scout's way (SCOUT'S WAY), the safest way it found; pointing at it shows
+// that way on the map. The shortest way can be shorter; it is one of the
+// orders below, and pointing at it shows it. Then:
 //   - how random amounts are counted (the damage filter): Fate rolls each
 //     amount once, as the game will; Fortune, Fair fight and Doom count the
 //     best case, the middle and the worst case. The names come from the game.
@@ -62,8 +64,7 @@ namespace Playtester.Editor
             report.Add(Top(state));
             if (state.HasLevel) report.Add(Numbers(window));
             else
-                report.Add(Theme.Text("Choose an expedition on the right. The Scout goes in as soon as the level is made.",
-                                      null, "vg-scout__waiting"));
+                report.Add(Theme.Text("Choose an expedition on the right.", null, "vg-scout__waiting"));
 
             VisualElement filter = DamageFilter(window);
             if (filter != null) report.Add(filter);
@@ -120,7 +121,7 @@ namespace Playtester.Editor
             if (v == Verdict.NoCheck)
             {
                 texts.Add(Theme.Text(state.SurvivalCheck != null
-                                         ? "The survival order is off. Turn it on in GAME ELEMENTS, Goal."
+                                         ? "The survival order is off in Goal."
                                          : "This game has no survival order.", null, "vg-scout__note"));
             }
             top.Add(texts);
@@ -187,8 +188,11 @@ namespace Playtester.Editor
                 row.Add(box);
             }
 
-            var stepsBox = NumberBox("STEPS TO " + goal, alive ? steps.ToString(CultureInfo.InvariantCulture) : "–");
-            string sub = alive ? "Point here to see the way"
+            // The Scout's way is the safest way, so it can be longer than the
+            // shortest way (an order below). The title says which way it is.
+            var stepsBox = NumberBox("SCOUT'S WAY", alive ? steps.ToString(CultureInfo.InvariantCulture) : "–",
+                                     alive ? "steps" : null);
+            string sub = alive ? "Point here to see it."
                        : !known ? (state.Roguelite ? "Never got this far" : "No survival order")
                        : "No way out alive";
             var subLabel = Theme.Text(sub, null, "vg-number__sub");
@@ -204,12 +208,16 @@ namespace Playtester.Editor
             return row;
         }
 
-        static VisualElement NumberBox(string title, string value)
+        // A title over a big number, with a small unit after the number ("28 steps").
+        static VisualElement NumberBox(string title, string value, string unit = null)
         {
             var box = new VisualElement();
             box.AddToClassList("vg-number");
             box.Add(Theme.Text(title, "vg-heavy", "vg-number__title"));
-            box.Add(Theme.Text(value, "vg-stencil", "vg-number__value"));
+            var row = Widgets.Row("vg-number__row");
+            row.Add(Theme.Text(value, "vg-stencil", "vg-number__value"));
+            if (!string.IsNullOrEmpty(unit)) row.Add(Theme.Text(unit, null, "vg-number__unit"));
+            box.Add(row);
             return box;
         }
 
@@ -247,7 +255,7 @@ namespace Playtester.Editor
             for (int i = 0; i < setting.Options.Count; ++i)
             {
                 int index = i;
-                var button = new VisualElement { tooltip = setting.Help };
+                var button = new VisualElement { tooltip = OptionHelp(setting, i) };
                 button.AddToClassList("vg-mode");
                 if (i == setting.Value) button.AddToClassList("vg-mode--on");
                 button.Add(Theme.Text(setting.Options[i].ToUpperInvariant(), "vg-stencil", "vg-mode__name"));
@@ -262,10 +270,19 @@ namespace Playtester.Editor
                 row.Add(button);
             }
             block.Add(row);
-            if (modes)
-                block.Add(Theme.Text(setting.Options[setting.Value] + " " + ModeCaption(Checks.SurvivalModes[setting.Value]),
-                                     null, "vg-filter__caption"));
+            block.Add(Theme.Text(OptionHelp(setting, setting.Value), null, "vg-filter__caption"));
             return block;
+        }
+
+        // One short line on an option: the game's own words when it has
+        // them, else the tool's words for that way of counting.
+        static string OptionHelp(Param setting, int option)
+        {
+            if (option >= 0 && option < setting.OptionHelp.Count && setting.OptionHelp[option].Length > 0)
+                return setting.OptionHelp[option];
+            if (setting.Options.Count == Checks.SurvivalModes.Length && option >= 0 && option < setting.Options.Count)
+                return ModeCaption(Checks.SurvivalModes[option]);
+            return setting.Help;
         }
 
         // The tool's own words for each way of counting; the names are the game's.
@@ -275,7 +292,7 @@ namespace Playtester.Editor
             {
                 case RandomMode.Seeded:    return "random";
                 case RandomMode.BestCase:  return "best case";
-                case RandomMode.Fixed:     return "average";
+                case RandomMode.Fixed:     return "middle";
                 case RandomMode.WorstCase: return "worst case";
             }
             return "";
@@ -285,10 +302,10 @@ namespace Playtester.Editor
         {
             switch (m)
             {
-                case RandomMode.Seeded:    return "rolls each random amount once, as the game will.";
-                case RandomMode.BestCase:  return "counts every random amount at its kindest.";
-                case RandomMode.Fixed:     return "counts every random amount at its middle.";
-                case RandomMode.WorstCase: return "counts every random amount at its cruelest.";
+                case RandomMode.Seeded:    return "Each amount rolled once, like the game.";
+                case RandomMode.BestCase:  return "Every amount at its lowest.";
+                case RandomMode.Fixed:     return "Every amount at its middle value.";
+                case RandomMode.WorstCase: return "Every amount at its highest.";
             }
             return "";
         }
@@ -325,7 +342,8 @@ namespace Playtester.Editor
             if (!r.Ran) name.AddToClassList("vg-order__name--off");
             line.Add(name);
             line.Add(Theme.Text(OrderValue(check.Kind, r), null, "vg-order__value"));
-            line.tooltip = Widgets.JoinLines(r.Reason, r.Ran && !r.Passed && check.Hint.Length > 0 ? check.Hint : "");
+            // What it measured, or what to change when it failed.
+            line.tooltip = r.Ran && !r.Passed && check.Hint.Length > 0 ? check.Hint : r.Reason;
             if (r.Ran && r.Cells.Count > 0)
             {
                 string id = r.Id;
@@ -361,17 +379,15 @@ namespace Playtester.Editor
                 RunReport run = state.Run;
                 if (run.Tries <= 1) return null;
                 return Theme.Text(run.Survivable
-                                      ? "Made in " + run.Tries + " runs: the runs before could not be survived."
-                                      : "No run could be survived in " + run.TryLimit + " tries; this is the run of your number.",
+                                      ? "Took " + run.Tries + " tries to find a survivable run."
+                                      : "No survivable run in " + run.TryLimit + " tries.",
                                   null, run.Survivable ? "vg-scout__note" : "vg-scout__warning");
             }
             GenerationReport r = state.Report;
             if (r.Passed)
-                return r.Tries > 1 ? Theme.Text("Made in " + r.Tries + " tries: the levels before failed an order.", null,
-                                                "vg-scout__note")
+                return r.Tries > 1 ? Theme.Text("Took " + r.Tries + " tries to meet every order.", null, "vg-scout__note")
                                    : null;
-            var label = Theme.Text("No level met every order in " + r.TryLimit + " tries. The map shows the level of your number.",
-                                   null, "vg-scout__warning");
+            var label = Theme.Text("No level met every order in " + r.TryLimit + " tries.", null, "vg-scout__warning");
             string why = "";
             foreach (CheckFailures f in r.Failures)
                 why = Widgets.JoinLines(why, f.Label + " failed " + f.Count + " times. " + f.Hint);
@@ -404,9 +420,9 @@ namespace Playtester.Editor
                 cell.Add(Theme.Text(reached ? run.Chain[i].ToString(CultureInfo.InvariantCulture) : died ? "×" : "–",
                                     "vg-stencil", "vg-chain__value"));
                 cell.tooltip = "Floor " + (i + 1) + ": " +
-                               (reached ? "the Scout gets out with " + run.Chain[i] + "."
-                                : died ? "the Scout dies here with what it carried in."
-                                : "the Scout never gets this far.") + " Click to see it.";
+                               (reached ? "the Scout leaves with " + run.Chain[i] + "."
+                                : died ? "the Scout dies here."
+                                : "the Scout never gets here.");
                 cell.RegisterCallback<ClickEvent>(e => window.ShowRunLevel(index));
                 Widgets.Pressable(cell);
                 row.Add(cell);
@@ -432,9 +448,7 @@ namespace Playtester.Editor
                 text += ", " + Round(o.StatLeft) + " " + state.Game.Stats[main].Label + " left on average";
             text += ".";
             var line = Theme.Text(text, null, "vg-scout__compare");
-            line.tooltip = "The solver on the game's " + o.Count + " original levels, counted the same way, " +
-                           "with " + Round(o.Steps) + " steps on average. It shows whether this level is easier " +
-                           "or harder than the originals.";
+            line.tooltip = "The game's " + o.Count + " levels, counted the same way.";
             return line;
         }
 

@@ -118,7 +118,7 @@ namespace Playtester.Editor
 
         static VisualElement NewGameCard()
         {
-            var card = new VisualElement { tooltip = "Opens the README section on adding a game, in your browser." };
+            var card = new VisualElement { tooltip = "How to add a game, in your browser." };
             card.AddToClassList("vg-new-game");
             card.RegisterCallback<ClickEvent>(e => Application.OpenURL(AddGameUrl));
             card.generateVisualContent += DrawDashes;   // USS borders are solid only

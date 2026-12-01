@@ -57,7 +57,7 @@ namespace Playtester.Editor
             if (small) card.AddToClassList("vg-card--small");
 
             var head = Widgets.Row("vg-card__head");
-            head.tooltip = open ? "Click to fold this part." : "Click to open " + Def.CategoryName(cat) + ".";
+            head.tooltip = open ? "Fold this part." : "Open " + Def.CategoryName(cat) + ".";
             head.RegisterCallback<ClickEvent>(e => window.ToggleCategory((int)cat));
             Widgets.Pressable(head);
 
@@ -344,7 +344,7 @@ namespace Playtester.Editor
                 if (main != null || settingLines.Count > 0)
                 {
                     var reset = Widgets.MakeButton("RESET", () => window.ResetObject(o), "vg-reset",
-                                                   "Puts only this object's level settings back to the game's defaults.");
+                                                   "Back to the game's defaults.");
                     reset.AddToClassList("vg-stencil-bold");
                     binder.Add(() => reset.SetEnabled(state.IsChanged(o)));
                     reset.SetEnabled(state.IsChanged(o));
@@ -368,7 +368,7 @@ namespace Playtester.Editor
             if (main.Type == ParamType.Amount && main.Random)
             {
                 var range = Theme.Text(Widgets.ValueText(main), "vg-stencil-bold", "vg-object__main-range");
-                range.tooltip = main.Label + ". Open the row to change it.";
+                range.tooltip = "Open the row to change it.";
                 binder.Add(() => range.text = Widgets.ValueText(main));
                 mainBox.Add(range);
             }
@@ -402,7 +402,7 @@ namespace Playtester.Editor
             foreach (Condition c in game.Goal.Lose) body.Add(ConditionLine("LOSE", c, "vg-goal__lose"));
 
             body.Add(Theme.Text("ORDERS FOR EVERY LEVEL", "vg-heavy", "vg-group-title"));
-            body.Add(Theme.Text("A level that fails an order is made again with the next number.", null, "vg-muted"));
+            body.Add(Theme.Text("A failing level is made again.", null, "vg-muted"));
             foreach (Check check in game.Goal.Checks)
                 body.Add(CheckCard(window, check));
 
@@ -438,7 +438,7 @@ namespace Playtester.Editor
             // The name, and the on/off box (or a note for agent checks).
             var header = Widgets.Row("vg-check__header");
             var name = Theme.Text(check.Label, "vg-heavy", "vg-check__name");
-            name.tooltip = Widgets.JoinLines(check.Help, check.Hint.Length > 0 ? "If it fails: " + check.Hint : "");
+            name.tooltip = check.Help;
             header.Add(name);
             header.Add(Widgets.Spacer());
             if (check.NeedsAgents)

@@ -78,6 +78,8 @@ namespace Playtester.Core
         public static Param Fixed(Param p)  { p = p.Clone(); p.Editable = false; return p; }                     // visible, not editable
         public static Param Hidden(Param p) { p = p.Clone(); p.Visible = false; p.Editable = false; return p; }  // not visible, not editable
         public static Param Bound(Param p, string generatorParam) { p = p.Clone(); p.GeneratorParam = generatorParam; return p; }
+        // A Choice with one short line of help per option, in the options' order.
+        public static Param OptionHelp(Param p, params string[] help) { p = p.Clone(); p.OptionHelp = new List<string>(help); return p; }
 
         public static Effect ChangeStat(string stat, string param, int sign = +1)
         {
