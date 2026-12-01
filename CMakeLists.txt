@@ -47,6 +47,11 @@ target_link_libraries(imgui_lib PUBLIC SDL3::SDL3-static)
 
 # ── LevelScript: Bojan's generator, from the submodule (pinned commit) ────────
 add_subdirectory(external/levelscript/src)   # defines ls_lib
+# The bridge below is a shared library, so LevelScript must be built as
+# position-independent code to be linked into it, and its own symbols stay
+# hidden so the library shows only the lsb_ functions.
+set_target_properties(ls_lib PROPERTIES POSITION_INDEPENDENT_CODE ON
+    CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
 
 function(tool_warnings target)
     if(MSVC)
@@ -105,5 +110,27 @@ target_compile_definitions(tool_tests PRIVATE
     LEVEL_DIR="${CMAKE_SOURCE_DIR}/levels")
 tool_warnings(tool_tests)
 
+# ── ls_bridge: LevelScript as a shared library, for Unity ─────────────────────
+# A plain C interface (src/bridge/ls_bridge.h) that C# can call. It knows
+# LevelScript only, nothing about games. Unity loads ls_bridge.dll.
+add_library(ls_bridge SHARED src/bridge/ls_bridge.cpp)
+target_include_directories(ls_bridge PUBLIC src/bridge)
+target_compile_definitions(ls_bridge PRIVATE LS_BRIDGE_BUILD)
+target_link_libraries(ls_bridge PRIVATE ls_lib)
+set_target_properties(ls_bridge PROPERTIES
+    CXX_VISIBILITY_PRESET hidden      # export only the lsb_ functions
+    VISIBILITY_INLINES_HIDDEN ON)
+tool_warnings(ls_bridge)
+
+# ── bridge_tests: the bridge gives the same levels as the C++ tool ────────────
+add_executable(bridge_tests
+    tests/bridge_tests.cpp
+    tests/test_games.cpp
+)
+target_link_libraries(bridge_tests PRIVATE ls_bridge tool_games)
+target_compile_definitions(bridge_tests PRIVATE SCRIPT_DIR="${CMAKE_SOURCE_DIR}/scripts")
+tool_warnings(bridge_tests)
+
 enable_testing()
 add_test(NAME tool_tests COMMAND tool_tests)
+add_test(NAME bridge_tests COMMAND bridge_tests)
