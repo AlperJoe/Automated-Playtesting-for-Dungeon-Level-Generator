@@ -20,6 +20,11 @@
 // as it fits, so nothing is drawn over it while the level is played.
 //
 // Keys: the arrow keys or W, A, S, D move; R restarts the level (or the run).
+//
+// The order of the levels (clear one, the next starts with the stats carried
+// over; die, and the run is over) is PlayRun in the core, the same flow the
+// window's own game uses. While a game runs, LevelGame.Current lets the
+// editor's STOP window see when it is over.
 
 using System.Collections.Generic;
 using Playtester.Core;
@@ -56,7 +61,16 @@ namespace Playtester.Runtime
         // below the rows, the help band, and the space around the board.
         const float RowUnits = 2.2f, BandEdgeUnits = 0.4f, HelpUnits = 2.4f, BoardPadUnits = 0.8f;
 
+        // The game that runs now, or null. The editor's STOP window reads it.
+        public static LevelGame Current { get; private set; }
+
+        // The play-through is over: the hero died, or cleared the last level.
+        public bool IsOver => play != null && play.Over;
+        public bool IsWon => play != null && play.Won;
+        public bool IsRun => play != null && play.Roguelite;
+
         PlaySession session;
+        PlayRun play;
         GameDefinition game;
         List<Level> levels = new List<Level>();
         List<long> seeds = new List<long>();
@@ -65,7 +79,6 @@ namespace Playtester.Runtime
         PlayState state;
         string problem = "";
         float nextLevelAt = -1f;               // Roguelite: when the next level starts, or -1
-        List<int> carried;                     // Roguelite: the stats the next level starts with
 
         ShapeSprites shapes;
         Transform board;
@@ -121,11 +134,16 @@ namespace Playtester.Runtime
                 return;
             }
             shapes = new ShapeSprites();
+            var levelSeeds = new List<ulong>();
+            foreach (long s in seeds) levelSeeds.Add((ulong)s);
+            play = new PlayRun(game, levels, levelSeeds, session.Roguelite);
+            Current = this;
             Restart();
         }
 
         void OnDestroy()
         {
+            if (Current == this) Current = null;
             shapes?.Destroy();
         }
 
@@ -250,30 +268,29 @@ namespace Playtester.Runtime
         // starts the whole run again.
         void Restart()
         {
-            LoadLevel(0, null);
+            play.Restart();
+            ShowLevel();
         }
 
-        // Puts a level on the board. `stats` are the stats carried from the
-        // level before (Roguelite), or null for the game's start values.
-        void LoadLevel(int index, List<int> stats)
+        // Puts the play-through's current level on the board, with the stats
+        // it starts with (carried from the level before in Roguelite).
+        void ShowLevel()
         {
-            levelIndex = index;
-            level = levels[index];
+            levelIndex = play.LevelIndex;
+            level = play.Level;
+            state = play.State;
             nextLevelAt = -1f;
             CropBounds();
             BuildBoard();
-            state = Rules.Start(game, level, (ulong)seeds[index]);
-            if (stats != null)
-                for (int i = 0; i < state.Stats.Count && i < stats.Count; ++i) state.Stats[i] = stats[i];
             floating.Clear();
-            endText = state.Result == PlayResult.Playing ? "" : "The level has no start tile.";
+            endText = play.EndText;
             slideStart = -10f;   // no slide left over from the last level
             heroFrom = heroTo = state.Hero >= 0 ? TileCentre(state.Hero) : Vector3.zero;
             hero.localPosition = heroTo;
             hero.gameObject.SetActive(state.Hero >= 0);
         }
 
-        bool HasNextLevel => Roguelite && levelIndex + 1 < levels.Count;
+        bool HasNextLevel => play != null && play.HasNextLevel;
 
         void Update()
         {
@@ -286,7 +303,8 @@ namespace Playtester.Runtime
             // Roguelite: after a short pause, the next level starts with the stats carried over.
             if (nextLevelAt > 0f && Time.time >= nextLevelAt)
             {
-                LoadLevel(levelIndex + 1, carried);
+                play.NextLevel();
+                ShowLevel();
                 return;
             }
             if (state.Result == PlayResult.Playing)
@@ -306,7 +324,7 @@ namespace Playtester.Runtime
         void Move(Dir d)
         {
             int before = state.Hero;
-            List<PlayEvent> events = Rules.Step(game, level, state, d);
+            List<PlayEvent> events = play.Move(d);
             if (state.Hero == before && events.Count == 0) return;   // a wall or the edge
 
             heroFrom = hero.localPosition;
@@ -323,13 +341,9 @@ namespace Playtester.Runtime
                         Color = e.Change < 0 ? Blood : Good,
                         Start = Time.time,
                     });
-                if (state.Result != PlayResult.Playing) endText = WithoutResult(e.Text);
             }
-            if (state.Result == PlayResult.Won && HasNextLevel)
-            {
-                carried = new List<int>(state.Stats);
-                nextLevelAt = Time.time + NextLevelSeconds;
-            }
+            endText = play.EndText;
+            if (play.LevelCleared) nextLevelAt = Time.time + NextLevelSeconds;
             for (int i = 0; i < things.Length; ++i)
                 if (things[i] != null && i < state.Removed.Length) things[i].enabled = !state.Removed[i];
         }
@@ -416,7 +430,7 @@ namespace Playtester.Runtime
                 string big, line, again = "Press R to restart.";
                 if (!Roguelite)
                 {
-                    big = won ? "WON" : "LOST";
+                    big = won ? "WON" : "DIED";
                     line = endText;
                 }
                 else if (!won)
@@ -519,19 +533,6 @@ namespace Playtester.Runtime
             Vector2 size = style.CalcSize(new GUIContent(text));
             if (draw) Shadowed(new Rect(x, rowTop + (u * RowUnits - size.y) / 2f, size.x + 2f, size.y), text, style, color);
             return x + size.x;
-        }
-
-        // "Won: reach the exit." becomes "Reach the exit.", since the big
-        // Won or Lost line already says the first part.
-        static string WithoutResult(string text)
-        {
-            foreach (string prefix in new[] { "Won: ", "Lost: " })
-                if (text.StartsWith(prefix))
-                {
-                    string rest = text.Substring(prefix.Length);
-                    return rest.Length > 0 ? char.ToUpperInvariant(rest[0]) + rest.Substring(1) : rest;
-                }
-            return text;
         }
 
         bool IsLimitOfAnother(int stat)

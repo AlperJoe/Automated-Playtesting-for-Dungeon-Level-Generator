@@ -875,6 +875,50 @@ namespace Playtester.Tests
             CheckEq(MiniDungeons.Create().CheckSetting("survival", "random").Value, 0, "Fate is the default");
         }
 
+        static void TestPlayRun()
+        {
+            Console.WriteLine("a play-through goes from level to level, carrying the stats");
+            GameDefinition game = MiniDungeons.Create();
+            int hp = game.StatIndex("hp");
+            Param damage = game.FindObject("monster").Properties[0];
+            damage.Random = false;
+            damage.Value = 12;
+            Level first = LevelFile.Parse(game, "EmX\n").Level;
+            Level second = LevelFile.Parse(game, "EmmmX\n").Level;
+
+            // One level: won at the exit, then nothing moves any more.
+            var one = new PlayRun(game, new[] { first }, new ulong[] { 7 }, false);
+            Check(!one.Roguelite && !one.HasNextLevel, "one level is not a run");
+            one.Move(Dir.Right);
+            CheckEq(one.State.Stats[hp], 28, "hp after the monster");
+            one.Move(Dir.Right);
+            Check(one.Over && one.Won && !one.LevelCleared, "one level won");
+            Check(one.EndText.Length > 0 && !one.EndText.StartsWith("Won", StringComparison.Ordinal), "end text without the result word");
+            CheckEq(one.Move(Dir.Left).Count, 0, "no moves after the end");
+
+            // A run: the first level cleared, the next starts with the hp carried.
+            var run = new PlayRun(game, new[] { first, second }, new ulong[] { 7, 8 }, true);
+            Check(run.Roguelite && run.HasNextLevel, "two levels are a run");
+            run.Move(Dir.Right);
+            run.Move(Dir.Right);
+            Check(run.LevelCleared && !run.Over, "first level cleared, run goes on");
+            run.NextLevel();
+            CheckEq(run.LevelIndex, 1, "second level");
+            CheckEq(run.State.Stats[hp], 28, "hp carried in");
+            CheckEq(run.State.Result, PlayResult.Playing, "second level playing");
+            run.Move(Dir.Right);
+            run.Move(Dir.Right);
+            run.Move(Dir.Right);   // 28 - 3 * 12 is below zero: dead on the third monster
+            Check(run.Over && !run.Won, "run over");
+            CheckEq(run.State.Result, PlayResult.Lost, "lost");
+
+            // Restart goes back to the first level with the start values.
+            run.Restart();
+            CheckEq(run.LevelIndex, 0, "restart: first level");
+            CheckEq(run.State.Stats[hp], 40, "restart: start hp");
+            Check(!run.Over && !run.LevelCleared, "restart: playing");
+        }
+
         static void TestLevelNames()
         {
             Console.WriteLine("a level's name comes from its seed and never changes");
@@ -1119,6 +1163,7 @@ namespace Playtester.Tests
             TestSolverFateIsTheRealGame();
             TestLevelNames();
             TestIcons();
+            TestPlayRun();
 
             if (failures == 0)
             {
