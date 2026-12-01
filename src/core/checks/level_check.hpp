@@ -1,5 +1,5 @@
 #pragma once
-#include "map.hpp"
+#include "core/level/map.hpp"
 
 // Checks that a generated level can be played at all, before anyone plays it.
 // It follows the first check in Liapis et al. (2015): every object must be

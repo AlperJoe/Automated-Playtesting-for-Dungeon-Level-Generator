@@ -6,10 +6,10 @@
 // --snapshot renders a few frames, saves the window as a BMP and quits; it is
 // for checking the tool without looking at it.
 
-#include "level_check.hpp"
-#include "level_source.hpp"
-#include "map_view.hpp"
-#include "ui_style.hpp"
+#include "core/checks/level_check.hpp"
+#include "core/level/level_source.hpp"
+#include "ui/map_view.hpp"
+#include "ui/ui_style.hpp"
 
 #include "imgui.h"
 #include "imgui_impl_sdl3.h"
