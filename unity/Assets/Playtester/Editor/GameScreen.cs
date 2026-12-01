@@ -10,9 +10,9 @@
 // map (MapView) is in the middle: the hero slides from tile to tile, a taken
 // thing pops away, and "-8 HP" rises from the tile. A line of keys is at the
 // bottom. When the play-through ends, a big stamp says how it went (WON,
-// DIED, RUN COMPLETE, RUN OVER) and two buttons follow: BACK TO THE LEVEL,
-// green after a win and red after a loss, and PLAY AGAIN. Esc or LEAVE goes
-// back to the level page at any time.
+// DIED, RUN COMPLETE, RUN OVER) and two buttons follow: DONE, green after a
+// win and red after a loss, and PLAY AGAIN. Esc or QUIT goes back to the
+// level page at any time.
 //
 // Nothing here knows a particular game: the names, the stats and the
 // pictures come from the game definition.
@@ -70,10 +70,10 @@ namespace Playtester.Editor
             hud.Add(levelTag);
             stats = Widgets.Row("vg-ingame__stats");
             hud.Add(stats);
-            Button leave = Widgets.MakeButton("LEAVE", window.LeaveGame, "vg-ingame__leave", "Back to the level page.");
-            leave.AddToClassList("vg-stencil-bold");
-            leave.focusable = false;   // the arrow keys stay with the game
-            hud.Add(leave);
+            Button quit = Widgets.MakeButton("QUIT", window.LeaveGame, "vg-ingame__leave", "Back to the level page.");
+            quit.AddToClassList("vg-stencil-bold");
+            quit.focusable = false;   // the arrow keys stay with the game
+            hud.Add(quit);
             holder.Add(hud);
 
             // The board, with the end of the game on top of it.
@@ -84,7 +84,7 @@ namespace Playtester.Editor
             boardHolder.Add(BuildEnd());
             holder.Add(boardHolder);
 
-            holder.Add(Theme.Text("Arrow keys or W, A, S, D move.   R restarts.   Esc leaves.", null, "vg-ingame__help"));
+            holder.Add(Theme.Text("Arrow keys or W, A, S, D move.   R restarts.   Esc quits.", null, "vg-ingame__help"));
 
             ShowLevel();
         }
@@ -108,7 +108,7 @@ namespace Playtester.Editor
             var main = new VisualElement { tooltip = "Back to the level page." };
             main.AddToClassList("vg-ingame__main");
             main.Add(Theme.Halftone("halftone-ink", 7));
-            mainText = Theme.Text("BACK TO THE LEVEL", "vg-stencil", "vg-ingame__main-text");
+            mainText = Theme.Text("DONE", "vg-stencil", "vg-ingame__main-text");
             main.Add(mainText);
             main.RegisterCallback<ClickEvent>(e => window.LeaveGame());
             Widgets.Pressable(main, main, mainWrap);

@@ -12,17 +12,17 @@
 // game definition.
 //
 // It is three layers, so the marks always sit on top of the pictures: this
-// element draws the board (ground, path dots, shapes), a layer of picture
-// elements sits above it, and a marks layer above that draws the outlines of
-// a pointed-at object and of tiles a check found.
+// element draws the board (ground, shapes), a layer of picture elements sits
+// above it, and a marks layer above that draws the path dots and the outlines
+// of a pointed-at object and of tiles a check found.
 //
 // On top of the level it can show marks: tiles a check found (red outlines),
-// a measured path (dots), an object the designer points at (its tiles light
+// a measured path (a ring on its first tile and one dot for each step), an object the designer points at (its tiles light
 // up and pulse), a hero that slides from tile to tile, things that pop away
 // when they are taken, and short texts that rise from a tile and fade
 // ("-8 HP"). The level page uses the first three; the game inside the window
 // (GameScreen) uses the rest. Pointing at a thing shows its name in a small
-// stencil label beside it. The map repaints itself only while something
+// stencil label beside it, with its flavour line under the name. The map repaints itself only while something
 // moves, so the window is idle otherwise.
 
 using System.Collections.Generic;
@@ -67,7 +67,8 @@ namespace Playtester.Editor
     {
         static readonly Color Grid = new Color32(42, 48, 66, 255);
         static readonly Color Bad = new Color32(229, 83, 75, 255);
-        static readonly Color PathDot = new Color32(237, 227, 207, 170);
+        static readonly Color PathDot = new Color32(237, 227, 207, 255);
+        static readonly Color PathInk = new Color32(18, 16, 22, 230);   // the dark edge that keeps a dot readable on a picture
         static readonly Color HeroRing = new Color32(237, 227, 207, 255);
         static readonly Color Dim = new Color32(18, 16, 22, 150);
         static readonly Color Dots = new Color32(18, 16, 22, 90);
@@ -89,7 +90,9 @@ namespace Playtester.Editor
         readonly List<Label> popupLabels = new List<Label>();
         readonly Label emptyLabel;
         readonly VisualElement nameLayer;     // the name of the thing under the pointer
+        readonly VisualElement nameTag;       // the name and the flavour line, beside the tile
         readonly Label nameLabel;
+        readonly Label flavorLabel;
         readonly IVisualElementScheduledItem animation;
 
         // The layout of the last frame: where tile (x0, y0) starts and how big a tile is.
@@ -121,20 +124,26 @@ namespace Playtester.Editor
             popupLayer = NewLayer();
             Add(popupLayer);
             nameLayer = NewLayer();
+            nameTag = new VisualElement { pickingMode = PickingMode.Ignore };
+            nameTag.AddToClassList("vg-thing-name");
+            nameTag.style.position = Position.Absolute;
+            nameTag.style.display = DisplayStyle.None;
             nameLabel = new Label { pickingMode = PickingMode.Ignore };
-            nameLabel.AddToClassList("vg-thing-name");
             nameLabel.AddToClassList("vg-stencil-bold");
-            nameLabel.style.position = Position.Absolute;
-            nameLabel.style.display = DisplayStyle.None;
+            nameLabel.AddToClassList("vg-thing-name__name");
             if (Theme.StencilBold != null)
                 nameLabel.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromFont(Theme.StencilBold));
-            nameLayer.Add(nameLabel);
+            nameTag.Add(nameLabel);
+            flavorLabel = new Label { pickingMode = PickingMode.Ignore };
+            flavorLabel.AddToClassList("vg-thing-name__flavor");
+            nameTag.Add(flavorLabel);
+            nameLayer.Add(nameTag);
             Add(nameLayer);
 
             // The pictures are elements, so they move when the map's size changes.
             RegisterCallback<GeometryChangedEvent>(e => LayoutIcons());
             RegisterCallback<PointerMoveEvent>(e => ShowNameAt(e.localPosition));
-            RegisterCallback<PointerLeaveEvent>(e => nameLabel.style.display = DisplayStyle.None);
+            RegisterCallback<PointerLeaveEvent>(e => nameTag.style.display = DisplayStyle.None);
 
             animation = schedule.Execute(Tick).Every(16);
             animation.Pause();
@@ -154,7 +163,7 @@ namespace Playtester.Editor
         public void Show(GameDefinition game, Level level, MapMarks marks, List<Popup> popups)
         {
             // A name from another level would point at the wrong thing.
-            if (level != this.level) nameLabel.style.display = DisplayStyle.None;
+            if (level != this.level) nameTag.style.display = DisplayStyle.None;
             this.game = game;
             this.level = level;
             this.marks = marks ?? new MapMarks();
@@ -201,10 +210,11 @@ namespace Playtester.Editor
         }
 
         // The name of the thing under the pointer, in a small stencil label
-        // beside its tile. Nothing is shown over the floor or a wall.
+        // beside its tile, with its flavour line under it when it has one.
+        // Nothing is shown over the floor or a wall.
         void ShowNameAt(Vector2 local)
         {
-            string name = "";
+            ObjectDef thing = null;
             int tile = -1;
             if (ComputeLayout())
             {
@@ -214,37 +224,42 @@ namespace Playtester.Editor
                 {
                     tile = level.Cell(x, y);
                     int t = level.Thing[tile];
-                    if (marks.Hero == tile) name = HeroName();
-                    else if (t >= 0 && !IsRemoved(tile)) name = game.Objects[t].Name;
+                    if (marks.Hero == tile) thing = HeroObject();
+                    else if (t >= 0 && !IsRemoved(tile)) thing = game.Objects[t];
                 }
             }
-            if (name.Length == 0)
+            if (thing == null)
             {
-                nameLabel.style.display = DisplayStyle.None;
+                nameTag.style.display = DisplayStyle.None;
                 return;
             }
-            nameLabel.text = name.ToUpperInvariant();
-            nameLabel.style.display = DisplayStyle.Flex;
+            bool flavor = !string.IsNullOrEmpty(thing.Flavor);
+            nameLabel.text = thing.Name.ToUpperInvariant();
+            flavorLabel.text = flavor ? thing.Flavor : "";
+            flavorLabel.style.display = flavor ? DisplayStyle.Flex : DisplayStyle.None;
+            nameTag.style.display = DisplayStyle.Flex;
             Vector2 a = TileMin(tile);
-            nameLabel.style.top = a.y + cell * 0.5f - 13f;
+            // Its middle is level with the tile's middle.
+            nameTag.style.top = a.y + cell * 0.5f - (flavor ? 22f : 13f);
             // Beside the tile, on the side with more room.
             if (a.x + cell * 0.5f < contentRect.center.x)
             {
-                nameLabel.style.left = a.x + cell + 4f;
-                nameLabel.style.right = StyleKeyword.Auto;
+                nameTag.style.left = a.x + cell + 4f;
+                nameTag.style.right = StyleKeyword.Auto;
             }
             else
             {
-                nameLabel.style.right = contentRect.width - a.x + 4f;
-                nameLabel.style.left = StyleKeyword.Auto;
+                nameTag.style.right = contentRect.width - a.x + 4f;
+                nameTag.style.left = StyleKeyword.Auto;
             }
         }
 
-        string HeroName()
+        // The main character's object, which is drawn on the hero's tile.
+        ObjectDef HeroObject()
         {
             foreach (ObjectDef o in game.Objects)
-                if (o.Category == Category.MainCharacter && o.Layer == Layer.None) return o.Name;
-            return "Hero";
+                if (o.Category == Category.MainCharacter && o.Layer == Layer.None) return o;
+            return new ObjectDef { Name = "Hero" };
         }
 
         public static Color ColorOf(uint rgb, float alpha = 1f)
@@ -287,8 +302,8 @@ namespace Playtester.Editor
                      Theme.Blood);
             FillRect(p, origin - new Vector2(frame, frame), origin + size + new Vector2(frame, frame), Theme.InkDeep);
 
-            // Ground first, then the measured path, then the things, so the
-            // path's dots never cover an object.
+            // Ground first, then the things. The path is drawn on the marks
+            // layer, above the pictures, so no dot is hidden.
             for (int y = y0; y <= y1; ++y)
                 for (int x = x0; x <= x1; ++x)
                 {
@@ -310,9 +325,6 @@ namespace Playtester.Editor
                         Line(p, new Vector2(a.x, a.y + cell - 0.5f), new Vector2(a.x + cell, a.y + cell - 0.5f), Grid, 1f);
                     }
                 }
-            for (int k = 1; k + 1 < marks.Path.Count; ++k)   // without its two ends
-                Circle(p, TileMid(marks.Path[k]), Mathf.Max(1.5f, cell * 0.09f), PathDot);
-
             // While an object is highlighted, everything else steps back.
             if (highlighting)
                 FillRect(p, origin, origin + new Vector2(cell * cols, cell * rows), Dim);
@@ -353,13 +365,14 @@ namespace Playtester.Editor
             }
         }
 
-        // The marks layer: the pulsing outline of the object the designer
-        // points at, and the red outline of tiles a check found. It sits above
-        // the pictures.
+        // The marks layer: the path, the pulsing outline of the object the
+        // designer points at, and the red outline of tiles a check found. It
+        // sits above the pictures.
         void DrawMarks(MeshGenerationContext ctx)
         {
             if (!ComputeLayout()) return;
             Painter2D p = ctx.painter2D;
+            DrawPath(p);
             if (marks.Highlight >= 0)
             {
                 float pulse = 0.65f + 0.35f * Mathf.Sin((float)Now * 5f);
@@ -380,6 +393,45 @@ namespace Playtester.Editor
                 if (i < 0 || i >= level.Width * level.Height) continue;
                 Vector2 a = TileMin(i);
                 StrokeRect(p, a + Vector2.one, a + new Vector2(cell - 1, cell - 1), Bad, Mathf.Max(2f, cell * 0.08f));
+            }
+        }
+
+        // The path: a small ring on the tile it starts from, and one dot on
+        // every tile the hero steps onto, the last one included. So the dots
+        // can be counted, and their number is the number of steps. A tile the
+        // hero steps onto twice gets two dots side by side.
+        void DrawPath(Painter2D p)
+        {
+            List<int> path = marks.Path;
+            if (path == null || path.Count == 0) return;
+            int size = level.Width * level.Height;
+            float r = Mathf.Max(2f, cell * 0.1f);
+            float edge = Mathf.Max(1f, cell * 0.035f);
+
+            if (path[0] >= 0 && path[0] < size)
+            {
+                Vector2 c = TileMid(path[0]);
+                Ring(p, c, r * 1.9f, PathInk, edge * 2f + 2.5f);
+                Ring(p, c, r * 1.9f, PathDot, 2.5f);
+            }
+
+            var visits = new Dictionary<int, int>();
+            for (int k = 1; k < path.Count; ++k)
+            {
+                if (path[k] >= 0) visits[path[k]] = visits.TryGetValue(path[k], out int n) ? n + 1 : 1;
+            }
+            var drawn = new Dictionary<int, int>();
+            for (int k = 1; k < path.Count; ++k)
+            {
+                int tile = path[k];
+                if (tile < 0 || tile >= size) continue;
+                drawn[tile] = drawn.TryGetValue(tile, out int before) ? before + 1 : 1;
+                // Visits of one tile sit in a short row across its middle.
+                float gap = r * 2.6f;
+                float shift = (drawn[tile] - 1 - (visits[tile] - 1) * 0.5f) * gap;
+                Vector2 c = TileMid(tile) + new Vector2(shift, 0f);
+                Circle(p, c, r + edge, PathInk);
+                Circle(p, c, r, PathDot);
             }
         }
 
@@ -659,6 +711,23 @@ namespace Playtester.Editor
                 points[i] = new Vector2(c.x + Mathf.Cos(a) * r, c.y + Mathf.Sin(a) * r);
             }
             Polygon(p, color, points);
+        }
+
+        static void Ring(Painter2D p, Vector2 c, float r, Color color, float width)
+        {
+            const int segments = 28;
+            p.strokeColor = color;
+            p.lineWidth = width;
+            p.BeginPath();
+            for (int i = 0; i < segments; ++i)
+            {
+                float a = i * Mathf.PI * 2f / segments;
+                var point = new Vector2(c.x + Mathf.Cos(a) * r, c.y + Mathf.Sin(a) * r);
+                if (i == 0) p.MoveTo(point);
+                else p.LineTo(point);
+            }
+            p.ClosePath();
+            p.Stroke();
         }
 
         static void Line(Painter2D p, Vector2 a, Vector2 b, Color color, float width)

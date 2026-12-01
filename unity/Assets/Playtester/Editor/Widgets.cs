@@ -1,6 +1,6 @@
 // Part 5 in Unity, small building blocks: colours, icons, dots, chips,
-// option pills, number boxes and the parameter line. They are the Unity
-// versions of the widgets in src/ui/main.cpp and src/ui/ui_style.cpp. At the
+// option pills, the ON | OFF switch and the setting line with its slider.
+// They grew from the widgets in src/ui/main.cpp and src/ui/ui_style.cpp. At the
 // end are the two small motions every screen uses: a press (Pressable) and a
 // soft entrance (EnterSoftly).
 //
@@ -237,30 +237,65 @@ namespace Playtester.Editor
             return row;
         }
 
-        // A number box with − and + buttons, kept inside min..max. It reads
-        // the value with `get` and changes it with `set`; `set` runs only when
-        // the value really changes.
-        public static VisualElement NumberBox(Func<int> get, Action<int> set, int min, int max, Binder binder, string tooltip = "")
+        // An ON | OFF switch. It reads the value with `get`, and `set` runs
+        // only when the designer picks the other side.
+        public static VisualElement Switch(Func<bool> get, Action<bool> set, Binder binder, string tooltip = "")
         {
-            var box = Row("vg-number");
-            box.tooltip = tooltip;
+            var row = Row("vg-pills");
+            row.AddToClassList("vg-switch");
+            row.tooltip = tooltip;
+            var on = new Button(() => { if (!get()) set(true); }) { text = "ON" };
+            var off = new Button(() => { if (get()) set(false); }) { text = "OFF" };
+            foreach (Button side in new[] { on, off })
+            {
+                side.AddToClassList("vg-pill");
+                side.AddToClassList("vg-stencil-bold");
+                row.Add(side);
+            }
+            void Update()
+            {
+                on.EnableInClassList("vg-pill--on", get());
+                off.EnableInClassList("vg-pill--on", !get());
+            }
+            Update();
+            binder.Add(Update);
+            return row;
+        }
+
+        // A value in large stencil numbers, which can also be typed. It is
+        // kept inside min..max, and `set` runs only when the value changes.
+        static IntegerField BigNumber(Func<int> get, Action<int> set, int min, int max, Binder binder)
+        {
             var field = new IntegerField { value = get(), isDelayed = true };
-            field.AddToClassList("vg-number__field");
+            field.AddToClassList("vg-set__value");
+            field.AddToClassList("vg-stencil");
             field.RegisterValueChangedCallback(e =>
             {
                 int v = Mathf.Clamp(e.newValue, min, max);
                 if (v != e.newValue) field.SetValueWithoutNotify(v);
                 if (v != get()) set(v);
             });
-            box.Add(field);
-            var minus = new Button(() => { if (get() > min) set(get() - 1); }) { text = "−" };
-            minus.AddToClassList("vg-number__step");
-            box.Add(minus);
-            var plus = new Button(() => { if (get() < max) set(get() + 1); }) { text = "+" };
-            plus.AddToClassList("vg-number__step");
-            box.Add(plus);
             binder.Add(() => field.SetValueWithoutNotify(get()));
-            return box;
+            return field;
+        }
+
+        // How long a slider must rest before its value counts. One drag then
+        // makes one undo step and one new level, not one for every tick.
+        const long SettleMs = 150;
+
+        // Returns an action that tells the window about a change once the
+        // slider has rested. The timer lives on the window, so it still runs
+        // when the panel is built again in between.
+        static Action AfterSettling(PlaytesterWindow window, string undoName)
+        {
+            IVisualElementScheduledItem pending = null;
+            return () =>
+            {
+                // A new tick cancels the waiting one and starts the wait again.
+                pending?.Pause();
+                pending = window.rootVisualElement.schedule.Execute(() => window.ValueChanged(undoName, false))
+                                .StartingIn(SettleMs);
+            };
         }
 
         // A parameter's value in words, for summaries and fixed values.
@@ -276,57 +311,53 @@ namespace Playtester.Editor
             return "";
         }
 
-        // One parameter as a line: a changed marker, its name on the left, its
-        // control on the right. A game rule shows a lock and its value only.
+        // One parameter, the full width of the panel. A value the designer
+        // can change has its name on the left and its value in large numbers
+        // on the right, with a slider under them:
+        //   a number has one slider;
+        //   an amount has a FIXED | RANDOM switch beside its name, and when it
+        //   is random, a slider with two handles and both numbers;
+        //   a choice shows its options under the name;
+        //   an on/off value is one line with an ON | OFF switch.
+        // A game rule is one calm line: a lock, its name and its value.
         // `path` is where the value lives (DesignerValues), `undoName` what
         // Edit > Undo calls this change.
         public static VisualElement ParamLine(PlaytesterWindow window, Param p, string path, string undoName)
         {
-            var line = Row("vg-param");
             if (!p.Visible)
             {
-                line.style.display = DisplayStyle.None;
-                return line;
+                var none = new VisualElement();
+                none.style.display = DisplayStyle.None;
+                return none;
             }
+            if (!p.Editable) return RuleLine(p);
+
             ToolState state = window.State;
             Binder binder = window.PanelBinder;
-
-            if (p.Editable)
-                line.Add(ChangedMarker(() => state.IsChanged(path, p), binder));
-            else
-                line.Add(new LockIcon());
-
-            var label = Text(p.Label, p.Editable ? "vg-param__label" : "vg-param__label--rule");
-            // One short line: the value's help, or for a rule without help, why
-            // it cannot change (the lock says it too).
-            label.tooltip = p.Help.Length > 0 || p.Editable ? p.Help : RuleNote;
-            line.Add(label);
-
-            var control = new VisualElement();
-            control.AddToClassList("vg-param__control");
-            line.Add(control);
-
-            if (!p.Editable)
-            {
-                var value = Text(ValueText(p), "vg-param__fixed");
-                value.tooltip = label.tooltip;
-                control.Add(value);
-                return line;
-            }
+            var block = new VisualElement();
+            block.AddToClassList("vg-set");
+            var top = Row("vg-set__top");
+            block.Add(top);
+            top.Add(ChangedMarker(() => state.IsChanged(path, p), binder));
+            var name = Text(p.Label, "vg-set__name");
+            name.tooltip = p.Help;
+            top.Add(name);
+            Action settle = AfterSettling(window, undoName);
+            void ChangeNow() => window.ValueChanged(undoName, false);
 
             switch (p.Type)
             {
                 case ParamType.Number:
-                    control.Add(NumberBox(() => p.Value, v => { p.Value = v; window.ValueChanged(undoName, false); },
-                                          p.Min, p.Max, binder, p.Help));
+                    top.Add(Spacer());
+                    AddNumber(top, block, p, binder, ChangeNow, settle);
                     break;
 
                 case ParamType.Amount:
                     // Switching between a fixed number and a range changes the
                     // controls, so that change builds the panel again.
-                    control.Add(Pills(new[] { "Fixed", "Random" }, p.Random ? 1 : 0, mode =>
+                    var mode = Pills(new[] { "Fixed", "Random" }, p.Random ? 1 : 0, pick =>
                     {
-                        if (mode == 1)   // start the range around the fixed value
+                        if (pick == 1)   // start the range around the fixed value
                         {
                             p.Lo = Math.Max(p.Min, p.Value - 3);
                             p.Hi = Math.Min(p.Max, p.Value + 3);
@@ -335,53 +366,22 @@ namespace Playtester.Editor
                         {
                             p.Value = (p.Lo + p.Hi) / 2;
                         }
-                        p.Random = mode == 1;
+                        p.Random = pick == 1;
                         window.ValueChanged(undoName, true);
-                    }));
-                    if (!p.Random)
-                    {
-                        control.Add(NumberBox(() => p.Value, v => { p.Value = v; window.ValueChanged(undoName, false); },
-                                              p.Min, p.Max, binder, p.Help));
-                    }
-                    else
-                    {
-                        var range = Row("vg-range");
-                        var lo = new IntegerField { value = p.Lo, isDelayed = true };
-                        lo.AddToClassList("vg-range__field");
-                        lo.RegisterValueChangedCallback(e =>
-                        {
-                            int v = Mathf.Clamp(e.newValue, p.Min, p.Max);
-                            if (v == p.Lo) { lo.SetValueWithoutNotify(v); return; }
-                            p.Lo = v;
-                            p.Hi = Math.Max(p.Hi, p.Lo);
-                            window.ValueChanged(undoName, false);
-                        });
-                        var hi = new IntegerField { value = p.Hi, isDelayed = true };
-                        hi.AddToClassList("vg-range__field");
-                        hi.RegisterValueChangedCallback(e =>
-                        {
-                            int v = Mathf.Clamp(e.newValue, p.Min, p.Max);
-                            if (v == p.Hi) { hi.SetValueWithoutNotify(v); return; }
-                            p.Hi = v;
-                            p.Lo = Math.Min(p.Lo, p.Hi);
-                            window.ValueChanged(undoName, false);
-                        });
-                        binder.Add(() =>
-                        {
-                            lo.SetValueWithoutNotify(p.Lo);
-                            hi.SetValueWithoutNotify(p.Hi);
-                        });
-                        range.Add(lo);
-                        range.Add(Text("to", "vg-range__to"));
-                        range.Add(hi);
-                        control.Add(range);
-                    }
+                    });
+                    mode.AddToClassList("vg-set__mode");
+                    top.Add(mode);
+                    top.Add(Spacer());
+                    if (p.Random) AddRange(top, block, p, binder, ChangeNow, settle);
+                    else AddNumber(top, block, p, binder, ChangeNow, settle);
                     break;
 
                 case ParamType.Choice:
                     if (p.Options.Count <= 3)
                     {
-                        control.Add(Pills(p.Options, p.Value, i => { p.Value = i; window.ValueChanged(undoName, true); }));
+                        var options = Pills(p.Options, p.Value, i => { p.Value = i; window.ValueChanged(undoName, true); });
+                        options.AddToClassList("vg-set__options");
+                        block.Add(options);
                     }
                     else
                     {
@@ -390,26 +390,83 @@ namespace Playtester.Editor
                         dropdown.RegisterValueChangedCallback(e =>
                         {
                             int i = p.Options.IndexOf(e.newValue);
-                            if (i >= 0 && i != p.Value) { p.Value = i; window.ValueChanged(undoName, false); }
+                            if (i >= 0 && i != p.Value) { p.Value = i; ChangeNow(); }
                         });
                         binder.Add(() =>
                         {
                             if (p.Value >= 0 && p.Value < p.Options.Count) dropdown.SetValueWithoutNotify(p.Options[p.Value]);
                         });
-                        control.Add(dropdown);
+                        block.Add(dropdown);
                     }
                     break;
 
                 case ParamType.Toggle:
-                {
-                    var toggle = new Toggle { value = p.Value != 0 };
-                    toggle.AddToClassList("vg-toggle");
-                    toggle.RegisterValueChangedCallback(e => { p.Value = e.newValue ? 1 : 0; window.ValueChanged(undoName, false); });
-                    binder.Add(() => toggle.SetValueWithoutNotify(p.Value != 0));
-                    control.Add(toggle);
+                    top.Add(Spacer());
+                    top.Add(Switch(() => p.Value != 0, on => { p.Value = on ? 1 : 0; ChangeNow(); }, binder));
                     break;
-                }
             }
+            return block;
+        }
+
+        // A single number: the large value on the top row, a slider under it.
+        static void AddNumber(VisualElement top, VisualElement block, Param p, Binder binder, Action changeNow, Action settle)
+        {
+            IntegerField value = BigNumber(() => p.Value, v => { p.Value = v; changeNow(); }, p.Min, p.Max, binder);
+            top.Add(value);
+            if (p.Max <= p.Min) return;
+            var slider = new SliderInt(p.Min, p.Max) { value = p.Value };
+            slider.AddToClassList("vg-set__slider");
+            slider.RegisterValueChangedCallback(e =>
+            {
+                if (e.newValue == p.Value) return;
+                p.Value = e.newValue;
+                value.SetValueWithoutNotify(p.Value);
+                settle();
+            });
+            binder.Add(() => slider.SetValueWithoutNotify(p.Value));
+            block.Add(slider);
+        }
+
+        // A random amount: both numbers on the top row, a slider with two
+        // handles under them.
+        static void AddRange(VisualElement top, VisualElement block, Param p, Binder binder, Action changeNow, Action settle)
+        {
+            IntegerField lo = BigNumber(() => p.Lo, v => { p.Lo = v; p.Hi = Math.Max(p.Hi, p.Lo); changeNow(); },
+                                        p.Min, p.Max, binder);
+            IntegerField hi = BigNumber(() => p.Hi, v => { p.Hi = v; p.Lo = Math.Min(p.Lo, p.Hi); changeNow(); },
+                                        p.Min, p.Max, binder);
+            top.Add(lo);
+            top.Add(Text("–", "vg-set__dash"));
+            top.Add(hi);
+            if (p.Max <= p.Min) return;
+            var slider = new MinMaxSlider(p.Lo, p.Hi, p.Min, p.Max);
+            slider.AddToClassList("vg-set__slider");
+            slider.RegisterValueChangedCallback(e =>
+            {
+                // The slider works in fractions; the amount is whole numbers.
+                int a = Mathf.Clamp(Mathf.RoundToInt(e.newValue.x), p.Min, p.Max);
+                int b = Mathf.Clamp(Mathf.RoundToInt(e.newValue.y), a, p.Max);
+                slider.SetValueWithoutNotify(new Vector2(a, b));
+                if (a == p.Lo && b == p.Hi) return;
+                p.Lo = a;
+                p.Hi = b;
+                lo.SetValueWithoutNotify(a);
+                hi.SetValueWithoutNotify(b);
+                settle();
+            });
+            binder.Add(() => slider.SetValueWithoutNotify(new Vector2(p.Lo, p.Hi)));
+            block.Add(slider);
+        }
+
+        // A game rule: the programmer fixed it, so it is one quiet line with
+        // a lock, its name and its value, and nothing to click.
+        static VisualElement RuleLine(Param p)
+        {
+            var line = Row("vg-param");
+            line.tooltip = p.Help.Length > 0 ? p.Help : RuleNote;
+            line.Add(new LockIcon());
+            line.Add(Text(p.Label, "vg-param__label--rule"));
+            line.Add(Text(ValueText(p), "vg-param__fixed"));
             return line;
         }
 
