@@ -1,7 +1,11 @@
 // Part 5 in Unity, the screen: a window inside the Unity editor.
 // Open it with Tools > Alper's Playtester.
 //
-// Layout, as in the C++ tool: a strip of categories on the left, the objects
+// The window has two screens. It opens on the start screen (StartScreen),
+// where the designer picks a game. The tool screen then shows that game;
+// clicking the game's name at the top of its strip goes back.
+//
+// Tool screen layout, as in the C++ tool: a strip of categories on the left, the objects
 // of the chosen category in the middle, and the level on the right with its
 // actions above it. The panel and the map are linked: pointing at an object
 // lights up its tiles on the map. Everything is drawn from the game
@@ -41,6 +45,7 @@ namespace Playtester.Editor
         {
             "pt-strip__game", "pt-panel__title", "pt-object__name", "pt-goal__checks", "pt-check__name",
             "pt-check__name--agents", "pt-button--primary", "pt-button--stop", "pt-group-title", "pt-chip__text",
+            "pt-start__title", "pt-card__name", "pt-step__number",
         };
 
         // Kept when Unity reloads scripts, which it also does when Play mode
@@ -51,13 +56,15 @@ namespace Playtester.Editor
         [SerializeField] string designerValues = "";
         [SerializeField] int sourceMode = (int)LevelSourceMode.Generator;
         [SerializeField] int levelFile;
+        [SerializeField] int gameIndex;
+        [SerializeField] bool onStartScreen = true;
         [SerializeField] PlaytesterUndoState undoState;
 
         public ToolState State { get; private set; }
         public Binder PanelBinder { get; } = new Binder();    // the controls in the middle panel
         public Binder ActionBinder { get; } = new Binder();   // the controls in the action row
 
-        VisualElement tool, strip, actions, status;
+        VisualElement start, tool, strip, actions, status;
         ScrollView panel;
         MapView map;
         bool refreshQueued;
@@ -97,6 +104,10 @@ namespace Playtester.Editor
             regularFont = AssetDatabase.LoadAssetAtPath<Font>(FontFolder + "Inter-Regular.otf");
             boldFont = AssetDatabase.LoadAssetAtPath<Font>(FontFolder + "Inter-SemiBold.otf");
 
+            start = new ScrollView(ScrollViewMode.Vertical);
+            start.AddToClassList("pt-start");
+            root.Add(start);
+
             tool = new VisualElement();
             tool.AddToClassList("pt-tool");
             root.Add(tool);
@@ -126,9 +137,9 @@ namespace Playtester.Editor
                 if (State != null && State.ScriptChanged()) Regenerate(true);
             }).Every(500);
 
-            State.SelectGame(0);
+            State.SelectGame(gameIndex);
             KeepUndoStateInStep();
-            Refresh();
+            ShowScreen();
         }
 
         void OnEnable()
@@ -165,7 +176,8 @@ namespace Playtester.Editor
             if (change == PlayModeStateChange.ExitingEditMode)
             {
                 SaveViewState();
-                if (State == null || State.Report.Level.Empty)
+                // On the start screen no game is chosen, so Play plays nothing of ours.
+                if (State == null || onStartScreen || State.Report.Level.Empty)
                 {
                     PlaySession.Delete();
                     return;
@@ -200,6 +212,44 @@ namespace Playtester.Editor
             designerValues = ValueSet.ToJson(State.Game);
             sourceMode = (int)State.Source;
             levelFile = State.File;
+            gameIndex = State.GameIndex;
+        }
+
+        // ── Screens ─────────────────────────────────────────────────────────
+
+        void ShowScreen()
+        {
+            start.style.display = onStartScreen ? DisplayStyle.Flex : DisplayStyle.None;
+            tool.style.display = onStartScreen ? DisplayStyle.None : DisplayStyle.Flex;
+            if (onStartScreen)
+            {
+                StartScreen.Build(this, start);
+                ApplyFonts(start);
+                rootVisualElement.Focus();
+            }
+            else
+            {
+                Refresh();
+            }
+        }
+
+        public void ShowStart()
+        {
+            onStartScreen = true;
+            ShowScreen();
+        }
+
+        // Opens the tool screen for one game.
+        public void OpenGame(int index)
+        {
+            if (State.GameIndex != index)
+            {
+                State.SelectGame(index);
+                KeepUndoStateInStep();
+                SaveViewState();
+            }
+            onStartScreen = false;
+            ShowScreen();
         }
 
         // ── Undo ────────────────────────────────────────────────────────────
@@ -234,9 +284,23 @@ namespace Playtester.Editor
         {
             if (State == null || undoState == null) return;
             if (undoState.Values == ValueSet.ToJson(State.Game)) return;   // someone else's step
+            if (GameOf(undoState.Values) != State.Game.Id) return;         // a step made in another game
             State.ResetValues();
             ValueSet.Apply(State.Game, undoState.Values);
             Regenerate(true);
+        }
+
+        static string GameOf(string valuesJson)
+        {
+            try
+            {
+                ValueSet set = JsonUtility.FromJson<ValueSet>(valuesJson);
+                return set != null ? set.GameId : "";
+            }
+            catch (System.ArgumentException)
+            {
+                return "";
+            }
         }
 
         // ── What the panels call ────────────────────────────────────────────
@@ -356,6 +420,7 @@ namespace Playtester.Editor
         {
             if (State == null) return;
             SaveViewState();
+            if (onStartScreen) return;   // the start screen is built by ShowScreen
 
             Vector2 scroll = panel.scrollOffset;
             StripView.Build(this, strip);
@@ -378,7 +443,7 @@ namespace Playtester.Editor
         // After a value change: update in place what depends on the values.
         void RefreshValues()
         {
-            if (State == null) return;
+            if (State == null || onStartScreen) return;
             PanelBinder.Run();
             ActionBinder.Run();
             StripView.Build(this, strip);      // the goal dot; the strip has no text boxes
@@ -422,7 +487,7 @@ namespace Playtester.Editor
 
         void OnKeyDown(KeyDownEvent e)
         {
-            if (State == null || e.keyCode != KeyCode.G || InTextField(e.target as VisualElement)) return;
+            if (State == null || onStartScreen || e.keyCode != KeyCode.G || InTextField(e.target as VisualElement)) return;
             e.StopPropagation();
             if (generateKeyDown) return;   // the key repeats while held; one press, one level
             generateKeyDown = true;

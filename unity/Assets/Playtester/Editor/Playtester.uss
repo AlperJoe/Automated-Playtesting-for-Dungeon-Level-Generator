@@ -278,6 +278,21 @@
     margin-right: 10px;
 }
 
+.pt-strip__game:hover {
+    color: var(--pt-good);
+}
+
+.pt-strip__back {
+    color: var(--pt-faint);
+    font-size: 12px;
+    align-self: flex-start;
+    margin-bottom: 4px;
+}
+
+.pt-strip__back:hover {
+    color: var(--pt-text);
+}
+
 .pt-strip__list {
     margin-top: 16px;
 }
@@ -632,4 +647,137 @@
     position: absolute;
     -unity-font-style: bold;
     -unity-text-align: middle-center;
+}
+
+/* ── Start screen ────────────────────────────────────────────────────── */
+
+.pt-start {
+    flex-grow: 1;
+}
+
+.pt-start .unity-scroll-view__content-container {
+    align-items: center;
+    padding: 40px 24px;
+}
+
+.pt-start__title {
+    font-size: 30px;
+    -unity-font-style: bold;
+    color: var(--pt-text);
+}
+
+.pt-start__subtitle {
+    font-size: 15px;
+    color: var(--pt-muted);
+    margin-top: 6px;
+}
+
+/* How the tool is used, as three numbered steps. */
+.pt-steps {
+    margin-top: 16px;
+    margin-bottom: 30px;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+.pt-step {
+    align-items: center;
+    margin: 0 12px;
+}
+
+.pt-step__number {
+    width: 20px;
+    height: 20px;
+    border-radius: 10px;
+    background-color: var(--pt-frame-on);
+    color: var(--pt-text);
+    font-size: 11px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    margin-right: 8px;
+}
+
+.pt-step__text {
+    color: var(--pt-muted);
+}
+
+.pt-cards {
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+/* One game. It grows a little under the pointer. */
+.pt-card {
+    width: 270px;
+    background-color: var(--pt-panel);
+    border-radius: 12px;
+    border-width: 1px;
+    border-color: rgba(255, 255, 255, 0.04);
+    padding: 14px;
+    margin: 10px;
+    transition-property: scale, background-color, border-color;
+    transition-duration: 0.12s, 0.12s, 0.12s;
+}
+
+.pt-card:hover {
+    scale: 1.03 1.03;
+    background-color: #1E2433;
+    border-color: var(--pt-frame-on);
+}
+
+.pt-card__preview {
+    height: 230px;
+    background-color: var(--pt-canvas);
+    border-radius: 8px;
+    padding: 8px;
+    margin-bottom: 12px;
+}
+
+.pt-card__placeholder {
+    flex-grow: 1;
+    color: var(--pt-faint);
+    white-space: normal;
+    -unity-text-align: middle-center;
+}
+
+.pt-card__name {
+    font-size: 17px;
+    -unity-font-style: bold;
+    color: var(--pt-text);
+}
+
+.pt-card__description {
+    color: var(--pt-muted);
+    white-space: normal;
+    margin-top: 4px;
+}
+
+.pt-card__open {
+    color: var(--pt-good);
+    margin-top: 12px;
+}
+
+/* The last card: how a programmer adds a game. Quieter than the games. */
+.pt-card--add {
+    background-color: rgba(0, 0, 0, 0);
+    border-color: var(--pt-frame-on);
+    justify-content: center;
+    align-items: center;
+}
+
+.pt-card--add:hover {
+    background-color: rgba(26, 31, 44, 0.6);
+}
+
+.pt-card__plus {
+    font-size: 40px;
+    color: var(--pt-faint);
+    margin-bottom: 4px;
+}
+
+.pt-card__description--add {
+    color: var(--pt-faint);
+    white-space: normal;
+    -unity-text-align: upper-center;
+    margin-top: 6px;
 }

@@ -1,6 +1,6 @@
-// Part 5 in Unity, the left strip: the game, and the five categories, each
-// with the icons of what is inside it. The Unity version of draw_strip in
-// src/ui/main.cpp.
+// Part 5 in Unity, the left strip: the game (clicking its name goes back to
+// the start screen), and the five categories, each with the icons of what is
+// inside it. The Unity version of draw_strip in src/ui/main.cpp.
 
 using Playtester.Core;
 using UnityEngine.UIElements;
@@ -15,9 +15,15 @@ namespace Playtester.Editor
             GameDefinition game = state.Game;
             strip.Clear();
 
+            // The game's name. Clicking it goes back to the start screen.
             var title = Widgets.Text(game.Name, "pt-strip__game");
-            title.tooltip = game.Description;
+            title.tooltip = game.Description + "\nClick to go back to all games.";
+            title.RegisterCallback<ClickEvent>(e => window.ShowStart());
             strip.Add(title);
+            var back = Widgets.Text("All games", "pt-strip__back");
+            back.tooltip = "Back to the start screen.";
+            back.RegisterCallback<ClickEvent>(e => window.ShowStart());
+            strip.Add(back);
 
             var list = new VisualElement();
             list.AddToClassList("pt-strip__list");

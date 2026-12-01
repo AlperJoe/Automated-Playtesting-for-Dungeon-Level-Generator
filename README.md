@@ -38,7 +38,13 @@ The Unity version of the tool is a window inside the Unity editor. It needs Unit
 2. In Unity Hub, choose Projects, then Add, then "Add project from disk", and pick the `unity` folder of this repository.
 3. Open the project and choose Tools > Alper's Playtester.
 
-To play the level on screen as a game, press Unity's own Play button. The Game view shows exactly that level; move with the arrow keys or W, A, S, D, and press R to start again. The game uses the same rules as the window's play preview. The window keeps your values when Play starts and ends, and when Unity reloads scripts.
+Using the window:
+
+- It opens on a start screen with one card per game. Click a game to open it; click the game's name (or "All games") at the top of the left strip to go back.
+- The left strip has the five categories. Each object shows its level settings, which you can change, and the game's rules, which have a lock: the programmer fixed them for this game. A small blue dot marks a value you changed; each object has its own Reset, and "Reset all values" resets everything.
+- Above the map: "Generate new level" (or the G key) makes a new level, "Level ID" brings a level back by its ID, and "Original levels" opens one of the game's own levels. An original level is fixed, so the level settings do not change it, but the checks still run on it.
+- Edit > Undo (Ctrl+Z) and Redo (Ctrl+Y) undo and redo value changes.
+- Play plays the level on screen in Unity's Game view; it is the same as Unity's own Play button. Move with the arrow keys or W, A, S, D, and press R to start again. Stop comes back to the tool. The window keeps your values when Play starts and ends, and when Unity reloads scripts.
 
 Unity keeps `ls_bridge.dll` locked while it is open. After a change to the C++ code, close Unity before running `build.cmd`, or the old DLL stays in the project. Changes to the generator scripts in `scripts` need no rebuild; the window reloads a script when its file changes.
 
