@@ -2,7 +2,8 @@
     "name": "Playtester.Editor",
     "rootNamespace": "Playtester.Editor",
     "references": [
-        "Playtester.Core"
+        "Playtester.Core",
+        "Playtester.Runtime"
     ],
     "includePlatforms": [
         "Editor"

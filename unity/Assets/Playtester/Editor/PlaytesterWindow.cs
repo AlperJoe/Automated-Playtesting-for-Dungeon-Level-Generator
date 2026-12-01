@@ -10,9 +10,15 @@
 // This file owns the window and its layout. The state is in ToolState, the
 // parts of the screen are in StripView, ObjectPanel, GoalPanel, CanvasArea
 // and MapView, and the look is in Playtester.uss.
+//
+// Unity's own Play button plays the level on screen: just before Play mode
+// starts, the window writes the level and the designer's values into a play
+// session file, and the game (Playtester.Runtime.LevelGame) reads it.
 
 using System.Collections.Generic;
+using System.IO;
 using Playtester.Core;
+using Playtester.Runtime;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -23,11 +29,14 @@ namespace Playtester.Editor
     {
         const string StylePath = "Assets/Playtester/Editor/Playtester.uss";
 
-        // Kept when Unity reloads scripts. The designer's values are not kept
-        // yet: they go back to the game's start values after a reload.
+        // Kept when Unity reloads scripts, which it also does when Play mode
+        // starts. The designer's values are kept as JSON (see ValueSet).
         [SerializeField] long seed = 42;
         [SerializeField] int category = (int)Category.Threat;
         [SerializeField] List<string> openObjects = new List<string>();
+        [SerializeField] string designerValues = "";
+        [SerializeField] int sourceMode = (int)LevelSourceMode.Generator;
+        [SerializeField] int levelFile;
 
         public ToolState State { get; private set; }
 
@@ -53,6 +62,9 @@ namespace Playtester.Editor
             State?.Dispose();
             State = new ToolState { Seed = seed, Category = category };
             foreach (string id in openObjects) State.Open.Add(id);
+            // The designer's values from before the reload; each game takes only its own.
+            foreach (GameDefinition g in State.Games) ValueSet.Apply(g, designerValues);
+            State.Source = (LevelSourceMode)sourceMode;
 
             VisualElement root = rootVisualElement;
             var sheet = AssetDatabase.LoadAssetAtPath<StyleSheet>(StylePath);
@@ -89,14 +101,65 @@ namespace Playtester.Editor
             }).Every(500);
 
             State.SelectGame(0);
+            if (State.Source == LevelSourceMode.File && levelFile > 0 && levelFile < State.Game.LevelFiles.Count)
+            {
+                State.File = levelFile;   // SelectGame starts at the first file
+                State.Generate();
+            }
             Refresh();
+        }
+
+        void OnEnable()
+        {
+            EditorApplication.playModeStateChanged += OnPlayModeChanged;
         }
 
         void OnDisable()
         {
+            EditorApplication.playModeStateChanged -= OnPlayModeChanged;
             // The script lives in native memory; give it back before Unity
             // reloads scripts or closes the window.
             State?.Dispose();
+        }
+
+        // Unity's Play button: hand the level on screen to the game. When Play
+        // mode ends, the hand-over file goes away, so a later Play without the
+        // window does not replay an old level.
+        void OnPlayModeChanged(PlayModeStateChange change)
+        {
+            if (change == PlayModeStateChange.ExitingEditMode)
+            {
+                SaveViewState();
+                if (State == null || State.Report.Level.Empty)
+                {
+                    PlaySession.Delete();
+                    return;
+                }
+                try
+                {
+                    PlaySession.From(State.Game, State.Report.Level, State.Report.Seed).Write();
+                }
+                catch (IOException e)
+                {
+                    Debug.LogWarning("Playtester: cannot write the play session: " + e.Message);
+                }
+            }
+            else if (change == PlayModeStateChange.EnteredEditMode)
+            {
+                PlaySession.Delete();
+            }
+        }
+
+        // Copies what must survive a script reload into the serialized fields.
+        void SaveViewState()
+        {
+            if (State == null) return;
+            seed = State.Seed;
+            category = State.Category;
+            openObjects = new List<string>(State.Open);
+            designerValues = ValueSet.ToJson(State.Game);
+            sourceMode = (int)State.Source;
+            levelFile = State.File;
         }
 
         // ── What the panels call ────────────────────────────────────────────
@@ -105,6 +168,7 @@ namespace Playtester.Editor
         public void ValuesChanged()
         {
             State.Generate();
+            SaveViewState();   // at once, in case Play is pressed before the next redraw
             QueueRefresh();
         }
 
@@ -166,9 +230,7 @@ namespace Playtester.Editor
         void Refresh()
         {
             if (State == null) return;
-            seed = State.Seed;
-            category = State.Category;
-            openObjects = new List<string>(State.Open);
+            SaveViewState();
 
             Vector2 scroll = panel.scrollOffset;
             StripView.Build(this, strip);
