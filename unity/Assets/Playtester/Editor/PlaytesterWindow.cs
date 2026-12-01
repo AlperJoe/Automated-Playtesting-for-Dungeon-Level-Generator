@@ -25,13 +25,18 @@
 // stops (FillScreen): a floating window takes the main window's place, a
 // docked one is maximized.
 //
-// PLAY starts Unity's Play mode. Just before Play mode starts, the window
-// writes the level (or run) on screen and the designer's values into a play
-// session file, and the game (Playtester.Runtime.LevelGame) reads it. While
-// the game runs, the Game view fills the Unity window, and a small window at
-// the top right holds one big red STOP: the floating Vanguard shrinks to it,
-// and for a docked Vanguard a separate STOP window appears (PlayLayout,
-// StopWindow).
+// The big PLAY plays the level (or the run) inside this window: the window
+// becomes a game screen (GameScreen) until the game ends or Esc is pressed,
+// and then the level page comes back.
+//
+// The small PLAY IN UNITY starts Unity's Play mode instead. Just before Play
+// mode starts, the window writes the level (or run) on screen and the
+// designer's values into a play session file, and the game
+// (Playtester.Runtime.LevelGame) reads it. While the game runs, the Game view
+// fills the Unity window, and a small window at the top right holds one big
+// red STOP: the floating Vanguard shrinks to it, and for a docked Vanguard a
+// separate STOP window appears (PlayLayout, StopWindow). Both games use the
+// same rules (PlayRun in the core).
 //
 // Two kinds of redraw. After a value change, only what depends on the values
 // is updated in place (the map, the Scout, the markers), so a number box
@@ -79,8 +84,9 @@ namespace Playtester.Editor
         public Binder PanelBinder { get; } = new Binder();   // the controls in the left panel
         public Binder PageBinder { get; } = new Binder();    // the controls on the right page
 
-        VisualElement start, tool, playing, left, right;
+        VisualElement start, tool, playing, gameRoot, left, right;
         MapView map;                // on the level page, else null
+        GameScreen game;            // the game inside the window, while it runs; not kept over a reload
         bool refreshQueued;
         bool rising;                // a poster is on its way up; clicks wait
         bool bannerEnters;          // the next build of the level page lets the banner land
@@ -173,6 +179,10 @@ namespace Playtester.Editor
             playing = BuildPlaying();
             root.Add(playing);
 
+            gameRoot = new VisualElement();
+            gameRoot.AddToClassList("vg-game");
+            root.Add(gameRoot);
+
             // Reload the script when its file changes, so edits show up at once.
             // A script error appears on the level page, so the screen is built again.
             root.schedule.Execute(() =>
@@ -215,6 +225,7 @@ namespace Playtester.Editor
         void OnLostFocus()
         {
             generateKeyDown = false;
+            game?.ReleaseKeys();
         }
 
         // Unity's Play button, or the window's: hand the level on screen to the
@@ -225,6 +236,9 @@ namespace Playtester.Editor
         {
             if (change == PlayModeStateChange.ExitingEditMode)
             {
+                // Unity's own Play button during the window's game: the game
+                // here ends, and the level goes to the Game view.
+                CloseGame();
                 SaveViewState();
                 bool isDocked = docked;
                 // Unity needs its normal layout to show the Game view, so a
@@ -301,12 +315,15 @@ namespace Playtester.Editor
         {
             if (playing == null) return;   // not built yet; CreateGUI shows the screen when it is
             bool gameRuns = EditorApplication.isPlaying;
+            bool playsHere = !gameRuns && game != null;
+            bool other = gameRuns || playsHere;
             playing.style.display = gameRuns ? DisplayStyle.Flex : DisplayStyle.None;
-            start.style.display = !gameRuns && onStartScreen ? DisplayStyle.Flex : DisplayStyle.None;
-            tool.style.display = !gameRuns && !onStartScreen ? DisplayStyle.Flex : DisplayStyle.None;
+            gameRoot.style.display = playsHere ? DisplayStyle.Flex : DisplayStyle.None;
+            start.style.display = !other && onStartScreen ? DisplayStyle.Flex : DisplayStyle.None;
+            tool.style.display = !other && !onStartScreen ? DisplayStyle.Flex : DisplayStyle.None;
 
             // Another screen than before comes in softly.
-            int screen = gameRuns ? 2 : onStartScreen ? 0 : 1;
+            int screen = gameRuns ? 2 : playsHere ? 3 : onStartScreen ? 0 : 1;
             bool screenEnters = screen != shownScreen;
             shownScreen = screen;
 
@@ -314,6 +331,17 @@ namespace Playtester.Editor
             {
                 Theme.ApplyFonts(rootVisualElement, playing);
                 if (screenEnters) Widgets.EnterSoftly(playing);
+                return;
+            }
+            if (playsHere)
+            {
+                if (screenEnters)
+                {
+                    game.Build(gameRoot);
+                    Theme.ApplyFonts(rootVisualElement, gameRoot);
+                    Widgets.EnterSoftly(gameRoot);
+                }
+                rootVisualElement.Focus();   // the arrow keys go to the game
                 return;
             }
             if (onStartScreen)
@@ -519,6 +547,46 @@ namespace Playtester.Editor
             QueueRefresh();
         }
 
+        // The big PLAY: the level, or the whole run from level 1, is played
+        // inside this window.
+        public void PlayHere()
+        {
+            if (EditorApplication.isPlaying || State == null || !State.HasLevel) return;
+            var levels = new List<Level>();
+            var seeds = new List<ulong>();
+            bool run = State.Roguelite && State.Run != null;
+            if (run)
+            {
+                foreach (RunLevel l in State.Run.Levels)
+                {
+                    levels.Add(l.Report.Level);
+                    seeds.Add(l.Report.Seed);
+                }
+            }
+            else
+            {
+                levels.Add(State.Report.Level);
+                seeds.Add(State.Report.Seed);
+            }
+            game = new GameScreen(this, new PlayRun(State.Game, levels, seeds, run));
+            ShowScreen();
+        }
+
+        // Esc, LEAVE or BACK TO THE LEVEL: the level page comes back.
+        public void LeaveGame()
+        {
+            if (game == null) return;
+            CloseGame();
+            ShowScreen();
+        }
+
+        void CloseGame()
+        {
+            game?.Close();
+            game = null;
+        }
+
+        // The small PLAY IN UNITY: the level, or the run, in Unity's Game view.
         public void Play()
         {
             if (EditorApplication.isPlaying || !State.HasLevel) return;
@@ -618,6 +686,12 @@ namespace Playtester.Editor
 
         void OnKeyDown(KeyDownEvent e)
         {
+            // The game in the window takes the keys it uses, G included.
+            if (game != null && !EditorApplication.isPlaying)
+            {
+                if (game.KeyDown(e.keyCode)) e.StopPropagation();
+                return;
+            }
             if (State == null || onStartScreen || State.Page != ToolPage.Level) return;
             if (e.keyCode != KeyCode.G || InTextField(e.target as VisualElement)) return;
             e.StopPropagation();
@@ -629,6 +703,7 @@ namespace Playtester.Editor
         void OnKeyUp(KeyUpEvent e)
         {
             if (e.keyCode == KeyCode.G) generateKeyDown = false;
+            game?.KeyUp(e.keyCode);
         }
 
         // True while the designer types in a number box, so G stays plain

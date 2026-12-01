@@ -1,0 +1,339 @@
+// The game inside the Vanguard window. The big PLAY on the level page opens
+// it: the left panel and the page go away, and the window becomes a game
+// screen. It plays the same game as Unity's Game view, because both use
+// PlayRun and Rules from the core: the arrow keys or W, A, S, D move the
+// hero, the level's seed rolls the dice, and a Roguelite run goes through
+// its levels with the stats carried from one to the next.
+//
+// The screen has three bands. The HUD at the top shows the game and the
+// level, the hero's stats, the turn, and in Roguelite "LEVEL 3 OF 10". The
+// map (MapView) is in the middle: the hero slides from tile to tile, a taken
+// thing pops away, and "-8 HP" rises from the tile. A line of keys is at the
+// bottom. When the play-through ends, a big stamp says how it went (WON,
+// DIED, RUN COMPLETE, RUN OVER) and two buttons follow: BACK TO THE LEVEL,
+// green after a win and red after a loss, and PLAY AGAIN. Esc or LEAVE goes
+// back to the level page at any time.
+//
+// Nothing here knows a particular game: the names, the stats and the
+// pictures come from the game definition.
+
+using System.Collections.Generic;
+using Playtester.Core;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Playtester.Editor
+{
+    public class GameScreen
+    {
+        // In a run, a cleared level stays on screen this long before the next one.
+        const long NextLevelMs = 900;
+        const double PopupSeconds = 1.2;
+        const double VanishSeconds = 0.3;
+        static readonly Color Hurt = new Color32(229, 83, 75, 255);   // a lighter red, easy to read on the map
+
+        readonly PlaytesterWindow window;
+        readonly PlayRun play;
+        readonly MapMarks marks = new MapMarks();
+        readonly List<Popup> popups = new List<Popup>();
+        readonly HashSet<KeyCode> held = new HashSet<KeyCode>();   // one press, one step
+
+        VisualElement holder, boardHolder, stats, endLayer, buttons, mainWrap;
+        Label levelName, levelTag, stamp, endLine, mainText;
+        Button again;
+        MapView board;
+        bool waitingForNext;   // a run level was cleared; the next one comes soon
+        bool closed;
+
+        public GameScreen(PlaytesterWindow window, PlayRun play)
+        {
+            this.window = window;
+            this.play = play;
+        }
+
+        // Builds the screen into `holder`, with the first level on the board.
+        public void Build(VisualElement holder)
+        {
+            this.holder = holder;
+            holder.Clear();
+
+            // The HUD band.
+            var hud = Widgets.Row("vg-game__hud");
+            var names = new VisualElement();
+            names.AddToClassList("vg-game__names");
+            names.Add(Theme.Text(play.Game.Name.ToUpperInvariant(), "vg-stencil-bold", "vg-game__game-name"));
+            levelName = Theme.Text("", "vg-stencil", "vg-game__level-name");
+            names.Add(levelName);
+            hud.Add(names);
+            levelTag = Theme.Text("", "vg-stencil-bold", "vg-game__tag");
+            hud.Add(levelTag);
+            stats = Widgets.Row("vg-game__stats");
+            hud.Add(stats);
+            Button leave = Widgets.MakeButton("LEAVE", window.LeaveGame, "vg-game__leave", "Back to the level page.");
+            leave.AddToClassList("vg-stencil-bold");
+            leave.focusable = false;   // the arrow keys stay with the game
+            hud.Add(leave);
+            holder.Add(hud);
+
+            // The board, with the end of the game on top of it.
+            boardHolder = new VisualElement();
+            boardHolder.AddToClassList("vg-game__board");
+            board = new MapView();
+            boardHolder.Add(board);
+            boardHolder.Add(BuildEnd());
+            holder.Add(boardHolder);
+
+            holder.Add(Theme.Text("Arrow keys or W, A, S, D move.   R restarts.   Esc leaves.", null, "vg-game__help"));
+
+            ShowLevel();
+        }
+
+        // The stamp, a line under it and the two buttons. Hidden while playing.
+        VisualElement BuildEnd()
+        {
+            endLayer = new VisualElement();
+            endLayer.AddToClassList("vg-game__end");
+            stamp = Theme.Text("", "vg-stencil", "vg-game__stamp");
+            endLayer.Add(stamp);
+            endLine = Theme.Text("", null, "vg-game__end-line");
+            endLayer.Add(endLine);
+
+            buttons = Widgets.Row("vg-game__buttons");
+            mainWrap = new VisualElement();
+            mainWrap.AddToClassList("vg-game__main-wrap");
+            var shadow = new VisualElement { pickingMode = PickingMode.Ignore };
+            shadow.AddToClassList("vg-shadow");
+            mainWrap.Add(shadow);
+            var main = new VisualElement { tooltip = "Back to the level page." };
+            main.AddToClassList("vg-game__main");
+            main.Add(Theme.Halftone("halftone-ink", 7));
+            mainText = Theme.Text("BACK TO THE LEVEL", "vg-stencil", "vg-game__main-text");
+            main.Add(mainText);
+            main.RegisterCallback<ClickEvent>(e => window.LeaveGame());
+            Widgets.Pressable(main, main, mainWrap);
+            mainWrap.Add(main);
+            buttons.Add(mainWrap);
+
+            again = Widgets.MakeButton("PLAY AGAIN", Restart, "vg-game__again",
+                                       play.Roguelite ? "Starts the run again." : "Plays the level again.");
+            again.AddToClassList("vg-stencil-bold");
+            again.focusable = false;
+            buttons.Add(again);
+            endLayer.Add(buttons);
+
+            endLayer.style.display = DisplayStyle.None;
+            return endLayer;
+        }
+
+        // The window is leaving the game: a level waiting to come does not.
+        public void Close()
+        {
+            closed = true;
+            waitingForNext = false;
+        }
+
+        // ── Keys ────────────────────────────────────────────────────────────
+
+        // Returns true when the game used the key.
+        public bool KeyDown(KeyCode key)
+        {
+            if (closed) return false;
+            if (key == KeyCode.Escape)
+            {
+                window.LeaveGame();
+                return true;
+            }
+            Dir dir;
+            switch (key)
+            {
+                case KeyCode.UpArrow: case KeyCode.W: dir = Dir.Up; break;
+                case KeyCode.DownArrow: case KeyCode.S: dir = Dir.Down; break;
+                case KeyCode.LeftArrow: case KeyCode.A: dir = Dir.Left; break;
+                case KeyCode.RightArrow: case KeyCode.D: dir = Dir.Right; break;
+                case KeyCode.R:
+                    if (held.Add(key)) Restart();
+                    return true;
+                default:
+                    return false;
+            }
+            // A held key repeats; like the Game view, one press is one step.
+            if (held.Add(key) && !waitingForNext) Move(dir);
+            return true;
+        }
+
+        public void KeyUp(KeyCode key)
+        {
+            held.Remove(key);
+        }
+
+        // A key held while the window lost focus never sends "up".
+        public void ReleaseKeys()
+        {
+            held.Clear();
+        }
+
+        // ── Playing ─────────────────────────────────────────────────────────
+
+        void Restart()
+        {
+            play.Restart();
+            ShowLevel();
+            Widgets.EnterSoftly(boardHolder);
+        }
+
+        // Puts the play-through's current level on the board.
+        void ShowLevel()
+        {
+            waitingForNext = false;
+            marks.Hero = play.State.Hero;
+            marks.HeroFrom = -1;
+            marks.Removed = play.State.Removed;
+            marks.Vanishing.Clear();
+            popups.Clear();
+            board.Show(play.Game, play.Level, marks, popups);
+            endLayer.style.display = DisplayStyle.None;
+            UpdateHud();
+            if (play.Over) ShowEnd();   // a level without a start tile ends at once
+        }
+
+        void Move(Dir d)
+        {
+            PlayState state = play.State;
+            int before = state.Hero;
+            var removedBefore = (bool[])state.Removed.Clone();
+            List<PlayEvent> events = play.Move(d);
+            if (state.Hero == before && events.Count == 0) return;   // a wall or the edge
+
+            double now = EditorApplication.timeSinceStartup;
+            marks.HeroFrom = before;
+            marks.Hero = state.Hero;
+            marks.HeroMoved = now;
+            marks.Removed = state.Removed;
+
+            // Things that were taken in this step pop away.
+            marks.Vanishing.RemoveAll(v => now - v.Start > VanishSeconds);
+            for (int i = 0; i < state.Removed.Length && i < removedBefore.Length; ++i)
+                if (state.Removed[i] && !removedBefore[i] && play.Level.Thing[i] >= 0)
+                    marks.Vanishing.Add(new Vanish { Cell = i, Object = play.Level.Thing[i], Start = now });
+
+            // "-8 HP" rises from the tile where it happened.
+            popups.RemoveAll(p => now - p.Start > PopupSeconds);
+            foreach (PlayEvent e in events)
+                if (e.Stat >= 0 && e.Stat < play.Game.Stats.Count && e.Change != 0 && e.Cell >= 0)
+                    popups.Add(new Popup
+                    {
+                        Cell = e.Cell,
+                        Text = (e.Change > 0 ? "+" : "") + e.Change + " " + play.Game.Stats[e.Stat].Label,
+                        Color = e.Change < 0 ? Hurt : Theme.Alive,
+                        Start = now,
+                    });
+
+            board.Show(play.Game, play.Level, marks, popups);
+            UpdateHud();
+            if (play.Over || play.LevelCleared) ShowEnd();
+        }
+
+        // ── HUD ─────────────────────────────────────────────────────────────
+
+        void UpdateHud()
+        {
+            levelName.text = LevelNames.For(play.Seed).ToUpperInvariant();
+            levelTag.text = "LEVEL " + (play.LevelIndex + 1) + " OF " + play.LevelCount;
+            levelTag.style.display = play.Roguelite ? DisplayStyle.Flex : DisplayStyle.None;
+
+            // The stats with a bar (HP and its maximum) first, then the
+            // others, then the turn.
+            stats.Clear();
+            GameDefinition game = play.Game;
+            PlayState state = play.State;
+            for (int pass = 0; pass < 2; ++pass)
+                for (int i = 0; i < game.Stats.Count && i < state.Stats.Count; ++i)
+                {
+                    if (IsLimitOfAnother(i)) continue;   // shown as the end of another stat's bar
+                    Stat stat = game.Stats[i];
+                    int max = game.StatIndex(stat.MaxStat);
+                    bool hasBar = max >= 0 && max < state.Stats.Count;
+                    if (hasBar != (pass == 0)) continue;
+                    var item = Widgets.Row("vg-game__stat");
+                    item.Add(Theme.Text(stat.Label.ToUpperInvariant(), "vg-heavy", "vg-game__stat-name"));
+                    if (hasBar)
+                    {
+                        float f = state.Stats[max] > 0 ? Mathf.Clamp01((float)state.Stats[i] / state.Stats[max]) : 0f;
+                        var bar = new VisualElement();
+                        bar.AddToClassList("vg-game__bar");
+                        var fill = new VisualElement();
+                        fill.AddToClassList("vg-game__bar-fill");
+                        fill.style.width = Length.Percent(f * 100f);
+                        fill.style.backgroundColor = f > 0.5f ? Theme.Alive : f > 0.25f ? Theme.Brass : Theme.Blood;
+                        bar.Add(fill);
+                        item.Add(bar);
+                        item.Add(Theme.Text(state.Stats[i] + " / " + state.Stats[max], "vg-stencil", "vg-game__stat-value"));
+                    }
+                    else
+                    {
+                        item.Add(Theme.Text(state.Stats[i].ToString(), "vg-stencil", "vg-game__stat-value"));
+                    }
+                    stats.Add(item);
+                }
+            var turn = Widgets.Row("vg-game__stat");
+            turn.Add(Theme.Text("TURN", "vg-heavy", "vg-game__stat-name"));
+            turn.Add(Theme.Text(state.Turn.ToString(), "vg-stencil", "vg-game__stat-value"));
+            stats.Add(turn);
+            Theme.ApplyFonts(window.rootVisualElement, stats);
+        }
+
+        // A stat that is the upper limit of another (MAX HP for HP) is shown
+        // at the end of that stat's bar, not on its own.
+        bool IsLimitOfAnother(int stat)
+        {
+            foreach (Stat s in play.Game.Stats)
+                if (play.Game.StatIndex(s.MaxStat) == stat) return true;
+            return false;
+        }
+
+        // ── The end ─────────────────────────────────────────────────────────
+
+        void ShowEnd()
+        {
+            bool cleared = play.LevelCleared;
+            bool won = play.State.Result == PlayResult.Won;
+            int k = play.LevelIndex + 1, n = play.LevelCount;
+            if (cleared)
+            {
+                stamp.text = "LEVEL " + k + " CLEARED";
+                endLine.text = "Level " + (k + 1) + " of " + n + " is next.";
+            }
+            else if (!play.Roguelite)
+            {
+                stamp.text = won ? "WON" : "DIED";
+                endLine.text = play.EndText;
+            }
+            else
+            {
+                stamp.text = won ? "RUN COMPLETE" : "RUN OVER";
+                endLine.text = won ? "All " + n + " levels cleared." : play.EndText + " Level " + k + " of " + n + ".";
+            }
+            stamp.EnableInClassList("vg-game__stamp--lost", !won);
+            buttons.style.display = cleared ? DisplayStyle.None : DisplayStyle.Flex;
+            mainWrap.EnableInClassList("vg-game__main-wrap--won", won);
+            mainWrap.EnableInClassList("vg-game__main-wrap--lost", !won);
+
+            endLayer.style.display = DisplayStyle.Flex;
+            Widgets.EnterSoftly(endLayer);
+            Widgets.EnterSoftly(stamp, "vg-stamp--enter", "vg-stamp--from");
+            Theme.ApplyFonts(window.rootVisualElement, endLayer);
+
+            if (!cleared) return;
+            // A run goes on: the next level comes in after a short look at this one.
+            waitingForNext = true;
+            holder.schedule.Execute(() =>
+            {
+                if (!waitingForNext || closed || !play.LevelCleared) return;
+                play.NextLevel();
+                ShowLevel();
+                Widgets.EnterSoftly(boardHolder);
+            }).StartingIn(NextLevelMs);
+        }
+    }
+}
