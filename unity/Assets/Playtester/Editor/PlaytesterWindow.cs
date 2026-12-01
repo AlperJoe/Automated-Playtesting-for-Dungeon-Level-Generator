@@ -222,7 +222,11 @@ namespace Playtester.Editor
             }
             try
             {
-                PlaySession.From(State.Game, State.Report.Level, State.Report.Seed).Write();
+                // Roguelite plays the whole run from level 1, whichever level the map shows.
+                PlaySession session = State.Roguelite && State.Run != null
+                    ? PlaySession.FromRun(State.Game, State.Run)
+                    : PlaySession.From(State.Game, State.Report.Level, State.Report.Seed);
+                session.Write();
             }
             catch (IOException e)
             {
