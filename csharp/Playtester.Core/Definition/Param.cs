@@ -29,6 +29,7 @@ namespace Playtester.Core
         public int Lo, Hi;                // Amount: the random range
         public int Min = 0, Max = 100;    // limits for the designer's controls
         public List<string> Options = new List<string>();   // Choice
+        public List<string> OptionHelp = new List<string>(); // Choice: one short line per option, or empty
 
         public bool Visible = true;       // the designer can see it
         public bool Editable = true;      // the designer can change it
@@ -44,6 +45,7 @@ namespace Playtester.Core
         {
             var p = (Param)MemberwiseClone();
             p.Options = new List<string>(Options);
+            p.OptionHelp = new List<string>(OptionHelp);
             return p;
         }
     }

@@ -139,7 +139,7 @@ namespace Playtester.Editor
 
     public static class Widgets
     {
-        public const string RuleNote = "A rule of this game: the programmer fixed it, so it cannot be changed here.";
+        public const string RuleNote = "Fixed by the game's programmer.";
 
         public static VisualElement Row(string className = null)
         {
@@ -297,7 +297,9 @@ namespace Playtester.Editor
                 line.Add(new LockIcon());
 
             var label = Text(p.Label, p.Editable ? "vg-param__label" : "vg-param__label--rule");
-            label.tooltip = p.Editable ? p.Help : JoinLines(p.Help, RuleNote);
+            // One short line: the value's help, or for a rule without help, why
+            // it cannot change (the lock says it too).
+            label.tooltip = p.Help.Length > 0 || p.Editable ? p.Help : RuleNote;
             line.Add(label);
 
             var control = new VisualElement();
@@ -420,11 +422,12 @@ namespace Playtester.Editor
 
         // ── Pressing and coming in ──────────────────────────────────────────
 
-        // Makes a clickable element feel like a button. While the mouse button
-        // is down on `target`, `holder` gets the class vg-press--down, and
-        // Vanguard.uss moves `face` 3 px down and pulls the holder's shadow
-        // (vg-shadow) up, so the shadow gets smaller, as if the poster were
-        // pressed onto the wall. The face and the holder are the target itself
+        // Makes a clickable element feel like a button. Under the mouse,
+        // Vanguard.uss lifts `face` 2 px and moves the holder's shadow
+        // (vg-shadow) 2 px down, so the shadow looks bigger. While the mouse
+        // button is down on `target`, `holder` gets the class vg-press--down,
+        // and the face moves 3 px down and the shadow up, so the shadow gets
+        // smaller, as if the poster were pressed onto the wall. The face and the holder are the target itself
         // when they are not given. Unity's own buttons get the same look from
         // their :active state in Vanguard.uss, so they need no call here.
         public static void Pressable(VisualElement target, VisualElement face = null, VisualElement holder = null)

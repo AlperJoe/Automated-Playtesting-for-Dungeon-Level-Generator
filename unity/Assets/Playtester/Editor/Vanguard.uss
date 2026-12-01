@@ -15,6 +15,10 @@
    The sizes are made for the window's minimum size (1180 by 740), so
    nothing has to scroll there.
 
+   Text has four sizes: 13 px (small titles, notes, captions), 15 px (body),
+   18 px (names and short buttons) and 22 px (tab and card titles). Only the
+   big stencil words (28 px and up) have sizes of their own.
+
    Motion is short and calm: a hover or a press takes 0.08 to 0.15 s, a part
    that appears takes about 0.15 s, and nothing loops. The rules are at the
    end of this file. */
@@ -58,7 +62,7 @@
 
 .vg-muted {
     color: var(--muted);
-    font-size: 14px;
+    font-size: 13px;
     margin: 2px 0 6px;
 }
 
@@ -95,7 +99,7 @@
 
 .vg-warning {
     color: var(--brass);
-    font-size: 14px;
+    font-size: 13px;
     margin-bottom: 10px;
 }
 
@@ -124,7 +128,7 @@
     border-color: var(--line);
     border-radius: 0;
     color: var(--bone);
-    font-size: 14px;
+    font-size: 15px;
 }
 
 .vg-root .unity-base-popup-field__input {
@@ -151,7 +155,7 @@
     border-radius: 0;
     background-color: var(--ink);
     color: var(--muted);
-    font-size: 14px;
+    font-size: 15px;
 }
 
 .vg-root .unity-button.vg-pill:hover {
@@ -199,7 +203,7 @@
     flex-grow: 1;
     flex-shrink: 1;
     color: var(--bone);
-    font-size: 14px;
+    font-size: 15px;
 }
 
 /* A game rule: the programmer fixed it, so it is quieter. */
@@ -207,7 +211,7 @@
     flex-grow: 1;
     flex-shrink: 1;
     color: var(--faint);
-    font-size: 14px;
+    font-size: 15px;
 }
 
 /* The mark of a changed value, and the lock of a rule, before the name. */
@@ -225,7 +229,7 @@
 
 .vg-param__fixed {
     color: var(--faint);
-    font-size: 14px;
+    font-size: 15px;
     -unity-text-align: middle-right;
 }
 
@@ -301,7 +305,7 @@
     padding: 4px 14px 3px;
     background-color: var(--brass);
     color: var(--ink);
-    font-size: 20px;
+    font-size: 18px;
     letter-spacing: 0.5px;
     rotate: -2deg;
 }
@@ -331,7 +335,7 @@
 }
 
 .vg-step__number {
-    font-size: 24px;
+    font-size: 22px;
     color: var(--blood);
     -unity-text-align: middle-center;
 }
@@ -363,10 +367,6 @@
     cursor: link;
     transition-property: translate;
     transition-duration: 0.12s;
-}
-
-.vg-game-wrap:hover {
-    translate: 0 -4px;
 }
 
 .vg-game {
@@ -401,14 +401,14 @@
 
 .vg-game__placeholder {
     color: var(--faint);
-    font-size: 14px;
+    font-size: 13px;
     -unity-text-align: middle-center;
 }
 
 .vg-game__line {
     margin: 12px 0;
     color: var(--brass);
-    font-size: 16px;
+    font-size: 15px;
     -unity-text-align: upper-center;
     rotate: -1deg;
 }
@@ -418,7 +418,7 @@
     padding: 9px 0 7px;
     background-color: var(--bone);
     color: var(--ink);
-    font-size: 24px;
+    font-size: 22px;
     letter-spacing: 2px;
     -unity-text-align: middle-center;
     transition-property: background-color;
@@ -483,7 +483,7 @@
 .vg-root .unity-button.vg-back {
     background-color: rgba(0, 0, 0, 0);
     color: var(--faint);
-    font-size: 14px;
+    font-size: 15px;
     letter-spacing: 1.5px;
     padding: 0;
 }
@@ -545,7 +545,7 @@
 }
 
 .vg-tab__sub {
-    font-size: 14px;
+    font-size: 13px;
     color: var(--muted);
     margin-top: 2px;
 }
@@ -656,13 +656,13 @@
 }
 
 .vg-card__title {
-    font-size: 25px;
+    font-size: 22px;
     color: var(--bone);
     margin: -4px 0 -3px;
 }
 
 .vg-card--small .vg-card__title {
-    font-size: 19px;
+    font-size: 18px;
 }
 
 .vg-card__line {
@@ -672,7 +672,7 @@
 }
 
 .vg-card__sign {
-    font-size: 26px;
+    font-size: 22px;
     color: var(--faint);
     margin-left: 10px;
 }
@@ -760,13 +760,13 @@
 }
 
 .vg-object__description {
-    font-size: 14px;
+    font-size: 15px;
     color: var(--muted);
     margin-bottom: 4px;
 }
 
 .vg-group-title {
-    font-size: 12px;
+    font-size: 13px;
     letter-spacing: 1.5px;
     color: var(--faint);
     margin: 8px 0 2px;
@@ -788,7 +788,7 @@
 
 .vg-goal__win,
 .vg-goal__lose {
-    font-size: 16px;
+    font-size: 15px;
     width: 46px;
     padding: 1px 0 0;
     margin-right: 10px;
@@ -807,7 +807,7 @@
 
 .vg-goal__condition-text {
     flex-shrink: 1;
-    font-size: 14px;
+    font-size: 15px;
     color: var(--bone);
 }
 
@@ -900,7 +900,7 @@
 }
 
 .vg-scout__motto {
-    font-size: 16px;
+    font-size: 15px;
     color: var(--muted);
 }
 
@@ -922,19 +922,19 @@
 }
 
 .vg-scout__note {
-    font-size: 14px;
+    font-size: 13px;
     color: var(--faint);
     margin-bottom: 8px;
 }
 
 .vg-scout__warning {
-    font-size: 14px;
+    font-size: 13px;
     color: var(--brass);
     margin-bottom: 8px;
 }
 
 .vg-scout__waiting {
-    font-size: 16px;
+    font-size: 15px;
     color: var(--brass);
     background-color: var(--ink);
     padding: 10px 12px;
@@ -971,10 +971,21 @@
     color: var(--faint);
 }
 
+.vg-number__row {
+    align-items: flex-end;
+}
+
 .vg-number__value {
     font-size: 32px;
     color: var(--bone);
     margin: -3px 0 -3px;
+    white-space: nowrap;
+}
+
+.vg-number__unit {
+    margin: 0 0 6px 6px;
+    font-size: 13px;
+    color: var(--muted);
 }
 
 .vg-bar {
@@ -988,7 +999,7 @@
 }
 
 .vg-number__sub {
-    font-size: 14px;
+    font-size: 13px;
     color: var(--muted);
     margin-top: 3px;
 }
@@ -1026,7 +1037,7 @@
 }
 
 .vg-mode__name {
-    font-size: 16px;
+    font-size: 15px;
     color: var(--bone);
     margin: -2px 0 -3px;
     white-space: nowrap;
@@ -1045,7 +1056,7 @@
 }
 
 .vg-filter__caption {
-    font-size: 14px;
+    font-size: 13px;
     color: var(--muted);
     margin-top: 4px;
 }
@@ -1071,7 +1082,7 @@
 .vg-order__name {
     flex-grow: 1;
     flex-shrink: 1;
-    font-size: 16px;
+    font-size: 15px;
     color: var(--bone);
 }
 
@@ -1080,7 +1091,7 @@
 }
 
 .vg-order__value {
-    font-size: 14px;
+    font-size: 15px;
     color: var(--faint);
     margin-left: 8px;
 }
@@ -1122,7 +1133,7 @@
 }
 
 .vg-chain__value {
-    font-size: 16px;
+    font-size: 15px;
     color: var(--bone);
     -unity-text-align: middle-center;
 }
@@ -1132,7 +1143,7 @@
 }
 
 .vg-scout__compare {
-    font-size: 14px;
+    font-size: 13px;
     color: var(--faint);
     margin-top: 2px;
 }
@@ -1199,10 +1210,6 @@
     rotate: 1.2deg;
 }
 
-.vg-poster-wrap:hover {
-    translate: 0 -5px;
-}
-
 /* A chosen poster rises out of the page; the level page takes its place. */
 .vg-poster-wrap--rising,
 .vg-poster-wrap--rising:hover {
@@ -1261,7 +1268,7 @@
 }
 
 .vg-poster__line {
-    font-size: 20px;
+    font-size: 18px;
     margin-top: 14px;
 }
 
@@ -1361,7 +1368,7 @@
 }
 
 .vg-level__hash {
-    font-size: 16px;
+    font-size: 18px;
     color: var(--brass);
 }
 
@@ -1375,7 +1382,7 @@
     border-width: 0 0 1px 0;
     border-color: var(--line);
     color: var(--brass);
-    font-size: 16px;
+    font-size: 18px;
     padding: 0 2px;
 }
 
@@ -1424,7 +1431,7 @@
     border-left-width: 3px;
     border-color: var(--blood);
     color: var(--bone);
-    font-size: 16px;
+    font-size: 15px;
     letter-spacing: 1.2px;
     white-space: nowrap;
 }
@@ -1440,7 +1447,7 @@
 }
 
 .vg-floors__title {
-    font-size: 20px;
+    font-size: 18px;
     letter-spacing: 1px;
     color: var(--bone);
     margin-bottom: 6px;
@@ -1520,13 +1527,6 @@
     margin: -18px 0 -14px;
 }
 
-.vg-level__caption {
-    font-size: 16px;
-    color: var(--muted);
-    -unity-text-align: middle-center;
-    margin-bottom: 14px;
-}
-
 .vg-root .unity-button.vg-back-big {
     padding: 8px 0 6px;
     background-color: rgba(0, 0, 0, 0);
@@ -1551,7 +1551,7 @@
 }
 
 .vg-level__key {
-    font-size: 14px;
+    font-size: 13px;
     color: var(--faint);
     -unity-text-align: middle-center;
     margin-top: 8px;
@@ -1651,6 +1651,7 @@
     flex-shrink: 1;
     min-width: 0;
     margin-right: 18px;
+    overflow: hidden;
 }
 
 .vg-ingame__game-name {
@@ -1752,7 +1753,7 @@
     padding: 8px 0;
     background-color: var(--soot);
     color: var(--faint);
-    font-size: 14px;
+    font-size: 13px;
     -unity-text-align: middle-center;
 }
 
@@ -1786,7 +1787,7 @@
 
 .vg-ingame__end-line {
     margin-top: 22px;
-    font-size: 20px;
+    font-size: 18px;
     color: var(--bone);
     -unity-text-align: middle-center;
 }
@@ -1830,21 +1831,42 @@
 /* ── Pressing ────────────────────────────────────────────────────────── */
 
 /* Everything clickable gets a little brighter under the mouse (the :hover
-   rules above) and moves 3 px down while it is pressed. The C# side marks
+   rules above), lifts 2 px, and its shadow moves 2 px down, so the shadow
+   looks bigger, as if the paper came off the wall a little. While it is
+   pressed it moves 3 px down and the shadow gets smaller. The C# side marks
    the parts (Widgets.Pressable): vg-press-face is the part that moves, and
-   vg-press--down sits on the part that holds it and its shadow. */
+   vg-press sits on the part that holds it and its shadow (vg-press--down
+   while pressed). A part without a shadow only lifts. */
 .vg-press-face {
     transition-property: translate, background-color, border-color, color, opacity;
-    transition-duration: 0.08s, 0.12s, 0.12s, 0.12s, 0.12s;
+    transition-duration: 0.1s, 0.12s, 0.12s, 0.12s, 0.12s;
     transition-timing-function: ease-out-cubic, ease-out, ease-out, ease-out, ease-out;
 }
 
-.vg-press--down.vg-press-face,
-.vg-press--down > .vg-press-face {
+.vg-press:hover > .vg-press-face,
+.vg-press.vg-press-face:hover {
+    translate: 0 -2px;
+}
+
+.vg-press:hover > .vg-shadow {
+    translate: 0 2px;
+}
+
+/* A part that cannot be clicked now stays still. */
+.vg-press:hover > .vg-press-face:disabled,
+.vg-press.vg-press-face:disabled:hover {
+    translate: 0 0;
+}
+
+/* Pressing wins over the hover. */
+.vg-press.vg-press--down > .vg-press-face,
+.vg-press.vg-press--down.vg-press-face,
+.vg-press.vg-press--down:hover > .vg-press-face,
+.vg-press.vg-press--down.vg-press-face:hover {
     translate: 0 3px;
 }
 
-.vg-press--down > .vg-shadow {
+.vg-press.vg-press--down > .vg-shadow {
     translate: 0 -3px;
 }
 
@@ -1857,8 +1879,22 @@
 .vg-root .unity-button.vg-pill,
 .vg-root .unity-button.vg-number__step {
     transition-property: translate, background-color, border-color, color, opacity;
-    transition-duration: 0.08s, 0.12s, 0.12s, 0.12s, 0.12s;
+    transition-duration: 0.1s, 0.12s, 0.12s, 0.12s, 0.12s;
     transition-timing-function: ease-out-cubic, ease-out, ease-out, ease-out, ease-out;
+}
+
+/* They lift 2 px under the mouse, like the rest. The chosen pill and a
+   button that cannot be clicked stay still. */
+.vg-root .unity-button.vg-button:hover,
+.vg-root .unity-button.vg-pill:hover,
+.vg-root .unity-button.vg-number__step:hover {
+    translate: 0 -2px;
+}
+
+.vg-root .unity-button.vg-pill--on:hover,
+.vg-root .unity-button.vg-button:disabled:hover,
+.vg-root .unity-button.vg-number__step:disabled:hover {
+    translate: 0 0;
 }
 
 .vg-root .unity-button.vg-button:active,

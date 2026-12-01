@@ -87,8 +87,7 @@ namespace Playtester.Editor
             bool solo = mode == ToolMode.Solo;
             var wrap = new VisualElement
             {
-                tooltip = solo ? "Makes one level with a new number. Then you can play it."
-                               : "Makes a run of " + Runs.Length + " levels with a new number. Then you can play it from floor 1.",
+                tooltip = solo ? "Makes one new level." : "Makes a new run of " + Runs.Length + " levels.",
             };
             wrap.AddToClassList("vg-poster-wrap");
             wrap.AddToClassList(solo ? "vg-poster-wrap--solo" : "vg-poster-wrap--run");
@@ -157,14 +156,11 @@ namespace Playtester.Editor
             var number = new LongField { value = state.Seed, isDelayed = true };
             number.AddToClassList("vg-level__number");
             number.AddToClassList("vg-heavy");
-            number.tooltip = state.Roguelite
-                ? "Every run has a number. Type a number to get the same run back."
-                : "Every level has a number. Type a number to get the same level back.";
+            number.tooltip = state.Roguelite ? "Type a number to get its run back." : "Type a number to get its level back.";
             number.RegisterValueChangedCallback(e => window.SeedChanged(e.newValue));
             binder.Add(() => number.SetValueWithoutNotify(state.Seed));
             numberRow.Add(number);
-            numberRow.Add(Theme.Text(state.Roguelite ? "Keep the number to find this run again."
-                                                     : "Keep the number to find this level again.",
+            numberRow.Add(Theme.Text(state.Roguelite ? "Same number, same run." : "Same number, same level.",
                                      null, "vg-level__keep"));
             naming.Add(numberRow);
             top.Add(naming);
@@ -258,7 +254,7 @@ namespace Playtester.Editor
                 else if (!level.Solve.Survivable) tile.AddToClassList("vg-floor--died");
                 if (i == state.RunLevel) tile.AddToClassList("vg-floor--on");
                 tile.Add(Theme.Text((i + 1).ToString(), "vg-stencil", "vg-floor__number"));
-                tile.tooltip = "Floor " + (i + 1) + ": " + (level.Solve == null ? "the Scout never gets this far."
+                tile.tooltip = "Floor " + (i + 1) + ": " + (level.Solve == null ? "the Scout never gets here."
                                                            : level.Solve.Survivable ? "the Scout gets through."
                                                            : "the Scout dies here.");
                 tile.RegisterCallback<ClickEvent>(e => window.ShowRunLevel(index));

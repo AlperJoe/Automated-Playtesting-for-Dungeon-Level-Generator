@@ -24,7 +24,7 @@ namespace Playtester.Editor
             // The way back, and the game's name.
             var header = Widgets.Row("vg-left__header");
             var back = Widgets.MakeButton("ALL GAMES", window.ShowStart, "vg-back",
-                                          "Back to the start screen, to choose another game.");
+                                          "Back to the list of games.");
             back.AddToClassList("vg-heavy");
             header.Add(back);
             header.Add(Widgets.Spacer());
@@ -68,7 +68,7 @@ namespace Playtester.Editor
         static VisualElement ElementsTab(PlaytesterWindow window)
         {
             ToolState state = window.State;
-            var tab = Tab(window, LeftTab.Elements, "What the level is made of, and the values you can change.");
+            var tab = Tab(window, LeftTab.Elements, "The game's parts and your values.");
             var texts = new VisualElement();
             texts.AddToClassList("vg-tab__texts");
             texts.Add(Theme.Text("GAME ELEMENTS", "vg-stencil", "vg-tab__title"));
@@ -82,7 +82,7 @@ namespace Playtester.Editor
         static VisualElement ScoutTab(PlaytesterWindow window)
         {
             ToolState state = window.State;
-            var tab = Tab(window, LeftTab.Scout, "The Scout's report on the level on the right.");
+            var tab = Tab(window, LeftTab.Scout, "The Scout's report on this level.");
             tab.AddToClassList("vg-tab--scout");
             tab.Add(Theme.Picture("scout", 40, 48, "vg-tab__avatar"));
             var texts = new VisualElement();
