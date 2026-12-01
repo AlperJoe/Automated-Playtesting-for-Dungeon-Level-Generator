@@ -59,6 +59,7 @@ namespace Playtester.Editor
             var head = Widgets.Row("vg-card__head");
             head.tooltip = open ? "Click to fold this part." : "Click to open " + Def.CategoryName(cat) + ".";
             head.RegisterCallback<ClickEvent>(e => window.ToggleCategory((int)cat));
+            Widgets.Pressable(head);
 
             // The emblem sits on a small tilted plate, each card at its own angle.
             var plate = new VisualElement { pickingMode = PickingMode.Ignore };
@@ -104,6 +105,7 @@ namespace Playtester.Editor
                     if (!any) body.Add(Theme.Text("This game has nothing in this part.", null, "vg-muted"));
                 }
                 card.Add(body);
+                if (window.CardEnters) Widgets.EnterSoftly(body);   // the card was just opened
             }
             return card;
         }
@@ -253,6 +255,8 @@ namespace Playtester.Editor
             var hit = Widgets.Row("vg-object__hit");
             hit.tooltip = open ? "" : o.Description;
             if (hasDetails)
+            {
+                hit.AddToClassList("vg-object__hit--click");
                 hit.RegisterCallback<ClickEvent>(e =>
                 {
                     // One open row at a time, so the card fits.
@@ -261,6 +265,8 @@ namespace Playtester.Editor
                     if (!wasOpen) state.Open.Add(o.Id);
                     window.ViewChanged();
                 });
+                Widgets.Pressable(hit);
+            }
             header.Add(hit);
             if (o.Layer != Layer.None || o.Category == Category.MainCharacter)
                 hit.Add(new IconElement(state.Game.Id, o.Look, 30f));

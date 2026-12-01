@@ -13,6 +13,12 @@
 // (Big Shoulders Stencil and Big Shoulders, loaded from Resources). Every
 // object is drawn from its Look, so there is no game-specific code.
 //
+// The Game view has three parts. A band across the top holds the HUD: the
+// game's and the level's names on the left, then the HP bar, the other
+// stats, the turn and, in Roguelite, "Level k of 10". A band across the
+// bottom holds the keys. The board fills the space between them, as large
+// as it fits, so nothing is drawn over it while the level is played.
+//
 // Keys: the arrow keys or W, A, S, D move; R restarts the level (or the run).
 
 using System.Collections.Generic;
@@ -26,6 +32,7 @@ namespace Playtester.Runtime
         // The Vanguard colours, the same as in the window (Editor/Theme.cs).
         static readonly Color Canvas = new Color32(0x12, 0x10, 0x16, 255);    // ink
         static readonly Color InkDeep = new Color32(0x0A, 0x09, 0x0C, 255);   // the board's frame
+        static readonly Color Soot = new Color32(0x1E, 0x1A, 0x20, 255);      // the HUD and help bands
         static readonly Color Grid = new Color32(42, 48, 66, 255);
         static readonly Color Frame = new Color32(0x2A, 0x24, 0x2B, 255);     // an empty bar
         static readonly Color Text = new Color32(0xED, 0xE3, 0xCF, 255);      // bone
@@ -44,6 +51,10 @@ namespace Playtester.Runtime
         const float WalkableTileScale = 0.95f;   // the gap shows the grid colour, like the window's grid lines
         const float SlideSeconds = 0.09f, PopupSeconds = 1.1f;
         const float NextLevelSeconds = 0.9f;   // Roguelite: the pause between a cleared level and the next
+
+        // The bands, in text units (see Unit): a HUD row, the space above and
+        // below the rows, the help band, and the space around the board.
+        const float RowUnits = 2.2f, BandEdgeUnits = 0.4f, HelpUnits = 2.4f, BoardPadUnits = 0.8f;
 
         PlaySession session;
         GameDefinition game;
@@ -76,6 +87,14 @@ namespace Playtester.Runtime
 
         GUIStyle titleStyle, labelStyle, valueStyle, bigStyle, popupStyle, tagStyle;
         float styleUnit = -1f;
+        int hudRows = 1;   // OnGUI measures the HUD; the camera leaves room for this many rows
+
+        // The base text size, in pixels: larger in a larger Game view.
+        static float Unit => Mathf.Max(14f, Screen.height / 42f);
+
+        // The bands' heights, in pixels.
+        static float TopBand(float u, int rows) => u * (2f * BandEdgeUnits + RowUnits * rows);
+        static float BottomBand(float u) => u * HelpUnits;
 
         // Runs after the first scene is loaded in Play mode. It starts the game
         // only when the window handed over a level.
@@ -138,7 +157,13 @@ namespace Playtester.Runtime
 
         void BuildBoard()
         {
-            if (board != null) Destroy(board.gameObject);
+            if (board != null)
+            {
+                // Destroy waits for the end of the frame. Hidden now, the old
+                // level never shows next to the new one.
+                board.gameObject.SetActive(false);
+                Destroy(board.gameObject);
+            }
             board = new GameObject("Board").transform;
             board.SetParent(transform, false);
             things = new SpriteRenderer[level.Width * level.Height];
@@ -242,6 +267,7 @@ namespace Playtester.Runtime
                 for (int i = 0; i < state.Stats.Count && i < stats.Count; ++i) state.Stats[i] = stats[i];
             floating.Clear();
             endText = state.Result == PlayResult.Playing ? "" : "The level has no start tile.";
+            slideStart = -10f;   // no slide left over from the last level
             heroFrom = heroTo = state.Hero >= 0 ? TileCentre(state.Hero) : Vector3.zero;
             hero.localPosition = heroTo;
             hero.gameObject.SetActive(state.Hero >= 0);
@@ -308,8 +334,9 @@ namespace Playtester.Runtime
                 if (things[i] != null && i < state.Removed.Length) things[i].enabled = !state.Removed[i];
         }
 
-        // The camera shows the whole cropped level, with room above it for the
-        // stats. It is set every frame, so resizing the Game view just works.
+        // The camera fits the board, with its frame and shadow, into the space
+        // between the HUD band and the help band, as large as it fits. It is
+        // set every frame, so resizing the Game view just works.
         void LateUpdate()
         {
             if (state == null) return;
@@ -319,21 +346,37 @@ namespace Playtester.Runtime
                 var go = new GameObject("Vanguard Camera") { tag = "MainCamera" };
                 cam = go.AddComponent<Camera>();
             }
+            float u = Unit, pad = u * BoardPadUnits;
+            float top = TopBand(u, hudRows), bottom = BottomBand(u);
+            float areaWidth = Mathf.Max(1f, Screen.width - 2f * pad);
+            float areaHeight = Mathf.Max(1f, Screen.height - top - bottom - 2f * pad);
+
+            // The board's edges in the world (one unit per tile, rows going
+            // down): the frame on every side, the shadow right and below.
             int cols = x1 - x0 + 1, rows = y1 - y0 + 1;
-            const float margin = 1f, roomForStats = 1.8f;
+            float left = -0.5f - FrameTiles, right = cols - 0.5f + FrameTiles + ShadowTiles;
+            float upper = 0.5f + FrameTiles, lower = -(rows - 0.5f) - FrameTiles - ShadowTiles;
+            float unitsPerPixel = Mathf.Max((right - left) / areaWidth, (upper - lower) / areaHeight);
+
             cam.orthographic = true;
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = Canvas;
-            cam.orthographicSize = Mathf.Max((rows + margin + roomForStats) / 2f, (cols + margin) / (2f * cam.aspect));
+            cam.orthographicSize = Screen.height * unitsPerPixel / 2f;
             cam.transform.rotation = Quaternion.identity;
-            cam.transform.position = new Vector3((cols - 1) / 2f, -(rows - 1) / 2f + roomForStats / 2f, -10f);
+            // The board's middle goes to the middle of the free space, which is
+            // not the middle of the screen when the bands differ in height.
+            float spaceMidX = pad + areaWidth / 2f;              // pixels from the left
+            float spaceMidY = bottom + pad + areaHeight / 2f;    // pixels from the bottom, as the camera counts
+            float x = (left + right) / 2f - (spaceMidX - Screen.width / 2f) * unitsPerPixel;
+            float y = (upper + lower) / 2f - (spaceMidY - Screen.height / 2f) * unitsPerPixel;
+            cam.transform.position = new Vector3(x, y, -10f);
         }
 
         // ── Stats, messages and rising texts ────────────────────────────────
 
         void OnGUI()
         {
-            float u = Mathf.Max(14f, Screen.height / 42f);   // the base text size, in pixels
+            float u = Unit;
             MakeStyles(u);
 
             if (state == null)
@@ -343,37 +386,26 @@ namespace Playtester.Runtime
                 return;
             }
 
-            // The game's name, the level's name (and which level of the run),
-            // then one line of stats.
-            float x = u, y = u * 0.6f;
-            float afterName = Label(x, y, game.Name.ToUpperInvariant(), titleStyle, Text, u * 0.7f);
-            afterName = Label(afterName, y + u * 0.35f, LevelNames.For((ulong)seeds[levelIndex]), labelStyle, Muted, u * 0.7f);
-            if (Roguelite)
-                Tag(afterName, y + u * 0.3f, "Level " + (levelIndex + 1) + " of " + levels.Count, u);
-            y += u * 2f;
-            for (int i = 0; i < game.Stats.Count && i < state.Stats.Count; ++i)
-            {
-                if (IsLimitOfAnother(i)) continue;   // shown as the end of another stat's bar
-                Stat stat = game.Stats[i];
-                x = Label(x, y, stat.Label.ToUpperInvariant(), labelStyle, Muted, u * 0.4f);
-                int max = game.StatIndex(stat.MaxStat);
-                if (max >= 0 && max < state.Stats.Count)
-                {
-                    float w = u * 8f, h = u * 0.55f;
-                    float f = state.Stats[max] > 0 ? Mathf.Clamp01((float)state.Stats[i] / state.Stats[max]) : 0f;
-                    Color col = f > 0.5f ? Good : (f > 0.25f ? Brass : Blood);
-                    var bar = new Rect(x, y + (u * 1.2f - h) / 2f, w, h);
-                    Fill(bar, Frame);
-                    if (f > 0f) Fill(new Rect(bar.x, bar.y, w * f, h), col);
-                    x += w + u * 0.4f;
-                    x = Label(x, y - u * 0.15f, state.Stats[i] + " / " + state.Stats[max], valueStyle, Text, u * 1.2f);
-                }
-                else
-                {
-                    x = Label(x, y - u * 0.15f, state.Stats[i].ToString(), valueStyle, Text, u * 1.2f);
-                }
-            }
-            Label(x, y, "Turn " + state.Turn, labelStyle, Muted, 0f);
+            // The HUD band. The names and the stats share one row when they
+            // fit; otherwise the stats go on a second row.
+            float pad = u;
+            float namesWidth = Names(0f, 0f, u, false);
+            float statsWidth = Stats(0f, 0f, u, false);
+            hudRows = namesWidth + 2f * u + statsWidth <= Screen.width - 2f * pad ? 1 : 2;
+            float hudHeight = TopBand(u, hudRows), edge = Mathf.Max(2f, u * 0.15f);
+            Fill(new Rect(0f, 0f, Screen.width, hudHeight), Soot);
+            Fill(new Rect(0f, hudHeight - edge, Screen.width, edge), Blood);   // a red line under it, like the window's open tab
+            float firstRow = u * BandEdgeUnits;
+            Names(pad, firstRow, u, true);
+            if (hudRows == 1) Stats(Screen.width - pad - statsWidth, firstRow, u, true);
+            else Stats(pad, firstRow + u * RowUnits, u, true);
+
+            // The help band, under the board.
+            float bottom = BottomBand(u);
+            Fill(new Rect(0f, Screen.height - bottom, Screen.width, bottom), Soot);
+            const string help = "Arrow keys or W, A, S, D to move.  R to restart.";
+            float helpHeight = labelStyle.CalcSize(new GUIContent(help)).y;
+            Centered(Screen.height - bottom + (bottom - helpHeight) / 2f, help, labelStyle, Muted);
 
             // The end of the level (or run): a dark band across the middle
             // of the screen with a red line above it and big stencil words.
@@ -410,10 +442,6 @@ namespace Playtester.Runtime
                 Centered(top + u * 3.1f, line, labelStyle, Text);
                 if (again.Length > 0) Centered(top + u * 4.4f, again, labelStyle, Muted);
             }
-            else
-            {
-                Centered(Screen.height - u * 1.8f, "Arrow keys or W, A, S, D to move.  R to restart.", labelStyle, Muted);
-            }
 
             // "-8 HP" rises from the tile and fades.
             Camera cam = Camera.main;
@@ -430,6 +458,67 @@ namespace Playtester.Runtime
                 c.a = 1f - age * age;
                 Shadowed(rect, f.Text, popupStyle, c);
             }
+        }
+
+        // The game's name, then the level's name. Draws only when `draw` is
+        // true; returns the width either way, so the HUD can be measured first.
+        float Names(float x, float rowTop, float u, bool draw)
+        {
+            float start = x;
+            x = Item(x, rowTop, u, game.Name.ToUpperInvariant(), titleStyle, Text, draw) + u * 0.7f;
+            x = Item(x, rowTop, u, LevelNames.For((ulong)seeds[levelIndex]), labelStyle, Muted, draw);
+            return x - start;
+        }
+
+        // The stats with a bar (HP and its maximum) first, then the others,
+        // the turn and, in Roguelite, which level of the run this is. Draws
+        // only when `draw` is true; returns the width either way.
+        float Stats(float x, float rowTop, float u, bool draw)
+        {
+            float start = x, gap = u * 1.2f;
+            for (int pass = 0; pass < 2; ++pass)
+                for (int i = 0; i < game.Stats.Count && i < state.Stats.Count; ++i)
+                {
+                    if (IsLimitOfAnother(i)) continue;   // shown as the end of another stat's bar
+                    Stat stat = game.Stats[i];
+                    int max = game.StatIndex(stat.MaxStat);
+                    bool hasBar = max >= 0 && max < state.Stats.Count;
+                    if (hasBar != (pass == 0)) continue;
+                    x = Item(x, rowTop, u, stat.Label.ToUpperInvariant(), labelStyle, Muted, draw) + u * 0.4f;
+                    if (hasBar)
+                    {
+                        float w = u * 7f, h = u * 0.55f;
+                        if (draw)
+                        {
+                            float f = state.Stats[max] > 0 ? Mathf.Clamp01((float)state.Stats[i] / state.Stats[max]) : 0f;
+                            Color col = f > 0.5f ? Good : (f > 0.25f ? Brass : Blood);
+                            var bar = new Rect(x, rowTop + (u * RowUnits - h) / 2f, w, h);
+                            Fill(bar, Frame);
+                            if (f > 0f) Fill(new Rect(bar.x, bar.y, w * f, h), col);
+                        }
+                        x += w + u * 0.4f;
+                        x = Item(x, rowTop, u, state.Stats[i] + " / " + state.Stats[max], valueStyle, Text, draw);
+                    }
+                    else
+                    {
+                        x = Item(x, rowTop, u, state.Stats[i].ToString(), valueStyle, Text, draw);
+                    }
+                    x += gap;
+                }
+            x = Item(x, rowTop, u, "TURN", labelStyle, Muted, draw) + u * 0.4f;
+            x = Item(x, rowTop, u, state.Turn.ToString(), valueStyle, Text, draw);
+            if (Roguelite)
+                x = Tag(x + gap, rowTop, u, "Level " + (levelIndex + 1) + " of " + levels.Count, draw);
+            return x - start;
+        }
+
+        // One text of the HUD, centred in the height of its row. Returns
+        // where the next one starts.
+        static float Item(float x, float rowTop, float u, string text, GUIStyle style, Color color, bool draw)
+        {
+            Vector2 size = style.CalcSize(new GUIContent(text));
+            if (draw) Shadowed(new Rect(x, rowTop + (u * RowUnits - size.y) / 2f, size.x + 2f, size.y), text, style, color);
+            return x + size.x;
         }
 
         // "Won: reach the exit." becomes "Reach the exit.", since the big
@@ -490,25 +579,22 @@ namespace Playtester.Runtime
             tagStyle = Style(heavy, u * 0.95f);
         }
 
-        // A brass tag with dark words, like the one on the window's poster.
-        float Tag(float x, float y, string text, float u)
+        // A brass tag with dark words, like the one on the window's poster,
+        // centred in the height of its row. Returns where the next text starts.
+        float Tag(float x, float rowTop, float u, string text, bool draw)
         {
             Vector2 size = tagStyle.CalcSize(new GUIContent(text));
             float pad = u * 0.35f;
-            Fill(new Rect(x, y, size.x + 2f * pad, size.y), Brass);
-            Color old = tagStyle.normal.textColor;
-            tagStyle.normal.textColor = Canvas;
-            GUI.Label(new Rect(x + pad, y, size.x + 2f, size.y), text, tagStyle);
-            tagStyle.normal.textColor = old;
+            if (draw)
+            {
+                float y = rowTop + (u * RowUnits - size.y) / 2f;
+                Fill(new Rect(x, y, size.x + 2f * pad, size.y), Brass);
+                Color old = tagStyle.normal.textColor;
+                tagStyle.normal.textColor = Canvas;
+                GUI.Label(new Rect(x + pad, y, size.x + 2f, size.y), text, tagStyle);
+                tagStyle.normal.textColor = old;
+            }
             return x + size.x + 2f * pad;
-        }
-
-        // Draws a text and returns where the next one starts.
-        static float Label(float x, float y, string text, GUIStyle style, Color color, float gapAfter)
-        {
-            Vector2 size = style.CalcSize(new GUIContent(text));
-            Shadowed(new Rect(x, y, size.x + 2f, size.y), text, style, color);
-            return x + size.x + gapAfter;
         }
 
         static void Centered(float y, string text, GUIStyle style, Color color)
