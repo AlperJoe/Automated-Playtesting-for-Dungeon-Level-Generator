@@ -4,10 +4,14 @@
 // src/ui/main.cpp. The panels read it and call it; it never touches the
 // screen itself.
 //
-// Two modes. Solo shows one generated level. Roguelite shows a run of 10
-// generated levels that are played one after another, with the HP carried
-// from level to level; the map shows one level of the run at a time.
+// Two modes. Solo (One level) shows one generated level. Roguelite shows a run
+// of 10 generated levels that are played one after another, with the HP
+// carried from level to level; the map shows one level of the run at a time.
 // Playing happens in Unity's Game view, not here.
+//
+// The screen has two pages on the right (choose the expedition, then the
+// level) and two tabs on the left (the game's elements, and the Scout's
+// report on the level).
 
 using System;
 using System.Collections.Generic;
@@ -22,17 +26,23 @@ namespace Playtester.Editor
     // names must not change.
     public enum ToolMode { Solo, Roguelite }
 
+    // The left panel's two tabs.
+    public enum LeftTab { Elements, Scout }
+
+    // The right side's two pages: choosing the expedition (One level or
+    // Roguelite), and the level made for it.
+    public enum ToolPage { Expedition, Level }
+
     public class ToolState : IDisposable
     {
-        // The middle panel shows a category (0 to 4) or the solver's results.
-        public const int SolverView = Def.CategoryCount;
-
         public List<GameDefinition> Games = new List<GameDefinition>();      // with the designer's values
         public List<GameDefinition> Defaults = new List<GameDefinition>();   // as the programmer wrote them
         public int GameIndex;
         public ToolMode Mode = ToolMode.Solo;
         public long Seed = 42;                                        // the level ID (Solo) or the run ID (Roguelite)
-        public int Category = (int)Playtester.Core.Category.Threat;   // a category, or SolverView
+        public LeftTab Tab = LeftTab.Elements;
+        public ToolPage Page = ToolPage.Expedition;
+        public int OpenCategory = -1;                                 // the element card that is open, or -1
         public HashSet<string> Open = new HashSet<string>();          // the object whose details are open (one at most)
 
         public GeneratorSource Generator;
@@ -72,11 +82,19 @@ namespace Playtester.Editor
             Generator = null;
         }
 
+        // Levels are made only on the level page; the expedition page has none.
         public void SelectGame(int index)
         {
             GameIndex = Mathf.Clamp(index, 0, Games.Count - 1);
             LoadScript();
-            Generate();
+            if (Page == ToolPage.Level) Generate();
+            else ClearLevel();
+        }
+
+        public void ClearLevel()
+        {
+            Report = new GenerationReport();
+            Run = null;
         }
 
         // Every value of the current game back to the programmer's.
@@ -135,14 +153,16 @@ namespace Playtester.Editor
             scriptTime = File.Exists(ScriptPath) ? File.GetLastWriteTimeUtc(ScriptPath) : default;
         }
 
+        // True when a level is made and shown (the level page).
+        public bool HasLevel => Page == ToolPage.Level && !Report.Level.Empty;
+
         // Makes the level (Solo) or the run (Roguelite) again from the
         // current values and ID.
         public void Generate()
         {
             if (Generator == null || !Generator.Ready)
             {
-                Report = new GenerationReport();
-                Run = null;
+                ClearLevel();
                 return;
             }
             ulong seed = (ulong)Math.Max(0, Seed);
@@ -231,13 +251,13 @@ namespace Playtester.Editor
             }
         }
 
-        // True when everything the solver part reports is fine: every check
-        // that ran passed, and in Roguelite the run can be survived.
+        // True when everything the Scout reports is fine: every check that
+        // ran passed, and in Roguelite the run can be survived.
         public bool AllGood
         {
             get
             {
-                if (Report.Level.Empty || !Report.Passed) return false;
+                if (!HasLevel || !Report.Passed) return false;
                 return !Roguelite || (Run != null && Run.Survivable);
             }
         }
@@ -263,12 +283,13 @@ namespace Playtester.Editor
 
             var sum = new OriginalsSummary();
             float stat = 0, steps = 0;
-            foreach (string file in Game.LevelFiles)
+            for (int i = 0; i < Game.LevelFiles.Count; ++i)
             {
-                LevelLoad load = LevelFile.Load(Game, Path.Combine(RepoRoot, "levels", Game.LevelDir, file));
+                LevelLoad load = LevelFile.Load(Game, Path.Combine(RepoRoot, "levels", Game.LevelDir, Game.LevelFiles[i]));
                 if (!load.Ok) continue;
                 ++sum.Count;
-                SolverResult s = Solver.Solve(Game, load.Level, null, mode);
+                // With rolled damage (Fate), original level i is played with seed i.
+                SolverResult s = Solver.Solve(Game, load.Level, null, mode, (ulong)i);
                 if (!s.Ran || !s.Survivable) continue;
                 ++sum.Survivable;
                 stat += s.StatLeft;

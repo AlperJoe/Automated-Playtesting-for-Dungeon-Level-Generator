@@ -2,6 +2,13 @@
 // Every object is drawn from its Look (colour and shape), so this file has no
 // game-specific code. It is the Unity version of src/ui/map_view.cpp.
 //
+// It is drawn like a printed poster (the Vanguard look): a thick ink frame
+// with a red shadow beside it, walls hatched with diagonal lines, floor with
+// halftone dots, and every thing in its own colour with an ink outline and a
+// pale copy a little to the side, like two print plates that do not quite
+// line up. Only the style is the tool's; the colours and shapes come from
+// the game definition.
+//
 // On top of the level it can show marks: tiles a check found (red outlines),
 // a measured path (dots), an object the designer points at (its tiles light
 // up and pulse), a hero, and short texts that rise from a tile and fade
@@ -40,11 +47,13 @@ namespace Playtester.Editor
 
     public class MapView : VisualElement
     {
-        static readonly Color Grid = new Color32(45, 52, 72, 255);
+        static readonly Color Grid = new Color32(42, 48, 66, 255);
         static readonly Color Bad = new Color32(229, 83, 75, 255);
-        static readonly Color PathDot = new Color32(241, 235, 221, 150);
-        static readonly Color HeroRing = new Color32(241, 235, 221, 255);
-        static readonly Color Dim = new Color32(18, 22, 31, 150);
+        static readonly Color PathDot = new Color32(237, 227, 207, 170);
+        static readonly Color HeroRing = new Color32(237, 227, 207, 255);
+        static readonly Color Dim = new Color32(18, 16, 22, 150);
+        static readonly Color Dots = new Color32(18, 16, 22, 90);
+        static readonly Color Misprint = new Color32(237, 227, 207, 90);   // the pale copy beside each thing
         static readonly Color EdgeOfDarkTile = new Color32(107, 113, 132, 190);
         const double PopupSeconds = 1.1;
 
@@ -63,14 +72,17 @@ namespace Playtester.Editor
         float cell;
         int x0, y0, x1, y1;
 
+        // The frame's thickness and its shadow's offset, as parts of a tile.
+        const float FrameShare = 0.14f, ShadowShare = 0.24f;
+
         public MapView()
         {
-            AddToClassList("pt-map");
+            AddToClassList("vg-map");
             style.flexGrow = 1;
             generateVisualContent += Draw;
 
             emptyLabel = new Label("No level yet.");
-            emptyLabel.AddToClassList("pt-map__empty");
+            emptyLabel.AddToClassList("vg-map__empty");
             emptyLabel.pickingMode = PickingMode.Ignore;
             Add(emptyLabel);
 
@@ -128,9 +140,12 @@ namespace Playtester.Editor
             // The empty border around the level is cropped, then the map is centred.
             ContentBounds(level, out x0, out y0, out x1, out y1);
             int cols = x1 - x0 + 1, rows = y1 - y0 + 1;
-            cell = Mathf.Max(2f, Mathf.Floor(Mathf.Min(area.width / cols, area.height / rows)));
-            origin = new Vector2(Mathf.Floor(area.x + (area.width - cell * cols) * 0.5f),
-                                 Mathf.Floor(area.y + (area.height - cell * rows) * 0.5f));
+            // Room for the frame on every side and the shadow on the right and below.
+            float extra = 2 * FrameShare + ShadowShare;
+            cell = Mathf.Max(2f, Mathf.Floor(Mathf.Min(area.width / (cols + extra), area.height / (rows + extra))));
+            float w = cell * (cols + extra), h = cell * (rows + extra);
+            origin = new Vector2(Mathf.Floor(area.x + (area.width - w) * 0.5f + cell * FrameShare),
+                                 Mathf.Floor(area.y + (area.height - h) * 0.5f + cell * FrameShare));
             return true;
         }
 
@@ -145,6 +160,13 @@ namespace Playtester.Editor
             int cols = x1 - x0 + 1, rows = y1 - y0 + 1;
             bool highlighting = marks.Highlight >= 0;
 
+            // The red shadow, then the ink frame, like a poster pinned on a wall.
+            Vector2 size = new Vector2(cell * cols, cell * rows);
+            float frame = Mathf.Max(3f, cell * FrameShare), shadow = Mathf.Max(4f, cell * ShadowShare);
+            FillRect(p, origin + new Vector2(shadow - frame, shadow - frame), origin + size + new Vector2(shadow + frame, shadow + frame),
+                     Theme.Blood);
+            FillRect(p, origin - new Vector2(frame, frame), origin + size + new Vector2(frame, frame), Theme.InkDeep);
+
             // Ground first, then the measured path, then the things, so the
             // path's dots never cover an object.
             for (int y = y0; y <= y1; ++y)
@@ -156,8 +178,14 @@ namespace Playtester.Editor
                     ObjectDef o = game.Objects[g];
                     Vector2 a = TileMin(i);
                     FillRect(p, a, a + new Vector2(cell, cell), ColorOf(o.Look.Color));
-                    if (!o.Blocks && cell >= 8)   // a faint grid makes tiles easy to count
+                    if (o.Blocks)
                     {
+                        if (cell >= 8) HatchTile(p, a, ColorOf(o.Look.Color));
+                    }
+                    else if (cell >= 8)
+                    {
+                        DotTile(p, a);
+                        // A faint grid makes tiles easy to count.
                         Line(p, new Vector2(a.x + cell - 0.5f, a.y), new Vector2(a.x + cell - 0.5f, a.y + cell), Grid, 1f);
                         Line(p, new Vector2(a.x, a.y + cell - 0.5f), new Vector2(a.x + cell, a.y + cell - 0.5f), Grid, 1f);
                     }
@@ -182,7 +210,7 @@ namespace Playtester.Editor
                     if (t >= 0 && !IsRemoved(i))
                     {
                         float alpha = highlighting && !litThing ? 110f / 255f : 1f;
-                        DrawIcon(p, game.Objects[t].Look, TileMid(i), cell * 0.32f, alpha);
+                        DrawPrintedIcon(p, game.Objects[t].Look, TileMid(i), cell * 0.32f, alpha);
                     }
                     if (litGround || litThing)
                         StrokeRect(p, a + new Vector2(1.5f, 1.5f), a + new Vector2(cell - 1.5f, cell - 1.5f),
@@ -202,7 +230,7 @@ namespace Playtester.Editor
                 foreach (ObjectDef o in game.Objects)
                     if (o.Category == Category.MainCharacter && o.Layer == Layer.None) { look = o.Look; break; }
                 Circle(p, c, cell * 0.38f, HeroRing);
-                DrawIcon(p, look, c, cell * 0.3f, 1f);
+                DrawPrintedIcon(p, look, c, cell * 0.3f, 1f);
             }
         }
 
@@ -219,7 +247,7 @@ namespace Playtester.Editor
                     if (shown == popupLabels.Count)
                     {
                         var made = new Label { pickingMode = PickingMode.Ignore };
-                        made.AddToClassList("pt-popup");
+                        made.AddToClassList("vg-popup");
                         popupLabels.Add(made);
                         popupLayer.Add(made);
                     }
@@ -237,6 +265,97 @@ namespace Playtester.Editor
                 }
             }
             for (int i = shown; i < popupLabels.Count; ++i) popupLabels[i].style.display = DisplayStyle.None;
+        }
+
+        // Diagonal lines across a wall tile: the drawing sign for solid matter.
+        void HatchTile(Painter2D p, Vector2 a, Color tile)
+        {
+            // The lines are a little lighter than a dark wall, or a little
+            // darker than a light one, so they work for any game's colours.
+            float light = tile.r * 0.3f + tile.g * 0.59f + tile.b * 0.11f;
+            Color hatch = light < 0.5f ? Color.Lerp(tile, Theme.Bone, 0.09f) : Color.Lerp(tile, Theme.Ink, 0.15f);
+            float w = Mathf.Max(1f, cell * 0.05f);
+            for (int k = 1; k <= 7; ++k)
+            {
+                float s = cell * k * 0.25f;   // the line x + y = s, in the tile
+                Vector2 from = s <= cell ? new Vector2(a.x, a.y + s) : new Vector2(a.x + s - cell, a.y + cell);
+                Vector2 to = s <= cell ? new Vector2(a.x + s, a.y) : new Vector2(a.x + cell, a.y + s - cell);
+                Line(p, from, to, hatch, w);
+            }
+        }
+
+        // Halftone dots on a floor tile.
+        void DotTile(Painter2D p, Vector2 a)
+        {
+            float r = Mathf.Max(0.7f, cell * 0.035f);
+            for (int dy = 0; dy < 3; ++dy)
+                for (int dx = 0; dx < 3; ++dx)
+                    SmallDot(p, new Vector2(a.x + cell * (dx + 0.5f) / 3f, a.y + cell * (dy + 0.5f) / 3f), r, Dots);
+        }
+
+        // A thing on the map: a pale copy a little to the side, then the
+        // shape in its own colour with an ink outline.
+        public static void DrawPrintedIcon(Painter2D p, Look look, Vector2 c, float r, float alpha)
+        {
+            Vector2[] shape = ShapePoints(look.Shape, c, r);
+            if (shape == null)
+            {
+                DrawIcon(p, look, c, r, alpha);
+                return;
+            }
+            Vector2 shift = new Vector2(r * 0.2f, r * 0.2f);
+            var copy = new Vector2[shape.Length];
+            for (int i = 0; i < shape.Length; ++i) copy[i] = shape[i] + shift;
+            Color misprint = Misprint;
+            misprint.a *= alpha;
+            Polygon(p, misprint, copy);
+            Polygon(p, ColorOf(look.Color, alpha), shape);
+            Color ink = Theme.InkDeep;
+            ink.a *= alpha;
+            p.strokeColor = ink;
+            p.lineWidth = Mathf.Max(1f, r * 0.12f);
+            p.BeginPath();
+            p.MoveTo(shape[0]);
+            for (int i = 1; i < shape.Length; ++i) p.LineTo(shape[i]);
+            p.ClosePath();
+            p.Stroke();
+        }
+
+        // The outline of a shape, or null for shapes drawn differently.
+        static Vector2[] ShapePoints(Shape shape, Vector2 c, float r)
+        {
+            switch (shape)
+            {
+                case Shape.Circle:
+                {
+                    const int segments = 28;
+                    var points = new Vector2[segments];
+                    for (int i = 0; i < segments; ++i)
+                    {
+                        float a = i * Mathf.PI * 2f / segments;
+                        points[i] = new Vector2(c.x + Mathf.Cos(a) * r, c.y + Mathf.Sin(a) * r);
+                    }
+                    return points;
+                }
+                case Shape.Diamond:
+                    return new[] { new Vector2(c.x, c.y - r * 1.1f), new Vector2(c.x + r * 1.1f, c.y),
+                                   new Vector2(c.x, c.y + r * 1.1f), new Vector2(c.x - r * 1.1f, c.y) };
+                case Shape.Triangle:
+                    return new[] { new Vector2(c.x, c.y - r), new Vector2(c.x + r, c.y + r * 0.8f), new Vector2(c.x - r, c.y + r * 0.8f) };
+                case Shape.Square:
+                case Shape.Fill:
+                {
+                    float k = shape == Shape.Square ? r * 0.75f : r;
+                    return new[] { new Vector2(c.x - k, c.y - k), new Vector2(c.x + k, c.y - k),
+                                   new Vector2(c.x + k, c.y + k), new Vector2(c.x - k, c.y + k) };
+                }
+            }
+            return null;
+        }
+
+        static void SmallDot(Painter2D p, Vector2 c, float r, Color color)
+        {
+            Polygon(p, color, new Vector2(c.x - r, c.y), new Vector2(c.x, c.y - r), new Vector2(c.x + r, c.y), new Vector2(c.x, c.y + r));
         }
 
         // One object's icon, centred on c with half-size r. The panel uses the
