@@ -8,8 +8,10 @@
 //
 // Page 2, the level: the banner, the level's name and number ("THE DROWNED
 // VAULT #42"; the same number always gives the same level), the map, a huge
-// red PLAY, and a way back to page 1. In Roguelite a row of floors picks
-// which level of the run the map shows. G makes another level.
+// red PLAY that plays the level inside the window (GameScreen), a small PLAY
+// IN UNITY for Unity's Game view, and a way back to page 1. In Roguelite a
+// row of floors picks which level of the run the map shows. G makes another
+// level.
 //
 // The posters' pictures and the halftone dots are drawn for this project
 // (Editor/Art). The words are the tool's; numbers come from the game.
@@ -197,20 +199,22 @@ namespace Playtester.Editor
             playWrap.Add(Shadow());
             var play = new VisualElement
             {
-                tooltip = state.Roguelite
-                    ? "Plays the run in Unity's Game view, from floor 1, with the arrow keys or W, A, S, D."
-                    : "Plays this level in Unity's Game view, with the arrow keys or W, A, S, D.",
+                tooltip = state.Roguelite ? "Plays the run here, from level 1." : "Plays the level here.",
             };
             play.AddToClassList("vg-play");
             play.Add(Theme.Halftone("halftone-ink", 7));
             play.Add(Theme.Text("PLAY", "vg-stencil", "vg-play__text"));
-            play.RegisterCallback<ClickEvent>(e => window.Play());
+            play.RegisterCallback<ClickEvent>(e => window.PlayHere());
             play.SetEnabled(!state.Report.Level.Empty);
             Widgets.Pressable(play, play, playWrap);
             playWrap.Add(play);
             side.Add(playWrap);
-            side.Add(Theme.Text(state.Roguelite ? "Opens the run in the Game view." : "Opens the level in the Game view.",
-                                null, "vg-level__caption"));
+
+            var unity = Widgets.MakeButton("PLAY IN UNITY", window.Play, "vg-play-unity",
+                                           "Plays it in Unity's Game view.");
+            unity.AddToClassList("vg-stencil-bold");
+            unity.SetEnabled(!state.Report.Level.Empty);
+            side.Add(unity);
 
             var back = Widgets.MakeButton("BACK TO GENERATE", window.BackToGenerate, "vg-back-big",
                                           "Back to choosing the expedition.");

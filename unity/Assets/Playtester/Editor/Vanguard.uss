@@ -43,8 +43,10 @@
 }
 
 /* Unity's own small margins around texts and buttons would add up; every
-   gap here is set on purpose. */
-.vg-root .unity-label {
+   gap here is set on purpose. This rule is a plain class, so the rules for
+   single texts further down (a margin, a padding, no wrapping) win over it.
+   Unity's own theme loses to this file either way. */
+.unity-label {
     margin: 0;
     padding: 0;
     white-space: normal;
@@ -1407,9 +1409,24 @@
     color: var(--faint);
 }
 
+/* "-8 HP" rising from a tile. */
 .vg-popup {
     position: absolute;
     -unity-text-align: middle-center;
+    letter-spacing: 1px;
+    text-shadow: 2px 2px 0 #0A090C;
+}
+
+/* The name of the thing under the pointer, beside its tile. */
+.vg-thing-name {
+    padding: 2px 8px 0;
+    background-color: var(--ink-deep);
+    border-left-width: 3px;
+    border-color: var(--blood);
+    color: var(--bone);
+    font-size: 16px;
+    letter-spacing: 1.2px;
+    white-space: nowrap;
 }
 
 .vg-level__side {
@@ -1525,6 +1542,14 @@
     border-color: var(--bone);
 }
 
+/* PLAY IN UNITY: the small second way to play, under the big PLAY. */
+.vg-root .unity-button.vg-play-unity {
+    margin-bottom: 14px;
+    padding: 6px 0 4px;
+    font-size: 18px;
+    letter-spacing: 1.5px;
+}
+
 .vg-level__key {
     font-size: 14px;
     color: var(--faint);
@@ -1576,6 +1601,230 @@
     font-size: 15px;
     color: var(--muted);
     -unity-text-align: middle-center;
+}
+
+/* The game ended: the title says how, and STOP becomes BACK TO THE LEVEL,
+   green after a win and red after a loss. */
+.vg-playing__title--won,
+.vg-playing__title--lost {
+    font-size: 22px;
+    color: var(--alive);
+}
+
+.vg-playing__title--lost {
+    color: var(--blood);
+}
+
+.vg-stop--won {
+    background-color: var(--alive);
+}
+
+.vg-stop--won:hover {
+    background-color: #8FD389;
+}
+
+.vg-stop__text--back {
+    font-size: 40px;
+    letter-spacing: 2px;
+    margin: 0;
+    -unity-text-align: middle-center;
+}
+
+/* ── The game inside the window (GameScreen) ─────────────────────────── */
+
+.vg-game {
+    flex-grow: 1;
+    background-color: var(--ink);
+}
+
+/* The HUD band: names on the left, the stats on the right, a red line under it. */
+.vg-game__hud {
+    flex-shrink: 0;
+    align-items: center;
+    padding: 10px 24px 12px;
+    background-color: var(--soot);
+    border-bottom-width: 4px;
+    border-color: var(--blood);
+}
+
+.vg-game__names {
+    flex-shrink: 1;
+    min-width: 0;
+    margin-right: 18px;
+}
+
+.vg-game__game-name {
+    font-size: 15px;
+    letter-spacing: 1.5px;
+    color: var(--brass);
+}
+
+.vg-game__level-name {
+    margin: -4px 0 -4px;
+    font-size: 32px;
+    letter-spacing: 1px;
+    color: var(--bone);
+    white-space: nowrap;
+}
+
+.vg-game__tag {
+    flex-shrink: 0;
+    padding: 2px 10px 0;
+    background-color: var(--blood);
+    color: var(--ink);
+    font-size: 18px;
+    letter-spacing: 1.5px;
+    rotate: -2deg;
+}
+
+.vg-game__stats {
+    flex-grow: 1;
+    justify-content: flex-end;
+    align-items: center;
+}
+
+.vg-game__stat {
+    align-items: center;
+    margin-left: 24px;
+}
+
+.vg-game__stat-name {
+    margin-right: 8px;
+    font-size: 13px;
+    letter-spacing: 1.2px;
+    color: var(--faint);
+}
+
+.vg-game__stat-value {
+    font-size: 28px;
+    color: var(--bone);
+    white-space: nowrap;
+}
+
+.vg-game__bar {
+    width: 150px;
+    height: 12px;
+    margin-right: 10px;
+    background-color: var(--raised);
+}
+
+.vg-game__bar-fill {
+    height: 100%;
+}
+
+.vg-root .unity-button.vg-game__leave,
+.vg-root .unity-button.vg-game__again {
+    padding: 6px 14px 4px;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 3px;
+    border-color: var(--line);
+    color: var(--bone);
+    font-size: 18px;
+    letter-spacing: 1.5px;
+}
+
+.vg-root .unity-button.vg-game__leave {
+    margin-left: 28px;
+}
+
+.vg-root .unity-button.vg-game__again {
+    padding: 10px 22px 8px;
+    font-size: 22px;
+}
+
+.vg-root .unity-button.vg-game__leave:hover,
+.vg-root .unity-button.vg-game__again:hover,
+.vg-root .unity-button.vg-game__leave:active,
+.vg-root .unity-button.vg-game__again:active {
+    background-color: rgba(0, 0, 0, 0);
+    border-color: var(--bone);
+}
+
+/* The board: room around the map for its frame and shadow. */
+.vg-game__board {
+    flex-grow: 1;
+    min-height: 0;
+    padding: 28px 48px 24px;
+}
+
+.vg-game__help {
+    flex-shrink: 0;
+    padding: 8px 0;
+    background-color: var(--soot);
+    color: var(--faint);
+    font-size: 14px;
+    -unity-text-align: middle-center;
+}
+
+/* The end of the game, over the board. */
+.vg-game__end {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(18, 16, 22, 0.84);
+}
+
+.vg-game__stamp {
+    padding: 0 28px;
+    border-width: 8px;
+    border-color: var(--brass);
+    color: var(--brass);
+    font-size: 110px;
+    letter-spacing: 6px;
+    rotate: -5deg;
+    white-space: nowrap;
+}
+
+.vg-game__stamp--lost {
+    border-color: var(--blood);
+    color: var(--blood);
+}
+
+.vg-game__end-line {
+    margin-top: 22px;
+    font-size: 20px;
+    color: var(--bone);
+    -unity-text-align: middle-center;
+}
+
+.vg-game__buttons {
+    margin-top: 34px;
+    align-items: center;
+}
+
+.vg-game__main-wrap {
+    margin-right: 20px;
+}
+
+.vg-game__main {
+    padding: 12px 34px 8px;
+    align-items: center;
+    background-color: var(--blood);
+    overflow: hidden;
+    cursor: link;
+}
+
+.vg-game__main-wrap--lost > .vg-game__main:hover {
+    background-color: var(--blood-hi);
+}
+
+.vg-game__main-wrap--won > .vg-game__main {
+    background-color: var(--alive);
+}
+
+.vg-game__main-wrap--won > .vg-game__main:hover {
+    background-color: #8FD389;
+}
+
+.vg-game__main-text {
+    margin: -6px 0 -6px;
+    font-size: 40px;
+    letter-spacing: 2px;
+    color: var(--ink);
 }
 
 /* ── Pressing ────────────────────────────────────────────────────────── */

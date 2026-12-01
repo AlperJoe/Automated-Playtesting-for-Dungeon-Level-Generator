@@ -5,8 +5,12 @@
 // windows, so STOP stays in reach. PlayLayout opens and closes it.
 //
 // Build makes the STOP screen itself; the floating Vanguard shows the same
-// screen when it shrinks for the game.
+// screen when it shrinks for the game. When the game ends, the screen says
+// how (WON, DIED, RUN COMPLETE, RUN OVER), and STOP becomes BACK TO THE
+// LEVEL: green after a win, red after a loss. It still stops the game, and
+// the level page comes back.
 
+using Playtester.Runtime;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -62,13 +66,16 @@ namespace Playtester.Editor
             Theme.ApplyFonts(root, screen);
         }
 
+        const string PlayingTitle = "PLAYING IN THE GAME VIEW";
+
         // The STOP screen: a short title, one huge red STOP that presses down
         // like the other buttons, and a note under it.
         public static VisualElement Build(string note)
         {
             var screen = new VisualElement();
             screen.AddToClassList("vg-playing");
-            screen.Add(Theme.Text("PLAYING IN THE GAME VIEW", "vg-heavy", "vg-playing__title"));
+            Label title = Theme.Text(PlayingTitle, "vg-heavy", "vg-playing__title");
+            screen.Add(title);
 
             var wrap = new VisualElement();
             wrap.AddToClassList("vg-stop-wrap");
@@ -78,7 +85,8 @@ namespace Playtester.Editor
             var stop = new VisualElement { tooltip = "Stops the game and brings the tool back." };
             stop.AddToClassList("vg-stop");
             stop.Add(Theme.Halftone("halftone-ink", 7));
-            stop.Add(Theme.Text("STOP", "vg-stencil", "vg-stop__text"));
+            Label stopText = Theme.Text("STOP", "vg-stencil", "vg-stop__text");
+            stop.Add(stopText);
             stop.RegisterCallback<ClickEvent>(e =>
             {
                 if (EditorApplication.isPlaying) EditorApplication.ExitPlaymode();
@@ -87,8 +95,31 @@ namespace Playtester.Editor
             wrap.Add(stop);
             screen.Add(wrap);
 
-            screen.Add(Theme.Text(note, null, "vg-playing__note"));
+            Label noteText = Theme.Text(note, null, "vg-playing__note");
+            screen.Add(noteText);
+
+            // The game tells whether it is over; a look five times a second is enough.
+            screen.schedule.Execute(() => ShowResult(title, stop, stopText, noteText, note)).Every(200);
             return screen;
+        }
+
+        static void ShowResult(Label title, VisualElement stop, Label stopText, Label noteText, string note)
+        {
+            LevelGame game = EditorApplication.isPlaying ? LevelGame.Current : null;
+            bool over = game != null && game.IsOver;
+            bool won = over && game.IsWon;
+            string result = !over ? PlayingTitle
+                          : game.IsRun ? (won ? "RUN COMPLETE" : "RUN OVER")
+                          : (won ? "WON" : "DIED");
+            if (title.text == result) return;   // nothing changed
+            title.text = result;
+            title.EnableInClassList("vg-playing__title--won", won);
+            title.EnableInClassList("vg-playing__title--lost", over && !won);
+            stopText.text = over ? "BACK TO THE LEVEL" : "STOP";
+            stopText.EnableInClassList("vg-stop__text--back", over);
+            stop.EnableInClassList("vg-stop--won", won);
+            stop.tooltip = over ? "Ends the game and shows the level." : "Stops the game and brings the tool back.";
+            noteText.text = over ? "R in the game plays again." : note;
         }
     }
 }

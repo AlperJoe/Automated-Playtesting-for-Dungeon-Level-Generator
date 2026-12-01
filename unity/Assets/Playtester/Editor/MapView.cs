@@ -18,10 +18,12 @@
 //
 // On top of the level it can show marks: tiles a check found (red outlines),
 // a measured path (dots), an object the designer points at (its tiles light
-// up and pulse), a hero, and short texts that rise from a tile and fade
-// ("-8 HP"). The window uses the first three; playing happens in the Game
-// view. The map repaints itself only while something moves, so the window is
-// idle otherwise.
+// up and pulse), a hero that slides from tile to tile, things that pop away
+// when they are taken, and short texts that rise from a tile and fade
+// ("-8 HP"). The level page uses the first three; the game inside the window
+// (GameScreen) uses the rest. Pointing at a thing shows its name in a small
+// stencil label beside it. The map repaints itself only while something
+// moves, so the window is idle otherwise.
 
 using System.Collections.Generic;
 using Playtester.Core;
@@ -32,8 +34,6 @@ using UnityEngine.UIElements;
 namespace Playtester.Editor
 {
     // A short text that rises from a tile and fades, for example "-11 HP".
-    // The window does not use it now (play happens in the Game view), but the
-    // map keeps the ability.
     public class Popup
     {
         public int Cell;
@@ -49,7 +49,18 @@ namespace Playtester.Editor
         public List<int> Path = new List<int>();   // a measured path, drawn as small dots
         public int Highlight = -1;                 // an object whose tiles light up, or -1
         public int Hero = -1;                      // a hero drawn on this tile, or -1
+        public int HeroFrom = -1;                  // the tile the hero slides from, or -1
+        public double HeroMoved;                   // when the slide started, in editor seconds
         public bool[] Removed;                     // things that are gone and not drawn
+        public List<Vanish> Vanishing = new List<Vanish>();   // things popping away
+    }
+
+    // A thing that was just taken: it grows a little and fades on its tile.
+    public class Vanish
+    {
+        public int Cell;
+        public int Object;     // the object's index in the definition
+        public double Start;   // in editor seconds
     }
 
     public class MapView : VisualElement
@@ -63,6 +74,8 @@ namespace Playtester.Editor
         static readonly Color Misprint = new Color32(237, 227, 207, 90);   // the pale copy beside each thing
         static readonly Color EdgeOfDarkTile = new Color32(107, 113, 132, 190);
         const double PopupSeconds = 1.1;
+        const double SlideSeconds = 0.09;     // the hero's move from one tile to the next
+        const double VanishSeconds = 0.25;    // a taken thing popping away
 
         GameDefinition game;
         Level level;
@@ -75,6 +88,8 @@ namespace Playtester.Editor
         readonly VisualElement popupLayer;
         readonly List<Label> popupLabels = new List<Label>();
         readonly Label emptyLabel;
+        readonly VisualElement nameLayer;     // the name of the thing under the pointer
+        readonly Label nameLabel;
         readonly IVisualElementScheduledItem animation;
 
         // The layout of the last frame: where tile (x0, y0) starts and how big a tile is.
@@ -105,9 +120,21 @@ namespace Playtester.Editor
             Add(marksLayer);
             popupLayer = NewLayer();
             Add(popupLayer);
+            nameLayer = NewLayer();
+            nameLabel = new Label { pickingMode = PickingMode.Ignore };
+            nameLabel.AddToClassList("vg-thing-name");
+            nameLabel.AddToClassList("vg-stencil-bold");
+            nameLabel.style.position = Position.Absolute;
+            nameLabel.style.display = DisplayStyle.None;
+            if (Theme.StencilBold != null)
+                nameLabel.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromFont(Theme.StencilBold));
+            nameLayer.Add(nameLabel);
+            Add(nameLayer);
 
             // The pictures are elements, so they move when the map's size changes.
             RegisterCallback<GeometryChangedEvent>(e => LayoutIcons());
+            RegisterCallback<PointerMoveEvent>(e => ShowNameAt(e.localPosition));
+            RegisterCallback<PointerLeaveEvent>(e => nameLabel.style.display = DisplayStyle.None);
 
             animation = schedule.Execute(Tick).Every(16);
             animation.Pause();
@@ -126,6 +153,8 @@ namespace Playtester.Editor
         // the map reads it and leaves it alone.
         public void Show(GameDefinition game, Level level, MapMarks marks, List<Popup> popups)
         {
+            // A name from another level would point at the wrong thing.
+            if (level != this.level) nameLabel.style.display = DisplayStyle.None;
             this.game = game;
             this.level = level;
             this.marks = marks ?? new MapMarks();
@@ -143,17 +172,79 @@ namespace Playtester.Editor
         bool Animating()
         {
             if (marks.Highlight >= 0) return true;
+            if (Sliding) return true;
+            foreach (Vanish v in marks.Vanishing)
+                if (Now - v.Start < VanishSeconds) return true;
             foreach (Popup p in popups)
                 if (Now - p.Start < PopupSeconds) return true;
             return false;
         }
 
+        bool Sliding => marks.Hero >= 0 && marks.HeroFrom >= 0 && Now - marks.HeroMoved < SlideSeconds;
+
         void Tick()
         {
             MarkDirtyRepaint();
             marksLayer.MarkDirtyRepaint();
+            LayoutIcons();
             UpdatePopups();
             if (!Animating()) animation.Pause();
+        }
+
+        // Where the hero is drawn: on its tile, or on its way there.
+        Vector2 HeroCentre()
+        {
+            Vector2 to = TileMid(marks.Hero);
+            if (!Sliding) return to;
+            float t = Mathf.Clamp01((float)((Now - marks.HeroMoved) / SlideSeconds));
+            return Vector2.Lerp(TileMid(marks.HeroFrom), to, t * (2f - t));
+        }
+
+        // The name of the thing under the pointer, in a small stencil label
+        // beside its tile. Nothing is shown over the floor or a wall.
+        void ShowNameAt(Vector2 local)
+        {
+            string name = "";
+            int tile = -1;
+            if (ComputeLayout())
+            {
+                int x = Mathf.FloorToInt((local.x - origin.x) / cell) + x0;
+                int y = Mathf.FloorToInt((local.y - origin.y) / cell) + y0;
+                if (x >= x0 && x <= x1 && y >= y0 && y <= y1)
+                {
+                    tile = level.Cell(x, y);
+                    int t = level.Thing[tile];
+                    if (marks.Hero == tile) name = HeroName();
+                    else if (t >= 0 && !IsRemoved(tile)) name = game.Objects[t].Name;
+                }
+            }
+            if (name.Length == 0)
+            {
+                nameLabel.style.display = DisplayStyle.None;
+                return;
+            }
+            nameLabel.text = name.ToUpperInvariant();
+            nameLabel.style.display = DisplayStyle.Flex;
+            Vector2 a = TileMin(tile);
+            nameLabel.style.top = a.y + cell * 0.5f - 13f;
+            // Beside the tile, on the side with more room.
+            if (a.x + cell * 0.5f < contentRect.center.x)
+            {
+                nameLabel.style.left = a.x + cell + 4f;
+                nameLabel.style.right = StyleKeyword.Auto;
+            }
+            else
+            {
+                nameLabel.style.right = contentRect.width - a.x + 4f;
+                nameLabel.style.left = StyleKeyword.Auto;
+            }
+        }
+
+        string HeroName()
+        {
+            foreach (ObjectDef o in game.Objects)
+                if (o.Category == Category.MainCharacter && o.Layer == Layer.None) return o.Name;
+            return "Hero";
         }
 
         public static Color ColorOf(uint rgb, float alpha = 1f)
@@ -243,9 +334,19 @@ namespace Playtester.Editor
                     }
                 }
 
+            // Things popping away (drawn here only when they have no picture).
+            foreach (Vanish v in marks.Vanishing)
+            {
+                float age = (float)((Now - v.Start) / VanishSeconds);
+                if (age < 0f || age >= 1f || v.Object < 0 || v.Object >= game.Objects.Count) continue;
+                Look gone = game.Objects[v.Object].Look;
+                if (Picture(gone) == null)
+                    DrawPrintedIcon(p, gone, TileMid(v.Cell), cell * 0.32f * (1f + 0.6f * age), 1f - age);
+            }
+
             if (marks.Hero >= 0)
             {
-                Vector2 c = TileMid(marks.Hero);
+                Vector2 c = HeroCentre();
                 Look look = HeroLook();
                 Circle(p, c, cell * 0.42f, HeroRing);
                 if (Picture(look) == null) DrawPrintedIcon(p, look, c, cell * 0.3f, 1f);
@@ -301,7 +402,7 @@ namespace Playtester.Editor
             {
                 bool highlighting = marks.Highlight >= 0;
                 float size = Mathf.Floor(cell * IconShare);
-                void Place(int tile, Texture2D tex, float opacity)
+                void Place(Vector2 centre, Texture2D tex, float opacity, float scale = 1f)
                 {
                     if (used == iconPool.Count)
                     {
@@ -311,7 +412,7 @@ namespace Playtester.Editor
                         iconLayer.Add(made);
                     }
                     VisualElement e = iconPool[used++];
-                    Vector2 a = TileMid(tile) - new Vector2(size * 0.5f, size * 0.5f);
+                    Vector2 a = centre - new Vector2(size * 0.5f, size * 0.5f);
                     e.style.display = DisplayStyle.Flex;
                     e.style.left = a.x;
                     e.style.top = a.y;
@@ -319,6 +420,7 @@ namespace Playtester.Editor
                     e.style.height = size;
                     e.style.backgroundImage = new StyleBackground(tex);
                     e.style.opacity = opacity;
+                    e.style.scale = new Scale(new Vector3(scale, scale, 1f));
                 }
                 for (int y = y0; y <= y1; ++y)
                     for (int x = x0; x <= x1; ++x)
@@ -329,12 +431,19 @@ namespace Playtester.Editor
                         Texture2D tex = Picture(game.Objects[t].Look);
                         if (tex == null) continue;
                         bool lit = t == marks.Highlight;
-                        Place(i, tex, highlighting && !lit ? 0.43f : 1f);
+                        Place(TileMid(i), tex, highlighting && !lit ? 0.43f : 1f);
                     }
+                foreach (Vanish v in marks.Vanishing)
+                {
+                    float age = (float)((Now - v.Start) / VanishSeconds);
+                    if (age < 0f || age >= 1f || v.Object < 0 || v.Object >= game.Objects.Count) continue;
+                    Texture2D tex = Picture(game.Objects[v.Object].Look);
+                    if (tex != null) Place(TileMid(v.Cell), tex, 1f - age, 1f + 0.6f * age);
+                }
                 if (marks.Hero >= 0)
                 {
                     Texture2D tex = Picture(HeroLook());
-                    if (tex != null) Place(marks.Hero, tex, 1f);
+                    if (tex != null) Place(HeroCentre(), tex, 1f);
                 }
             }
             for (int k = used; k < iconPool.Count; ++k) iconPool[k].style.display = DisplayStyle.None;
@@ -354,6 +463,9 @@ namespace Playtester.Editor
                     {
                         var made = new Label { pickingMode = PickingMode.Ignore };
                         made.AddToClassList("vg-popup");
+                        made.AddToClassList("vg-stencil");
+                        if (Theme.Stencil != null)
+                            made.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromFont(Theme.Stencil));
                         popupLabels.Add(made);
                         popupLayer.Add(made);
                     }
