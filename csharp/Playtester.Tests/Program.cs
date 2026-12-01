@@ -676,6 +676,80 @@ namespace Playtester.Tests
                 });
         }
 
+        static void TestDesignerValues()
+        {
+            Console.WriteLine("designer values are kept and put back, inside their limits");
+            GameDefinition changed = MiniDungeons.Create();
+            changed.FindParam("monster", "count").Value = 11;
+            Param damage = changed.FindParam("monster", "damage");
+            damage.Random = true; damage.Lo = 3; damage.Hi = 20;
+            Param walls = changed.FindParam("wall", "count");
+            walls.Random = false; walls.Value = 60;
+            changed.FindParam("hero", "hp").Value = 25;
+            changed.CheckSetting("distance", "min").Value = 18;
+            changed.CheckSetting("threats_on_way", "enabled").Value = 1;
+            changed.Generator.TryLimit.Value = 80;
+
+            List<ValueEntry> entries = DesignerValues.Capture(changed);
+            Check(entries.Count > 0, "there are values to keep");
+            Check(entries.TrueForAll(e => e.Path != "object/hero/moves"), "fixed values are not kept");
+            Check(entries.TrueForAll(e => e.Path != "check/connectivity/enabled"), "fixed check settings are not kept");
+
+            GameDefinition fresh = MiniDungeons.Create();
+            CheckEq(DesignerValues.Apply(fresh, entries), entries.Count, "every entry is used");
+            List<ValueEntry> back = DesignerValues.Capture(fresh);
+            CheckEq(back.Count, entries.Count, "same number of values");
+            for (int i = 0; i < Math.Min(back.Count, entries.Count); ++i)
+            {
+                ValueEntry a = entries[i], b = back[i];
+                Check(a.Path == b.Path && a.Value == b.Value && a.Random == b.Random && a.Lo == b.Lo && a.Hi == b.Hi,
+                      "value " + a.Path + " comes back the same");
+            }
+            CheckEq(fresh.FindParam("monster", "count").Value, 11, "monster count");
+            CheckEq(fresh.FindParam("monster", "damage").Hi, 20, "damage range");
+            CheckEq(fresh.FindParam("wall", "count").Random, false, "walls switched to a fixed number");
+            CheckEq(fresh.CheckSetting("distance", "min").Value, 18, "distance setting");
+            CheckEq(fresh.Generator.TryLimit.Value, 80, "try limit");
+
+            // Values that no longer exist are skipped.
+            GameDefinition other = MiniDungeons.Create();
+            var unknown = new List<ValueEntry>
+            {
+                new ValueEntry { Path = "object/dragon/count", Value = 3 },
+                new ValueEntry { Path = "check/distance/no_such_setting", Value = 3 },
+                new ValueEntry { Path = "something else", Value = 3 },
+                null,
+            };
+            CheckEq(DesignerValues.Apply(other, unknown), 0, "unknown entries are skipped");
+            CheckEq(DesignerValues.Apply(other, null), 0, "no list is fine");
+
+            // Fixed values stay as the programmer wrote them.
+            var fixedOnes = new List<ValueEntry>
+            {
+                new ValueEntry { Path = "object/hero/moves", Value = 5 },
+                new ValueEntry { Path = "object/entrance/count", Value = 3 },
+            };
+            CheckEq(DesignerValues.Apply(other, fixedOnes), 0, "fixed values cannot be set");
+            CheckEq(other.FindParam("entrance", "count").Value, 1, "entrance count stays 1");
+
+            // Values outside the limits are pulled back inside them.
+            var wild = new List<ValueEntry>
+            {
+                new ValueEntry { Path = "object/monster/count", Value = 999 },
+                new ValueEntry { Path = "object/potion/heal", Value = -5 },
+                new ValueEntry { Path = "object/monster/damage", Random = true, Lo = 90, Hi = -10 },
+                new ValueEntry { Path = "check/distance/enabled", Value = 7 },
+            };
+            CheckEq(DesignerValues.Apply(other, wild), 4, "all four are used");
+            Param count = other.FindParam("monster", "count");
+            CheckEq(count.Value, count.Max, "too many monsters is cut to the maximum");
+            Param heal = other.FindParam("potion", "heal");
+            CheckEq(heal.Value, heal.Min, "a negative heal is raised to the minimum");
+            Param dmg = other.FindParam("monster", "damage");
+            Check(dmg.Lo == dmg.Min && dmg.Hi == dmg.Max, "a swapped, too wide range is put in order and cut to the limits");
+            CheckEq(other.CheckSetting("distance", "enabled").Value, 1, "a toggle becomes 0 or 1");
+        }
+
         public static int Main(string[] args)
         {
             root = FindRoot(args);
@@ -696,6 +770,7 @@ namespace Playtester.Tests
             TestGenerationLoopWithFakeSource();
             TestGenerationLoop();
             TestOtherDefinition();
+            TestDesignerValues();
 
             if (failures == 0)
             {
