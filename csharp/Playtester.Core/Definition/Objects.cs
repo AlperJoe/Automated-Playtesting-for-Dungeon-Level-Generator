@@ -114,6 +114,7 @@ namespace Playtester.Core
         public string Id = "";
         public string Name = "";
         public string Description = "";   // what it does, in words, for the designer
+        public string Flavor = "";        // one short line in the game's own voice (for the screen); empty shows nothing
         public Category Category = Category.Environment;
         public Layer Layer = Layer.None;
         public char Symbol = '\0';        // its character in level files, or '\0'
