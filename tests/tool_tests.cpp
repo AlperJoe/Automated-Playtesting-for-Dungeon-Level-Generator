@@ -11,6 +11,7 @@
 #include "core/definition/definition.hpp"
 #include "core/level/generator_source.hpp"
 #include "core/level/level_file.hpp"
+#include "core/rules/rules.hpp"
 #include "games/games.hpp"
 #include "test_games.hpp"
 
@@ -215,6 +216,82 @@ void test_minidungeons_generator() {
     CHECK_EQ(changed.count(game.object_index("wall")), 60);
 }
 
+// ── Part 3 ────────────────────────────────────────────────────────────────────
+
+void test_rules() {
+    std::printf("the rules play MiniDungeons step by step\n");
+    using rules::Dir;
+    def::GameDefinition game = minidungeons();
+    const int hp = game.stat_index("hp"), treasures = game.stat_index("treasures");
+
+    // Entrance, monster, treasure, floor, exit in a row, with fixed damage 12.
+    const Level row = parse_level(game, "Emr.X\n").level;
+    def::Param& damage = game.object("monster")->properties[0];
+    damage.random = false;
+    damage.value = 12;
+    rules::State s = rules::start(game, row, 1);
+    CHECK_EQ(s.stats[hp], 40);
+    CHECK(!rules::can_move(game, row, s, Dir::Left));          // off the map
+    CHECK(rules::step(game, row, s, Dir::Left).empty());
+    rules::step(game, row, s, Dir::Right);
+    CHECK_EQ(s.stats[hp], 28);
+    CHECK(s.removed[row.cell(1, 0)]);                          // the monster is gone
+    rules::step(game, row, s, Dir::Right);
+    CHECK_EQ(s.stats[treasures], 1);
+    rules::step(game, row, s, Dir::Right);
+    const auto last = rules::step(game, row, s, Dir::Right);
+    CHECK(s.result == rules::Result::Won);
+    CHECK_EQ(s.turn, 4);
+    CHECK(!last.empty() && last.back().text.rfind("Won", 0) == 0);
+
+    // Walking back over a removed monster does nothing.
+    rules::State back = rules::start(game, row, 1);
+    rules::step(game, row, back, Dir::Right);
+    rules::step(game, row, back, Dir::Left);
+    rules::step(game, row, back, Dir::Right);
+    CHECK_EQ(back.stats[hp], 28);
+
+    // A potion cannot heal above Max HP.
+    const Level potion_first = parse_level(game, "Epm.X\n").level;
+    rules::State p = rules::start(game, potion_first, 1);
+    rules::step(game, potion_first, p, Dir::Right);
+    CHECK_EQ(p.stats[hp], 40);
+    rules::step(game, potion_first, p, Dir::Right);
+    CHECK_EQ(p.stats[hp], 28);
+
+    // Walls block, and HP 0 loses.
+    const Level walled = parse_level(game, "E#X\nm..\n").level;
+    game.object("hero")->properties[0].value = 10;             // start HP
+    rules::State w = rules::start(game, walled, 1);
+    CHECK(!rules::can_move(game, walled, w, Dir::Right));
+    CHECK_EQ((int)rules::legal_moves(game, walled, w).size(), 1);
+    rules::step(game, walled, w, Dir::Down);
+    CHECK(w.result == rules::Result::Lost);
+    CHECK(rules::legal_moves(game, walled, w).empty());
+
+    // Random damage: worst case is the highest, the seed decides otherwise.
+    game = minidungeons();
+    rules::State worst = rules::start(game, row, 1);
+    rules::step(game, row, worst, Dir::Right, {rules::RandomMode::WorstCase, 1000});
+    CHECK_EQ(worst.stats[hp], 40 - 14);
+    rules::State a = rules::start(game, row, 99), b = rules::start(game, row, 99);
+    rules::step(game, row, a, Dir::Right);
+    rules::step(game, row, b, Dir::Right);
+    CHECK_EQ(a.stats[hp], b.stats[hp]);                        // same seed, same game
+    CHECK(a.stats[hp] >= 40 - 14 && a.stats[hp] <= 40 - 5);
+    int differs = 0;
+    for (uint64_t k = 1; k <= 20; ++k) {
+        rules::State c = rules::with_fresh_randomness(rules::start(game, row, 99), k);
+        rules::step(game, row, c, Dir::Right);
+        differs += c.stats[hp] != a.stats[hp];
+    }
+    CHECK(differs > 0);                                        // a fresh copy rolls new damage
+
+    // The random number generator gives the same numbers everywhere.
+    rules::Rng rng{0};
+    CHECK(rng.next() == 0xE220A8397B1DCDAFull);
+}
+
 // ── Part 4 ────────────────────────────────────────────────────────────────────
 
 void test_checks_on_paper_levels() {
@@ -366,7 +443,8 @@ int sample_minidungeons(int n, uint64_t first_seed, bool print_maps) {
 int main(int argc, char** argv) {
     if (argc > 1 && std::string(argv[1]) == "--sample") {
         const int n = argc > 2 ? std::atoi(argv[2]) : 5;
-        return sample_minidungeons(n, 1, n <= 10);
+        const uint64_t first = argc > 3 ? std::strtoull(argv[3], nullptr, 10) : 1;
+        return sample_minidungeons(n, first, n <= 10);
     }
     if (argc > 1 && std::string(argv[1]) == "--write-golden") {
         std::string error;
@@ -387,6 +465,7 @@ int main(int argc, char** argv) {
     test_paper_levels_load();
     test_level_file_errors();
     test_minidungeons_generator();
+    test_rules();
     test_checks_on_paper_levels();
     test_checks_fail_with_reasons();
     test_generation_loop();
