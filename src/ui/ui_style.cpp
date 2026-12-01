@@ -70,6 +70,11 @@ void setup(const char* assets_dir, float scale) {
     c[ImGuiCol_ScrollbarGrabActive]  = color::frame_on;
     c[ImGuiCol_TextSelectedBg]       = with_alpha(color::good, 0.35f);
     c[ImGuiCol_NavCursor]            = color::good;
+    c[ImGuiCol_CheckMark]            = color::good;
+    c[ImGuiCol_SliderGrab]           = color::good;
+    c[ImGuiCol_Header]               = color::frame;
+    c[ImGuiCol_HeaderHovered]        = color::frame_hi;
+    c[ImGuiCol_HeaderActive]         = color::frame_on;
 }
 
 bool primary_button(const char* label, ImVec2 size) {

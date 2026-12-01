@@ -44,6 +44,8 @@ struct State {
 struct Event {
     std::string text;
     int         cell = -1;
+    int         stat = -1;     // the stat that changed, or -1
+    int         change = 0;    // how much it changed
 };
 
 struct Settings {

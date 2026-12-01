@@ -81,7 +81,7 @@ void run_behaviors(const def::GameDefinition& game, State& s, int object, int ce
             events.push_back({o.name + ": " + game.stats[stat].label + " " +
                                   (change >= 0 ? "+" : "") + std::to_string(change) + " (now " +
                                   std::to_string(s.stats[stat]) + ")",
-                              cell});
+                              cell, stat, change});
         }
     }
 }
