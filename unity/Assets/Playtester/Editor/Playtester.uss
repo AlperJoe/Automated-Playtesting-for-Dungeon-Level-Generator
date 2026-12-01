@@ -46,7 +46,8 @@
 
 .pt-panel {
     width: 360px;
-    flex-shrink: 0;
+    min-width: 260px;
+    flex-shrink: 1;          /* in a narrow window the panel gives way first */
     background-color: var(--pt-panel);
     border-radius: 8px;
     padding: 14px 16px;
@@ -55,6 +56,7 @@
 
 .pt-canvas {
     flex-grow: 1;
+    min-width: 300px;        /* the map never disappears */
     flex-direction: column;
     background-color: var(--pt-canvas);
     border-radius: 8px;
