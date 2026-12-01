@@ -4,12 +4,19 @@
 // definition (part 1) and the results of the other parts, so this file has no
 // game-specific code. A new game needs no change here.
 //
-//   playtester [--seed N] [--tab N] [--level N] [--moves UDLR...] [--snapshot out.bmp]
+// Layout: a strip of categories on the left, the objects of the chosen
+// category in the middle, and the level on the right with its actions above
+// it. The panel and the map are linked: pointing at an object lights up its
+// tiles on the map.
 //
-// --tab picks the category tab, --level shows a level file instead of the
-// generator, --moves starts the play preview and makes these moves.
-// --snapshot renders a few frames, saves the window as a BMP and quits; it is
-// for checking the tool without looking at it.
+//   playtester [--seed N] [--tab N] [--level N] [--open ID] [--hover ID]
+//              [--moves UDLR...] [--snapshot out.bmp]
+//
+// --tab picks the category, --level shows a level file instead of the
+// generator, --open opens an object's details, --hover lights up an object,
+// --moves starts the play preview and makes these moves. --snapshot renders a
+// few frames, saves the window as a BMP and quits; it is for checking the
+// tool without looking at it.
 
 #include "core/checks/generation_loop.hpp"
 #include "core/definition/definition.hpp"
@@ -30,6 +37,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <random>
+#include <set>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -50,14 +58,13 @@ namespace {
 
 const char* const kTitle = "Alper's Playtester";
 
-// Short tab labels for the five fixed categories. The full name is the
-// heading inside the tab.
-const char* const kTabLabels[def::kCategoryCount] = {"Environment", "Character", "Threat",
-                                                     "Items", "Goal"};
-
 uint32_t random_seed() {
     static std::mt19937 rng{std::random_device{}()};
     return rng() % 100000;   // short IDs are easier to read and type
+}
+
+ImU32 u32(const ImVec4& c, float alpha = 1.0f) {
+    return ImGui::GetColorU32(ImVec4(c.x, c.y, c.z, c.w * alpha));
 }
 
 // ── App state ────────────────────────────────────────────────────────────────
@@ -71,17 +78,24 @@ struct App {
     Source   source = Source::Generator;
     int      file = 0;
     uint32_t seed = 42;
-    int      tab = 0;
-    bool     show_path = true;
+    int      category = 2;                       // Threat: the most telling first view
+    std::set<std::string> open;                  // objects whose details are open
 
     GeneratorSource  generator;
     GenerationReport report;
     std::string      file_error;
 
+    // What the pointer is on this frame, so the map can answer.
+    int         hover_object = -1;
+    std::string hover_check;
+    int         forced_hover = -1;
+
     // The play preview: the designer plays the current level by hand.
     bool                      playing = false;
     rules::State              play;
     std::vector<rules::Event> log;
+    std::vector<MapPopup>     popups;
+    std::vector<double>       popup_start;
 
     fs::file_time_type script_time{};
     double next_file_check = 0.0;
@@ -104,17 +118,6 @@ struct App {
         generate();
     }
 
-    void start_play() {
-        play = rules::start(def(), report.level, report.seed);
-        log.clear();
-        playing = true;
-    }
-
-    void move(rules::Dir d) {
-        for (auto& e : rules::step(def(), report.level, play, d)) log.push_back(e);
-        if (log.size() > 50) log.erase(log.begin(), log.end() - 50);
-    }
-
     void generate() {
         playing = false;
         file_error.clear();
@@ -127,6 +130,30 @@ struct App {
         const LevelLoad load = load_level_file(def(), path);
         file_error = load.error;
         report = check_level(def(), load.level);
+    }
+
+    void start_play() {
+        play = rules::start(def(), report.level, report.seed);
+        log.clear();
+        popups.clear();
+        popup_start.clear();
+        playing = true;
+    }
+
+    void move(rules::Dir d) {
+        for (auto& e : rules::step(def(), report.level, play, d)) {
+            if (e.stat >= 0 && e.change != 0) {
+                MapPopup p;
+                p.cell = e.cell;
+                p.text = (e.change > 0 ? "+" : "") + std::to_string(e.change) + " " +
+                         def().stats[e.stat].label;
+                p.color = e.change < 0 ? u32(ui::color::bad) : u32(ui::color::good);
+                popups.push_back(p);
+                popup_start.push_back(ImGui::GetCurrentContext() ? ImGui::GetTime() : 0.0);
+            }
+            log.push_back(e);
+        }
+        if (log.size() > 50) log.erase(log.begin(), log.end() - 50);
     }
 
     // Reloads the script when its file changes, so edits show up without a
@@ -144,12 +171,12 @@ struct App {
     }
 };
 
-// ── Small helpers ────────────────────────────────────────────────────────────
+// ── Small widgets ────────────────────────────────────────────────────────────
 
 void gap(float lines) { ImGui::Dummy(ImVec2(0, ImGui::GetFontSize() * lines)); }
 
-void heading(const char* text, float size = 1.15f) {
-    ImGui::PushFont(ui::fonts().bold, ImGui::GetStyle().FontSizeBase * size);
+void text_bold(const char* text, float size = 0.0f) {
+    ImGui::PushFont(ui::fonts().bold, size > 0 ? ImGui::GetStyle().FontSizeBase * size : 0.0f);
     ImGui::TextUnformatted(text);
     ImGui::PopFont();
 }
@@ -163,29 +190,73 @@ void muted_wrapped(const std::string& text) {
     ImGui::PopStyleColor();
 }
 
-// A label on the left and a value on the right of the same line.
-void label_with_value(const char* label, const std::string& value, const std::string& help,
-                      bool faded) {
-    gap(0.25f);
-    ImGui::PushStyleColor(ImGuiCol_Text, faded ? ui::color::muted : ui::color::text);
-    ImGui::TextUnformatted(label);
-    ImGui::PopStyleColor();
-    if (!help.empty()) ImGui::SetItemTooltip("%s", help.c_str());
-    ImGui::SameLine(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x -
-                    ImGui::CalcTextSize(value.c_str()).x);
-    ImGui::PushFont(ui::fonts().bold, 0.0f);
-    ImGui::PushStyleColor(ImGuiCol_Text, faded ? ui::color::muted : ui::color::text);
-    ImGui::TextUnformatted(value.c_str());
-    ImGui::PopStyleColor();
-    ImGui::PopFont();
+void tooltip(const std::string& text) {
+    if (text.empty() || !ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip)) return;
+    if (ImGui::BeginTooltip()) {
+        ImGui::PushTextWrapPos(ImGui::GetFontSize() * 22.0f);
+        ImGui::TextUnformatted(text.c_str());
+        ImGui::PopTextWrapPos();
+        ImGui::EndTooltip();
+    }
+}
+
+// Two or three options side by side, inside a given width.
+bool pick(const char* id, const std::vector<std::string>& labels, int* selected, float width) {
+    ImGui::PushID(id);
+    bool changed = false;
+    const float spacing = 2.0f * ImGui::GetStyle().FontScaleDpi;
+    const float w = (width - spacing * (labels.size() - 1)) / (float)labels.size();
+    for (int i = 0; i < (int)labels.size(); ++i) {
+        if (i > 0) ImGui::SameLine(0, spacing);
+        const bool on = i == *selected;
+        ImGui::PushStyleColor(ImGuiCol_Button, on ? ui::color::frame_on : ui::color::frame);
+        ImGui::PushStyleColor(ImGuiCol_Text, on ? ui::color::text : ui::color::muted);
+        ImGui::PushID(i);
+        if (ImGui::Button(labels[i].c_str(), ImVec2(w, 0)) && !on) {
+            *selected = i;
+            changed = true;
+        }
+        ImGui::PopID();
+        ImGui::PopStyleColor(2);
+    }
+    ImGui::PopID();
+    return changed;
+}
+
+// A number box with − and + buttons, kept inside the parameter's limits.
+bool number_box(const char* id, int* value, int min, int max, float width) {
+    ImGui::SetNextItemWidth(width);
+    int v = *value;
+    if (!ImGui::InputInt(id, &v, 1, 5)) return false;
+    v = std::clamp(v, min, max);
+    if (v == *value) return false;
+    *value = v;
+    return true;
+}
+
+// A small rounded label with a coloured dot, used for check results.
+void chip(const std::string& text, const ImVec4& color, bool filled_dot) {
+    const ImGuiStyle& st = ImGui::GetStyle();
+    const float h = ImGui::GetFrameHeight();
+    const float dot = h * 0.18f;
+    const ImVec2 ts = ImGui::CalcTextSize(text.c_str());
+    const float pad = st.FramePadding.x;
+    const ImVec2 p = ImGui::GetCursorScreenPos();
+    const ImVec2 size(pad + dot * 2 + pad * 0.7f + ts.x + pad, h);
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    dl->AddRectFilled(p, ImVec2(p.x + size.x, p.y + size.y), u32(color, 0.14f), h * 0.5f);
+    const ImVec2 c(p.x + pad + dot, p.y + h * 0.5f);
+    if (filled_dot) dl->AddCircleFilled(c, dot, u32(color), 16);
+    else dl->AddCircle(c, dot, u32(color), 16, 1.5f);
+    dl->AddText(ImVec2(c.x + dot + pad * 0.7f, p.y + (h - ts.y) * 0.5f), u32(color), text.c_str());
+    ImGui::Dummy(size);
 }
 
 std::string value_text(const def::Param& p) {
     switch (p.type) {
     case def::ParamType::Number: return std::to_string(p.value);
     case def::ParamType::Amount:
-        return p.random ? std::to_string(p.lo) + " to " + std::to_string(p.hi) + " (random)"
-                        : std::to_string(p.value);
+        return p.random ? std::to_string(p.lo) + " to " + std::to_string(p.hi) : std::to_string(p.value);
     case def::ParamType::Choice:
         return p.value >= 0 && p.value < (int)p.options.size() ? p.options[p.value] : "";
     case def::ParamType::Toggle: return p.value ? "On" : "Off";
@@ -193,109 +264,93 @@ std::string value_text(const def::Param& p) {
     return "";
 }
 
-// A small picture of an object's Look, at the start of a line.
-void swatch(const def::Object& o) {
-    const float size = ImGui::GetTextLineHeight();
-    const ImVec2 p = ImGui::GetCursorScreenPos();
-    const ImVec2 c(p.x + size * 0.5f, p.y + size * 0.5f);
-    const ImU32 col = IM_COL32((o.look.color >> 16) & 0xFF, (o.look.color >> 8) & 0xFF,
-                               o.look.color & 0xFF, 255);
-    ImDrawList* dl = ImGui::GetWindowDrawList();
-    const float r = size * 0.36f;
-    switch (o.look.shape) {
-    case def::Shape::Circle:   dl->AddCircleFilled(c, r, col, 24); break;
-    case def::Shape::Diamond:  dl->AddQuadFilled({c.x, c.y - r}, {c.x + r, c.y}, {c.x, c.y + r}, {c.x - r, c.y}, col); break;
-    case def::Shape::Triangle: dl->AddTriangleFilled({c.x, c.y - r}, {c.x + r, c.y + r * 0.8f}, {c.x - r, c.y + r * 0.8f}, col); break;
-    case def::Shape::Square:   dl->AddRectFilled({c.x - r * 0.8f, c.y - r * 0.8f}, {c.x + r * 0.8f, c.y + r * 0.8f}, col, r * 0.25f); break;
-    case def::Shape::Fill: {   // a small block of tiles, so it does not look like a check box
-        const float q = r * 0.95f;
-        for (int k = 0; k < 4; ++k) {
-            const float ox = (k % 2 == 0 ? -q : 0.08f * q), oy = (k < 2 ? -q : 0.08f * q);
-            dl->AddRectFilled({c.x + ox, c.y + oy}, {c.x + ox + q * 0.92f, c.y + oy + q * 0.92f}, col, 1.5f);
-        }
-        const unsigned lum = ((o.look.color >> 16) & 0xFF) + ((o.look.color >> 8) & 0xFF) + (o.look.color & 0xFF);
-        if (lum < 120)   // very dark tiles get a faint outline so they show on the panel
-            dl->AddRect({c.x - q, c.y - q}, {c.x + q, c.y + q}, IM_COL32(107, 113, 132, 160), 1.5f);
-        break;
-    }
-    case def::Shape::None: break;
-    }
-    ImGui::Dummy(ImVec2(size, size));
-    ImGui::SameLine(0, size * 0.45f);
-}
-
 // ── Parameters ───────────────────────────────────────────────────────────────
 
-// Draws one parameter with the control that fits its type. A parameter the
-// designer cannot change shows only its value. Returns true on a change.
-bool draw_param(def::Param& p) {
+// One parameter as a line: its name on the left, its control on the right.
+// A parameter the designer cannot change shows only its value.
+bool param_line(def::Param& p, float right_pad = 0.0f) {
     if (!p.visible) return false;
     ImGui::PushID(p.id.c_str());
     bool changed = false;
+    const float avail = ImGui::GetContentRegionAvail().x - right_pad;
+    const float ctrl = std::min(avail * 0.58f, ImGui::GetFontSize() * 9.5f);
+    const float x_ctrl = ImGui::GetCursorPosX() + avail - ctrl;
+
+    ImGui::AlignTextToFramePadding();
+    ImGui::PushStyleColor(ImGuiCol_Text, ui::color::muted);
+    ImGui::TextUnformatted(p.label.c_str());
+    ImGui::PopStyleColor();
+    tooltip(p.help);
+    ImGui::SameLine(x_ctrl);
 
     if (!p.editable) {
-        label_with_value(p.label.c_str(), value_text(p), p.help, true);
+        const std::string v = value_text(p);
+        ImGui::SetCursorPosX(x_ctrl + ctrl - ImGui::CalcTextSize(v.c_str()).x);
+        ImGui::TextDisabled("%s", v.c_str());
+        tooltip(p.help);
         ImGui::PopID();
         return false;
     }
 
     switch (p.type) {
     case def::ParamType::Number:
-        label_with_value(p.label.c_str(), value_text(p), p.help, false);
-        changed |= ui::slider("##value", &p.value, p.min, p.max);
+        changed |= number_box("##v", &p.value, p.min, p.max, ctrl);
         break;
-
     case def::ParamType::Amount: {
-        label_with_value(p.label.c_str(), value_text(p), p.help, false);
-        const char* modes[] = {"Fixed", "Random"};
         int mode = p.random ? 1 : 0;
-        if (ui::segmented("##mode", modes, 2, &mode)) {
-            if (mode == 1 && !p.random) {   // start the range around the fixed value
+        if (pick("mode", {"Fixed", "Random"}, &mode, ctrl)) {
+            if (mode == 1) {   // start the range around the fixed value
                 p.lo = std::max(p.min, p.value - 3);
                 p.hi = std::min(p.max, p.value + 3);
+            } else {
+                p.value = (p.lo + p.hi) / 2;
             }
-            if (mode == 0 && p.random) p.value = (p.lo + p.hi) / 2;
             p.random = mode == 1;
             changed = true;
         }
+        ImGui::SetCursorPosX(x_ctrl);
         if (!p.random) {
-            changed |= ui::slider("##value", &p.value, p.min, p.max);
+            changed |= number_box("##v", &p.value, p.min, p.max, ctrl);
         } else {
-            label_with_value("From", std::to_string(p.lo), "", true);
-            if (ui::slider("##lo", &p.lo, p.min, p.max)) {
+            const float to_w = ImGui::CalcTextSize("to").x + ImGui::GetStyle().ItemSpacing.x * 2;
+            const float half = (ctrl - to_w) * 0.5f;
+            ImGui::SetNextItemWidth(half);
+            int lo = p.lo, hi = p.hi;
+            if (ImGui::InputInt("##lo", &lo, 0)) {
+                p.lo = std::clamp(lo, p.min, p.max);
                 p.hi = std::max(p.hi, p.lo);
                 changed = true;
             }
-            label_with_value("To", std::to_string(p.hi), "", true);
-            if (ui::slider("##hi", &p.hi, p.min, p.max)) {
+            ImGui::SameLine();
+            ImGui::TextDisabled("to");
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(half);
+            if (ImGui::InputInt("##hi", &hi, 0)) {
+                p.hi = std::clamp(hi, p.min, p.max);
                 p.lo = std::min(p.lo, p.hi);
                 changed = true;
             }
         }
         break;
     }
-
     case def::ParamType::Choice: {
-        label_with_value(p.label.c_str(), "", p.help, false);
-        std::vector<const char*> labels;
-        for (const auto& o : p.options) labels.push_back(o.c_str());
-        if (labels.size() <= 4) {
-            changed |= ui::segmented("##choice", labels.data(), (int)labels.size(), &p.value);
+        if (p.options.size() <= 3) {
+            changed |= pick("choice", p.options, &p.value, ctrl);
         } else {
-            ImGui::SetNextItemWidth(-1);
+            std::vector<const char*> labels;
+            for (const auto& o : p.options) labels.push_back(o.c_str());
+            ImGui::SetNextItemWidth(ctrl);
             changed |= ImGui::Combo("##choice", &p.value, labels.data(), (int)labels.size());
         }
         break;
     }
-
     case def::ParamType::Toggle: {
-        gap(0.25f);
+        ImGui::SetCursorPosX(x_ctrl + ctrl - ImGui::GetFrameHeight());
         bool on = p.value != 0;
-        if (ImGui::Checkbox(p.label.c_str(), &on)) {
+        if (ImGui::Checkbox("##on", &on)) {
             p.value = on ? 1 : 0;
             changed = true;
         }
-        if (!p.help.empty()) ImGui::SetItemTooltip("%s", p.help.c_str());
         break;
     }
     }
@@ -303,147 +358,230 @@ bool draw_param(def::Param& p) {
     return changed;
 }
 
-bool any_visible(const std::vector<def::Param>& params) {
-    for (const auto& p : params)
-        if (p.visible) return true;
-    return false;
+// The parameter a row shows directly: the first one the designer can change,
+// placement first (it is what the designer reaches for most).
+def::Param* main_param(def::Object& o) {
+    for (auto* list : {&o.placement, &o.properties})
+        for (auto& p : *list)
+            if (p.visible && p.editable && p.type != def::ParamType::Choice) return &p;
+    return nullptr;
 }
 
-bool draw_object(def::Object& o) {
-    bool changed = false;
+// ── Middle panel: the objects of one category ────────────────────────────────
+
+bool object_row(App& app, int index) {
+    def::Object& o = app.def().objects[index];
     ImGui::PushID(o.id.c_str());
-    gap(0.5f);
-    if (o.layer != def::Layer::None || o.category == def::Category::MainCharacter) swatch(o);
-    ImGui::PushFont(ui::fonts().bold, 0.0f);
-    ImGui::TextUnformatted(o.name.c_str());
-    ImGui::PopFont();
-    muted_wrapped(o.description);
-    for (auto& p : o.properties) changed |= draw_param(p);
-    if (any_visible(o.placement)) {
-        gap(0.3f);
-        ImGui::TextColored(ui::color::faint, "PLACEMENT");
-        ImGui::SetItemTooltip("How the generator places this object.");
-        for (auto& p : o.placement) changed |= draw_param(p);
+    bool changed = false;
+
+    const ImGuiStyle& st = ImGui::GetStyle();
+    const float line = ImGui::GetTextLineHeight();
+    const float w = ImGui::GetContentRegionAvail().x;
+    const float row_h = ImGui::GetFrameHeight() + line * 1.15f;
+    const ImVec2 p0 = ImGui::GetCursorScreenPos();
+    const bool is_open = app.open.count(o.id) > 0;
+    def::Param* main = main_param(o);
+
+    // The other values, in words, under the name.
+    std::string summary;
+    for (auto* list : {&o.properties, &o.placement})
+        for (auto& p : *list)
+            if (p.visible && &p != main) {
+                if (!summary.empty()) summary += ", ";
+                summary += p.label + " " + value_text(p);
+            }
+    const bool has_details = !summary.empty() || !o.description.empty();
+
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    dl->ChannelsSplit(2);
+    dl->ChannelsSetCurrent(1);
+
+    // Icon, name and summary. Clicking them opens the details.
+    const float icon = line * 1.5f;
+    float main_w = 0.0f, main_label_w = 0.0f;
+    if (main) {
+        main_label_w = ImGui::CalcTextSize(main->label.c_str()).x;
+        if (main->type == def::ParamType::Amount && main->random)
+            main_w = ImGui::CalcTextSize(value_text(*main).c_str()).x + st.FramePadding.x;
+        else if (main->type == def::ParamType::Toggle)
+            main_w = ImGui::GetFrameHeight();
+        else
+            main_w = std::min(w * 0.4f, ImGui::GetFontSize() * 7.5f);
     }
-    gap(0.3f);
-    ImGui::Separator();
+    const float right_w = main ? main_w + st.ItemSpacing.x * 2 + main_label_w : 0.0f;
+    ImGui::InvisibleButton("row", ImVec2(std::max(1.0f, w - right_w), row_h));
+    if (ImGui::IsItemClicked() && has_details) {
+        if (is_open) app.open.erase(o.id);
+        else app.open.insert(o.id);
+    }
+    tooltip(is_open ? "" : o.description);
+    const float cy = p0.y + row_h * 0.5f;
+    if (o.layer != def::Layer::None || o.category == def::Category::MainCharacter)
+        draw_object_icon(dl, o.look, ImVec2(p0.x + st.FramePadding.x + icon * 0.5f, cy), icon * 0.36f);
+    const float tx = p0.x + st.FramePadding.x + icon + st.ItemInnerSpacing.x * 2;
+    ImGui::PushFont(ui::fonts().bold, 0.0f);
+    dl->AddText(ImVec2(tx, summary.empty() || is_open ? cy - line * 0.5f : cy - line), u32(ui::color::text), o.name.c_str());
+    ImGui::PopFont();
+    if (!summary.empty() && !is_open) {
+        // Cut the summary to the space left, so it never runs under the number box.
+        std::string s = summary;
+        const float room = w - right_w - (tx - p0.x) - st.ItemSpacing.x;
+        while (s.size() > 3 && ImGui::CalcTextSize(s.c_str()).x > room) s.erase(s.size() - 4) += "...";
+        dl->AddText(ImVec2(tx, cy), u32(ui::color::faint), s.c_str());
+    }
+
+    // The main value, right on the row, with its name before it.
+    if (main) {
+        ImGui::SetCursorScreenPos(ImVec2(p0.x + w - main_w, cy - ImGui::GetFrameHeight() * 0.5f));
+        dl->AddText(ImVec2(p0.x + w - main_w - st.ItemSpacing.x - main_label_w, cy - line * 0.5f),
+                    u32(ui::color::faint), main->label.c_str());
+        if (main->type == def::ParamType::Amount && main->random) {
+            const std::string v = value_text(*main);
+            ImGui::SetCursorScreenPos(ImVec2(p0.x + w - ImGui::CalcTextSize(v.c_str()).x - st.FramePadding.x,
+                                             cy - line * 0.5f));
+            ImGui::TextUnformatted(v.c_str());
+            tooltip(main->label + ". Open the row to change it.");
+        } else if (main->type == def::ParamType::Toggle) {
+            bool on = main->value != 0;
+            ImGui::SetCursorScreenPos(ImVec2(p0.x + w - ImGui::GetFrameHeight(), cy - ImGui::GetFrameHeight() * 0.5f));
+            if (ImGui::Checkbox("##main", &on)) { main->value = on; changed = true; }
+        } else {
+            changed |= number_box("##main", &main->value, main->min, main->max, main_w);
+            tooltip(main->label + (main->help.empty() ? "" : ": " + main->help));
+        }
+    }
+    ImGui::SetCursorScreenPos(ImVec2(p0.x, p0.y + row_h));
+
+    // Details: the description and every value with its own control.
+    if (is_open) {
+        ImGui::Indent(st.FramePadding.x + icon + st.ItemInnerSpacing.x * 2);
+        muted_wrapped(o.description);
+        gap(0.15f);
+        for (auto* list : {&o.properties, &o.placement})
+            for (auto& p : *list)
+                if (&p != main || main->type == def::ParamType::Amount) changed |= param_line(p);
+        gap(0.3f);
+        ImGui::Unindent(st.FramePadding.x + icon + st.ItemInnerSpacing.x * 2);
+    }
+
+    // The row's background, drawn behind it once its height is known.
+    const ImVec2 p1(p0.x + w, ImGui::GetCursorScreenPos().y);
+    const bool hovered = ImGui::IsMouseHoveringRect(p0, p1) && ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows);
+    if (hovered) app.hover_object = index;
+    dl->ChannelsSetCurrent(0);
+    if (hovered || is_open || app.forced_hover == index)
+        dl->AddRectFilled(p0, p1, u32(ui::color::frame, is_open ? 0.55f : 0.35f),
+                          ImGui::GetStyle().FrameRounding * 1.5f);
+    dl->ChannelsMerge();
+
+    gap(0.25f);
     ImGui::PopID();
     return changed;
 }
 
-bool draw_goal(def::GameDefinition& game) {
-    bool changed = false;
-    gap(0.4f);
-    ImGui::PushFont(ui::fonts().bold, 0.0f);
-    ImGui::TextUnformatted("Win");
-    ImGui::PopFont();
-    for (const auto& c : game.goal.win) muted_wrapped(c.label);
-    gap(0.2f);
-    ImGui::PushFont(ui::fonts().bold, 0.0f);
-    ImGui::TextUnformatted("Lose");
-    ImGui::PopFont();
-    for (const auto& c : game.goal.lose) muted_wrapped(c.label);
-    gap(0.3f);
-    ImGui::Separator();
+const CheckResult* result_of(const App& app, const std::string& id) {
+    for (const auto& r : app.report.results)
+        if (r.id == id) return &r;
+    return nullptr;
+}
 
-    gap(0.3f);
-    heading("Checks", 1.0f);
-    muted_wrapped("Every generated level is checked. A level that fails is made again with "
-                  "the next ID, up to the number of tries.");
+bool goal_panel(App& app) {
+    def::GameDefinition& game = app.def();
+    bool changed = false;
+    const ImGuiStyle& st = ImGui::GetStyle();
+
+    auto condition_line = [&](const char* title, const def::Condition& c, const ImVec4& color) {
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextColored(color, "%s", title);
+        ImGui::SameLine(ImGui::GetFontSize() * 3.6f);
+        ImGui::TextUnformatted(c.label.c_str());
+    };
+    for (const auto& c : game.goal.win) condition_line("Win", c, ui::color::good);
+    for (const auto& c : game.goal.lose) condition_line("Lose", c, ui::color::bad);
+
+    gap(0.6f);
+    text_bold("Checks");
+    muted_wrapped("A level that fails a check is made again with the next ID.");
+    gap(0.2f);
+
     for (auto& check : game.goal.checks) {
         ImGui::PushID(check.id.c_str());
-        gap(0.5f);
-        if (check.needs_agents) ImGui::BeginDisabled();
-        ImGui::PushFont(ui::fonts().bold, 0.0f);
-        ImGui::TextUnformatted(check.label.c_str());
-        ImGui::PopFont();
+        const ImVec2 p0 = ImGui::GetCursorScreenPos();
+        const float w = ImGui::GetContentRegionAvail().x;
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        dl->ChannelsSplit(2);
+        dl->ChannelsSetCurrent(1);
+        gap(0.15f);
+        ImGui::Indent(st.FramePadding.x);
 
         def::Param* enabled = nullptr;
         for (auto& p : check.settings)
             if (p.id == "enabled") enabled = &p;
-        if (enabled && enabled->editable) {
-            ImGui::SameLine(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x -
-                            ImGui::GetFrameHeight() - ImGui::CalcTextSize("On").x -
-                            ImGui::GetStyle().ItemInnerSpacing.x);
-            bool on = enabled->value != 0;
-            if (ImGui::Checkbox("On", &on)) {
-                enabled->value = on ? 1 : 0;
-                changed = true;
-            }
-        }
+        const CheckResult* r = result_of(app, check.id);
+        const bool on = !check.needs_agents && (!enabled || enabled->value);
+
+        // State dot: passed, failed, or not running.
+        const float d = ImGui::GetTextLineHeight() * 0.22f;
+        const ImVec2 dp = ImGui::GetCursorScreenPos();
+        const ImVec2 dc(dp.x + d, dp.y + ImGui::GetFrameHeight() * 0.5f);
+        if (on && r && r->ran) dl->AddCircleFilled(dc, d, u32(r->passed ? ui::color::good : ui::color::bad), 16);
+        else dl->AddCircle(dc, d, u32(ui::color::faint), 16, 1.5f);
+        ImGui::Dummy(ImVec2(d * 2, 0));
+        ImGui::SameLine(0, st.ItemInnerSpacing.x * 2);
+
+        ImGui::AlignTextToFramePadding();
+        ImGui::PushFont(ui::fonts().bold, 0.0f);
+        ImGui::PushStyleColor(ImGuiCol_Text, check.needs_agents ? ui::color::faint : ui::color::text);
+        ImGui::TextUnformatted(check.label.c_str());
+        ImGui::PopStyleColor();
+        ImGui::PopFont();
+        tooltip(check.help);
         if (check.needs_agents) {
             ImGui::SameLine();
-            ImGui::TextDisabled("(comes with agents)");
+            ImGui::TextColored(ui::color::faint, "comes with agents");
+        } else if (enabled && enabled->editable) {
+            ImGui::SameLine(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x -
+                            ImGui::GetFrameHeight() - st.FramePadding.x);
+            bool v = enabled->value != 0;
+            if (ImGui::Checkbox("##enabled", &v)) {
+                enabled->value = v ? 1 : 0;
+                changed = true;
+            }
+            tooltip(v ? "Turn this check off." : "Turn this check on.");
         }
-        muted_wrapped(check.help);
-        if (!enabled || enabled->value)
+        if (on && r && r->ran) {
+            ImGui::PushStyleColor(ImGuiCol_Text, ui::color::faint);
+            ImGui::PushTextWrapPos(0.0f);
+            ImGui::TextUnformatted(r->reason.c_str());
+            ImGui::PopStyleColor();
+            // When it fails, say what to change, so the designer does not have to guess.
+            if (!r->passed && !check.hint.empty()) ImGui::TextColored(ui::color::warn, "%s", check.hint.c_str());
+            ImGui::PopTextWrapPos();
+        }
+        if (on)
             for (auto& p : check.settings)
-                if (p.id != "enabled") changed |= draw_param(p);
-        if (check.needs_agents) ImGui::EndDisabled();
+                if (p.id != "enabled") changed |= param_line(p, st.FramePadding.x);
+        ImGui::Unindent(st.FramePadding.x);
+        gap(0.15f);
+
+        // No group around the card: SameLine(x) inside a group adds the group's
+        // offset, which would push the controls out of the card.
+        const ImVec2 p1(p0.x + w, ImGui::GetCursorScreenPos().y - st.ItemSpacing.y);
+        const bool hovered = ImGui::IsMouseHoveringRect(p0, p1) && ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows);
+        if (hovered) app.hover_check = check.id;
+        dl->ChannelsSetCurrent(0);
+        dl->AddRectFilled(p0, p1, u32(ui::color::frame, hovered ? 0.45f : 0.25f), st.FrameRounding * 1.5f);
+        dl->ChannelsMerge();
+        gap(0.25f);
         ImGui::PopID();
     }
+
+    gap(0.3f);
+    changed |= param_line(game.generator.try_limit);
     return changed;
 }
 
-// ── Left panel ───────────────────────────────────────────────────────────────
-
-bool draw_generation(App& app) {
-    bool changed = false;
-    def::GameDefinition& game = app.def();
-
-    // Game
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted("Game");
-    ImGui::SameLine(ImGui::GetFontSize() * 5.0f);
-    ImGui::SetNextItemWidth(-ImGui::GetFontSize() * 1.6f);
-    if (ImGui::BeginCombo("##game", game.name.c_str())) {
-        for (int i = 0; i < (int)app.games.size(); ++i)
-            if (ImGui::Selectable(app.games[i].name.c_str(), i == app.game) && i != app.game) {
-                app.select_game(i);
-                changed = false;   // select_game already generated
-            }
-        ImGui::EndCombo();
-    }
-    ui::help_icon(app.def().description.c_str());
-
-    // Where the level comes from
-    if (!app.def().level_files.empty()) {
-        gap(0.2f);
-        const char* sources[] = {"Generator", "Level files"};
-        int s = app.source == Source::Generator ? 0 : 1;
-        if (ui::segmented("##source", sources, 2, &s)) {
-            app.source = s == 0 ? Source::Generator : Source::File;
-            changed = true;
-        }
-    }
-
-    gap(0.4f);
-    const float w = ImGui::GetContentRegionAvail().x;
-    if (app.source == Source::Generator) {
-        if (ui::primary_button("Generate new level", ImVec2(w, ImGui::GetFrameHeight() * 1.5f))) {
-            app.seed = random_seed();
-            changed = true;
-        }
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextDisabled("ID");
-        ImGui::SameLine();
-        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 6.0f);
-        changed |= ImGui::InputScalar("##id", ImGuiDataType_U32, &app.seed);
-        ui::help_icon("Every level has an ID. Type an ID to get the same level back. "
-                      "Press G for a new level.");
-        changed |= draw_param(app.def().generator.try_limit);
-    } else {
-        std::vector<const char*> names;
-        for (const auto& f : app.def().level_files) names.push_back(f.c_str());
-        ImGui::SetNextItemWidth(-1);
-        changed |= ImGui::Combo("##file", &app.file, names.data(), (int)names.size());
-        muted_wrapped("A ready-made level. Placement values do not change it, but the checks "
-                      "still run.");
-    }
-    return changed;
-}
-
-void draw_problems(App& app) {
+void problems(App& app) {
     std::string text;
     if (!app.generator.error().empty()) text += "Script error: " + app.generator.error() + "\n";
     for (const auto& name : app.generator.unknown_params(app.def()))
@@ -458,54 +596,127 @@ void draw_problems(App& app) {
     ImGui::PopTextWrapPos();
 }
 
-void draw_settings(App& app, int forced_tab) {
+// One line under each category's title. The five categories are the tool's,
+// so these lines hold for every game.
+const char* category_line(def::Category c) {
+    switch (c) {
+    case def::Category::Environment:   return "The map and the tiles it is made of.";
+    case def::Category::MainCharacter: return "The one the player moves.";
+    case def::Category::Threat:        return "What hurts the hero or stands in the way.";
+    case def::Category::Supplement:    return "What the hero can pick up or use.";
+    case def::Category::Goal:          return "Win, lose, and the checks every level must pass.";
+    }
+    return "";
+}
+
+bool draw_panel(App& app) {
     bool changed = false;
-
-    ImGui::PushFont(ui::fonts().bold, ImGui::GetStyle().FontSizeBase * 1.45f);
-    ImGui::TextUnformatted(kTitle);
-    ImGui::PopFont();
-    gap(0.5f);
-
-    changed |= draw_generation(app);
-    gap(0.5f);
-
-    def::GameDefinition& game = app.def();
-    if (ImGui::BeginTabBar("categories", ImGuiTabBarFlags_FittingPolicyShrink)) {
-        for (int c = 0; c < def::kCategoryCount; ++c) {
-            const ImGuiTabItemFlags flags = c == forced_tab ? ImGuiTabItemFlags_SetSelected : 0;
-            if (!ImGui::BeginTabItem(kTabLabels[c], nullptr, flags)) continue;
-            app.tab = c;
-            ImGui::BeginChild("tab", ImVec2(0, -ImGui::GetFrameHeightWithSpacing() * 1.3f));
-            gap(0.3f);
-            heading(def::category_name((def::Category)c));
-            if ((def::Category)c == def::Category::Goal) {
-                changed |= draw_goal(game);
-            } else {
-                bool any = false;
-                for (auto& o : game.objects)
-                    if ((int)o.category == c) {
-                        changed |= draw_object(o);
-                        any = true;
-                    }
-                if (!any) muted_wrapped("This game has nothing in this category.");
+    const auto cat = (def::Category)app.category;
+    text_bold(def::category_name(cat), 1.35f);
+    muted_wrapped(category_line(cat));
+    gap(0.6f);
+    if (cat == def::Category::Goal) {
+        changed |= goal_panel(app);
+    } else {
+        bool any = false;
+        for (int i = 0; i < (int)app.def().objects.size(); ++i)
+            if (app.def().objects[i].category == cat) {
+                changed |= object_row(app, i);
+                any = true;
             }
-            draw_problems(app);
-            ImGui::EndChild();
-            ImGui::EndTabItem();
+        if (!any) muted_wrapped("This game has nothing in this category.");
+    }
+    problems(app);
+    return changed;
+}
+
+// ── Left strip: the game and its categories ──────────────────────────────────
+
+bool draw_strip(App& app, float panel_left_edge) {
+    bool changed = false;
+    def::GameDefinition& game = app.def();
+    const ImGuiStyle& st = ImGui::GetStyle();
+
+    // The game. With more than one game, clicking its name picks another.
+    ImGui::PushFont(ui::fonts().bold, st.FontSizeBase * 1.2f);
+    ImGui::TextUnformatted(game.name.c_str());
+    ImGui::PopFont();
+    if (app.games.size() > 1 && ImGui::IsItemClicked()) ImGui::OpenPopup("games");
+    tooltip(game.description);
+    if (ImGui::BeginPopup("games")) {
+        for (int i = 0; i < (int)app.games.size(); ++i)
+            if (ImGui::Selectable(app.games[i].name.c_str(), i == app.game) && i != app.game)
+                app.select_game(i);
+        ImGui::EndPopup();
+    }
+    if (!game.level_files.empty()) {
+        gap(0.2f);
+        int s = app.source == Source::Generator ? 0 : 1;
+        if (pick("source", {"Generator", "Files"}, &s, ImGui::GetContentRegionAvail().x)) {
+            app.source = s == 0 ? Source::Generator : Source::File;
+            changed = true;
         }
-        ImGui::EndTabBar();
+        tooltip("Generator makes new levels. Files opens the ready-made levels.");
+    }
+    gap(1.0f);
+
+    // The categories, each with the icons of what is inside it.
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const float line = ImGui::GetTextLineHeight();
+    const float item_h = line * 2.3f;
+    for (int c = 0; c < def::kCategoryCount; ++c) {
+        const auto cat = (def::Category)c;
+        const ImVec2 p = ImGui::GetCursorScreenPos();
+        const float w = ImGui::GetContentRegionAvail().x;
+        ImGui::PushID(c);
+        if (ImGui::InvisibleButton("cat", ImVec2(w, item_h))) app.category = c;
+        const bool hovered = ImGui::IsItemHovered();
+        ImGui::PopID();
+        const bool selected = app.category == c;
+        if (selected) {   // joins the panel on its right, like a tab
+            dl->AddRectFilled(p, ImVec2(panel_left_edge, p.y + item_h), u32(ui::color::panel),
+                              st.FrameRounding * 1.5f, ImDrawFlags_RoundCornersLeft);
+        } else if (hovered) {
+            dl->AddRectFilled(p, ImVec2(p.x + w, p.y + item_h), u32(ui::color::panel, 0.5f),
+                              st.FrameRounding * 1.5f);
+        }
+        const ImVec4 tc = selected ? ui::color::text : ui::color::muted;
+        dl->AddText(ImVec2(p.x + st.FramePadding.x, p.y + (item_h - line) * 0.5f), u32(tc),
+                    def::category_name(cat));
+
+        // Icons on the right: the category's objects, or the goal's state.
+        float x = p.x + w - st.FramePadding.x;
+        const float r = line * 0.3f;
+        const float cy = p.y + item_h * 0.5f;
+        if (cat == def::Category::Goal) {
+            const bool ok = app.report.passed;
+            dl->AddCircleFilled(ImVec2(x - r, cy), r, u32(ok ? ui::color::good : ui::color::bad), 16);
+        } else {
+            int shown = 0;
+            for (int i = (int)game.objects.size() - 1; i >= 0 && shown < 3; --i) {
+                const auto& o = game.objects[i];
+                if (o.category != cat) continue;
+                if (o.layer == def::Layer::None && o.category != def::Category::MainCharacter) continue;
+                draw_object_icon(dl, o.look, ImVec2(x - r, cy), r, selected ? 255 : 170);
+                x -= r * 2 + st.ItemInnerSpacing.x;
+                ++shown;
+            }
+        }
     }
 
-    ImGui::SetCursorPosX(ImGui::GetCursorPosX() - ImGui::GetStyle().FramePadding.x);
-    if (ui::subtle_button("Reset settings")) {
+    // Reset sits at the bottom of the strip.
+    const float reset_h = ImGui::GetFrameHeight();
+    ImGui::SetCursorPosY(std::max(ImGui::GetCursorPosY(), ImGui::GetWindowHeight() - reset_h - st.WindowPadding.y));
+    ImGui::SetCursorPosX(ImGui::GetCursorPosX() - st.FramePadding.x);
+    if (ui::subtle_button("Reset all values")) {
         game = app.defaults[app.game];
         changed = true;
     }
-
-    if (changed) app.generate();
+    tooltip("Puts every value back to what the game started with.");
+    return changed;
 }
 
-// ── Map pane ─────────────────────────────────────────────────────────────────
+// ── Right: actions, checks and the level ─────────────────────────────────────
 
 def::CheckKind kind_of(const def::GameDefinition& game, const std::string& id) {
     for (const auto& c : game.goal.checks)
@@ -513,149 +724,177 @@ def::CheckKind kind_of(const def::GameDefinition& game, const std::string& id) {
     return def::CheckKind::Connectivity;
 }
 
-// The right end of the status row: buttons and the path toggle.
-void draw_status_controls(App& app) {
+// Generate, ID, file choice on the left; Play on the right.
+bool draw_actions(App& app) {
+    bool changed = false;
     const ImGuiStyle& st = ImGui::GetStyle();
-    const char* play_label = app.playing ? "Stop" : "Play";
-    const float play_w = ImGui::CalcTextSize("Restart").x + st.FramePadding.x * 2;
-    const float path_w = ImGui::CalcTextSize("Show path").x + ImGui::GetFrameHeight() + st.ItemInnerSpacing.x;
-    const float restart_w = app.playing ? play_w + st.ItemSpacing.x : 0.0f;
-    ImGui::SameLine(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - path_w - play_w -
-                    restart_w - st.ItemSpacing.x * 2);
-    if (app.playing) {
-        if (ImGui::Button("Restart", ImVec2(play_w, 0))) app.start_play();
+    const float big = ImGui::GetFontSize() * 11.0f;
+    if (app.source == Source::Generator) {
+        if (ui::primary_button("Generate new level", ImVec2(big, 0))) {
+            app.seed = random_seed();
+            changed = true;
+        }
+        tooltip("Makes a new level with a new ID. The G key does the same.");
+        ImGui::SameLine(0, ImGui::GetFontSize());
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextDisabled("ID");
         ImGui::SameLine();
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 5.0f);
+        changed |= ImGui::InputScalar("##id", ImGuiDataType_U32, &app.seed);
+        tooltip("Every level has an ID. Type an ID to get the same level back.");
+    } else {
+        std::vector<const char*> names;
+        for (const auto& f : app.def().level_files) names.push_back(f.c_str());
+        ImGui::SetNextItemWidth(big);
+        changed |= ImGui::Combo("##file", &app.file, names.data(), (int)names.size());
+        tooltip("A ready-made level. The checks still run on it.");
     }
+
+    // Play controls, right-aligned.
+    const float bw = ImGui::CalcTextSize("Restart").x + st.FramePadding.x * 2;
+    const float right_w = app.playing ? bw * 2 + st.ItemSpacing.x : bw;
+    ImGui::SameLine(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - right_w);
     const bool can_play = !app.report.level.empty();
-    if (!can_play) ImGui::BeginDisabled();
-    if (app.playing ? ImGui::Button(play_label, ImVec2(play_w, 0))
-                    : ui::primary_button(play_label, ImVec2(play_w, 0))) {
-        if (app.playing) app.playing = false;
-        else app.start_play();
+    if (app.playing) {
+        if (ImGui::Button("Restart", ImVec2(bw, 0))) app.start_play();
+        ImGui::SameLine();
+        if (ImGui::Button("Stop", ImVec2(bw, 0))) app.playing = false;
+    } else {
+        if (!can_play) ImGui::BeginDisabled();
+        if (ui::primary_button("Play", ImVec2(bw, 0))) app.start_play();
+        if (!can_play) ImGui::EndDisabled();
+        tooltip("Play this level yourself with the arrow keys or W, A, S, D.");
     }
-    if (!can_play) ImGui::EndDisabled();
-    ImGui::SetItemTooltip("Play this level yourself with the arrow keys.");
-    ImGui::SameLine(0, st.ItemSpacing.x * 2);
-    ImGui::Checkbox("Show path", &app.show_path);
-    ImGui::SetItemTooltip("Dots show the shortest path from the start to the goal.");
+    return changed;
 }
 
+// One line under the actions: the check results as chips, or the play stats.
 void draw_status(App& app) {
     const GenerationReport& r = app.report;
     if (app.playing) {
         const rules::State& s = app.play;
-        const char* text = s.result == rules::Result::Won    ? "Won"
-                         : s.result == rules::Result::Lost   ? "Lost"
-                                                             : "Playing";
-        ImGui::AlignTextToFramePadding();
-        if (s.result == rules::Result::Playing) {
-            ImGui::PushFont(ui::fonts().bold, 0.0f);
-            ImGui::TextColored(ui::color::good, "%s", text);
-            ImGui::PopFont();
-        } else {
-            ui::status(s.result == rules::Result::Won, text);
-        }
-        std::string line;
+        const def::GameDefinition& game = app.def();
+        ImDrawList* dl = ImGui::GetWindowDrawList();
         for (int i = 0; i < (int)s.stats.size(); ++i) {
-            line += app.def().stats[i].label + " " + std::to_string(s.stats[i]);
-            line += "   ";
+            const int max = game.stat_index(game.stats[i].max_stat);
+            const bool is_limit = [&] {
+                for (const auto& st2 : game.stats) if (st2.max_stat == game.stats[i].id) return true;
+                return false;
+            }();
+            if (is_limit) continue;   // shown as the end of another stat's bar
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextDisabled("%s", game.stats[i].label.c_str());
+            ImGui::SameLine();
+            if (max >= 0) {
+                const float bw = ImGui::GetFontSize() * 9.0f, bh = ImGui::GetFrameHeight() * 0.5f;
+                const ImVec2 p = ImGui::GetCursorScreenPos();
+                const float y = p.y + (ImGui::GetFrameHeight() - bh) * 0.5f;
+                const float f = s.stats[max] > 0 ? std::clamp((float)s.stats[i] / s.stats[max], 0.0f, 1.0f) : 0.0f;
+                const ImVec4 col = f > 0.5f ? ui::color::good : f > 0.25f ? ui::color::warn : ui::color::bad;
+                dl->AddRectFilled(ImVec2(p.x, y), ImVec2(p.x + bw, y + bh), u32(ui::color::frame), bh * 0.5f);
+                if (f > 0) dl->AddRectFilled(ImVec2(p.x, y), ImVec2(p.x + bw * f, y + bh), u32(col), bh * 0.5f);
+                ImGui::Dummy(ImVec2(bw, ImGui::GetFrameHeight()));
+                ImGui::SameLine();
+                ImGui::AlignTextToFramePadding();
+                ImGui::Text("%d / %d", s.stats[i], s.stats[max]);
+            } else {
+                ImGui::PushFont(ui::fonts().bold, 0.0f);
+                ImGui::Text("%d", s.stats[i]);
+                ImGui::PopFont();
+            }
+            ImGui::SameLine(0, ImGui::GetFontSize() * 1.4f);
         }
-        line += "Turn " + std::to_string(s.turn);
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextDisabled("Turn %d", s.turn);
+        if (s.result != rules::Result::Playing) {
+            ImGui::SameLine(0, ImGui::GetFontSize() * 1.4f);
+            const bool won = s.result == rules::Result::Won;
+            chip(won ? "Won" : "Lost", won ? ui::color::good : ui::color::bad, true);
+            if (!app.log.empty()) tooltip(app.log.back().text);
+        }
+        return;
+    }
+
+    bool first = true;
+    for (const auto& res : r.results) {
+        if (!res.ran) continue;
+        if (!first) ImGui::SameLine(0, ImGui::GetStyle().ItemSpacing.x);
+        first = false;
+        std::string text = res.label;
+        const def::CheckKind kind = kind_of(app.def(), res.id);
+        if (kind == def::CheckKind::Distance && res.value >= 0) text += ": " + std::to_string(res.value) + " steps";
+        if (kind == def::CheckKind::ThreatsOnWay && res.value >= 0) text += ": " + std::to_string(res.value);
+        chip(text, res.passed ? ui::color::good : ui::color::bad, true);
+        if (ImGui::IsItemHovered()) app.hover_check = res.id;
+        std::string tip = res.reason;
+        if (!res.passed)
+            for (const auto& c : app.def().goal.checks)
+                if (c.id == res.id && !c.hint.empty()) tip += "\n" + c.hint;
+        tooltip(tip);
+    }
+    if (app.source == Source::File) {
         ImGui::SameLine(0, ImGui::GetFontSize());
         ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted(line.c_str());
-        draw_status_controls(app);
-        return;
-    }
-
-    char detail[160] = "";
-    if (app.source == Source::Generator) {
-        if (r.passed)
-            std::snprintf(detail, sizeof(detail), "found on try %d of %d, ID %llu", r.tries,
-                          r.try_limit, (unsigned long long)r.seed);
-        else
-            std::snprintf(detail, sizeof(detail), "showing ID %llu", (unsigned long long)r.seed);
-        ui::status(r.passed, r.passed ? "Passes all checks"
-                                      : ("No level passed in " + std::to_string(r.try_limit) +
-                                         " tries").c_str());
+        ImGui::TextDisabled("A ready-made level, so counts do not change it.");
     } else {
-        std::snprintf(detail, sizeof(detail), "%s", app.def().level_files[app.file].c_str());
-        ui::status(r.passed, r.passed ? "Passes all checks" : "Fails some checks");
-    }
-    ImGui::SameLine();
-    ImGui::TextDisabled("%s", detail);
-    draw_status_controls(app);
-}
-
-void draw_log(App& app) {
-    heading("Play", 1.0f);
-    if (app.log.empty()) {
-        ImGui::TextDisabled("Move the hero with the arrow keys or W, A, S, D.");
-        return;
-    }
-    const int shown = 6;
-    const int first = std::max(0, (int)app.log.size() - shown);
-    for (int i = first; i < (int)app.log.size(); ++i) {
-        const bool newest = i == (int)app.log.size() - 1;
-        if (newest) ImGui::TextUnformatted(app.log[i].text.c_str());
-        else ImGui::TextDisabled("%s", app.log[i].text.c_str());
-    }
-}
-
-void draw_results(App& app) {
-    const GenerationReport& r = app.report;
-    heading("Checks", 1.0f);
-    for (const auto& res : r.results) {
-        if (!res.ran) {
-            ImGui::TextDisabled("%s: %s", res.label.c_str(), res.reason.c_str());
-            continue;
+        ImGui::SameLine(0, ImGui::GetFontSize());
+        if (r.passed) {
+            ImGui::AlignTextToFramePadding();
+            if (r.tries > 1) ImGui::TextDisabled("found on try %d", r.tries);
+        } else {
+            chip("No level passed in " + std::to_string(r.try_limit) + " tries", ui::color::warn, false);
+            std::string tip;
+            for (const auto& f : r.failures)
+                tip += f.label + " failed in " + std::to_string(f.count) + " of " +
+                       std::to_string(r.tries) + " tries. " + f.hint + "\n";
+            tooltip(tip + "The map shows the level of your ID.");
         }
-        ui::status(res.passed, res.label.c_str());
-        ImGui::SameLine();
-        ImGui::TextDisabled("%s", res.reason.c_str());
-    }
-    if (!r.passed && !r.failures.empty() && app.source == Source::Generator) {
-        gap(0.3f);
-        ImGui::PushTextWrapPos(0.0f);
-        for (const auto& f : r.failures)
-            ImGui::TextColored(ui::color::warn, "%s failed in %d of %d tries. %s", f.label.c_str(),
-                               f.count, r.tries, f.hint.c_str());
-        ImGui::PopTextWrapPos();
     }
 }
 
 void draw_canvas(App& app) {
+    bool changed = draw_actions(app);
+    gap(0.2f);
     draw_status(app);
+    gap(0.3f);
 
     MapMarks marks;
+    marks.highlight = app.forced_hover >= 0 ? app.forced_hover : app.hover_object;
     if (app.playing) {
         marks.hero = app.play.hero;
         marks.removed = app.play.removed;
+        const double now = ImGui::GetTime();
+        for (size_t i = 0; i < app.popups.size(); ++i) {
+            app.popups[i].age = (float)((now - app.popup_start[i]) / 1.1);
+            if (app.popups[i].age < 1.0f) marks.popups.push_back(app.popups[i]);
+        }
+        if (marks.popups.empty()) {   // all faded
+            app.popups.clear();
+            app.popup_start.clear();
+        }
     }
     for (const auto& res : app.report.results) {
         if (!res.ran) continue;
         const def::CheckKind kind = kind_of(app.def(), res.id);
         if (kind == def::CheckKind::Connectivity && !res.passed)
             marks.bad.insert(marks.bad.end(), res.cells.begin(), res.cells.end());
-        if (kind == def::CheckKind::Distance && app.show_path) marks.path = res.cells;
+        // A path appears while its check is pointed at, in the chips or the Goal panel.
+        if (kind != def::CheckKind::Connectivity && app.hover_check == res.id) marks.path = res.cells;
     }
+    draw_level(app.def(), app.report.level, std::max(50.0f, ImGui::GetContentRegionAvail().y), marks);
 
-    const float line = ImGui::GetTextLineHeightWithSpacing();
-    const float results_h = app.playing
-        ? line * 7.5f
-        : line * ((float)app.report.results.size() + 1.5f) +
-              (app.report.passed ? 0.0f : line * (float)app.report.failures.size());
-    const float legend_h = ImGui::GetTextLineHeight() + ImGui::GetStyle().ItemSpacing.y * 2;
-    draw_level(app.def(), app.report.level,
-               std::max(50.0f, ImGui::GetContentRegionAvail().y - legend_h - results_h), marks);
-    draw_legend(app.def());
-    gap(0.4f);
-    if (app.playing) draw_log(app);
-    else draw_results(app);
+    if (changed) app.generate();
 }
 
-void handle_play_keys(App& app) {
-    if (!app.playing || ImGui::GetIO().WantTextInput) return;
+void handle_keys(App& app) {
+    if (ImGui::GetIO().WantTextInput) return;
+    if (!app.playing) {
+        if (app.source == Source::Generator && ImGui::IsKeyPressed(ImGuiKey_G, false)) {
+            app.seed = random_seed();
+            app.generate();
+        }
+        return;
+    }
     struct Key { ImGuiKey a, b; rules::Dir d; };
     const Key keys[] = {
         {ImGuiKey_UpArrow, ImGuiKey_W, rules::Dir::Up},
@@ -667,29 +906,43 @@ void handle_play_keys(App& app) {
         if (ImGui::IsKeyPressed(k.a) || ImGui::IsKeyPressed(k.b)) app.move(k.d);
 }
 
-void draw_ui(App& app, float scale, int forced_tab) {
+void draw_ui(App& app, float scale) {
     app.watch_script();
-    handle_play_keys(app);
-    if (!ImGui::GetIO().WantTextInput && app.source == Source::Generator &&
-        ImGui::IsKeyPressed(ImGuiKey_G, false)) {
-        app.seed = random_seed();
-        app.generate();
-    }
+    handle_keys(app);
+    // The panels set what the pointer is on, and the map, drawn after them in
+    // the same frame, answers it.
+    app.hover_object = -1;
+    app.hover_check.clear();
 
     const ImGuiViewport* vp = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(vp->WorkPos);
     ImGui::SetNextWindowSize(vp->WorkSize);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(12 * scale, 12 * scale));
+    const float pad = 12 * scale;
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(pad, pad));
     ImGui::Begin(kTitle, nullptr,
                  ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
                  ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus);
     ImGui::PopStyleVar();
 
-    ImGui::BeginChild("settings", ImVec2(430.0f * scale, 0), ImGuiChildFlags_AlwaysUseWindowPadding);
-    draw_settings(app, forced_tab);
+    bool changed = false;
+    const float strip_w = 170.0f * scale, panel_w = 360.0f * scale;
+    const float panel_left = ImGui::GetCursorScreenPos().x + strip_w;
+
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0, 0, 0, 0));
+    ImGui::BeginChild("strip", ImVec2(strip_w, 0), ImGuiChildFlags_None, ImGuiWindowFlags_NoScrollbar);
+    ImGui::Dummy(ImVec2(0, pad * 0.2f));
+    changed |= draw_strip(app, panel_left);
+    ImGui::EndChild();
+    ImGui::PopStyleColor();
+
+    ImGui::SameLine(0, 0);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(pad * 1.3f, pad * 1.3f));
+    ImGui::BeginChild("panel", ImVec2(panel_w, 0), ImGuiChildFlags_AlwaysUseWindowPadding);
+    ImGui::PopStyleVar();
+    changed |= draw_panel(app);
     ImGui::EndChild();
 
-    ImGui::SameLine(0, 12 * scale);
+    ImGui::SameLine(0, pad);
     ImGui::PushStyleColor(ImGuiCol_ChildBg, ui::color::canvas);
     ImGui::BeginChild("canvas", ImVec2(0, 0), ImGuiChildFlags_AlwaysUseWindowPadding,
                       ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
@@ -698,15 +951,15 @@ void draw_ui(App& app, float scale, int forced_tab) {
     ImGui::PopStyleColor();
 
     ImGui::End();
+    if (changed) app.generate();
 }
 
 }  // namespace
 
 int main(int argc, char** argv) {
-    std::string snapshot;
+    std::string snapshot, moves, open_id, hover_id;
     uint32_t seed = 42;
     int tab = -1, level_file = -1;
-    std::string moves;
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
         if (arg == "--seed" && i + 1 < argc) seed = (uint32_t)std::stoul(argv[++i]);
@@ -714,6 +967,8 @@ int main(int argc, char** argv) {
         else if (arg == "--tab" && i + 1 < argc) tab = std::stoi(argv[++i]);
         else if (arg == "--level" && i + 1 < argc) level_file = std::stoi(argv[++i]);
         else if (arg == "--moves" && i + 1 < argc) moves = argv[++i];
+        else if (arg == "--open" && i + 1 < argc) open_id = argv[++i];
+        else if (arg == "--hover" && i + 1 < argc) hover_id = argv[++i];
     }
 
     App app;
@@ -723,33 +978,23 @@ int main(int argc, char** argv) {
     for (const auto& game : app.games)
         for (const auto& problem : def::validate(game))
             std::fprintf(stderr, "Definition problem: %s\n", problem.c_str());
-    if (level_file >= 0 && level_file < (int)app.games[0].level_files.size()) {
-        app.source = Source::File;
-        app.file = level_file;
-    }
+    if (tab >= 0 && tab < def::kCategoryCount) app.category = tab;
+    if (!open_id.empty()) app.open.insert(open_id);
     app.select_game(0);
-    if (app.source == Source::File && level_file >= 0) {
+    if (!hover_id.empty()) app.forced_hover = app.def().object_index(hover_id);
+    if (level_file >= 0 && level_file < (int)app.def().level_files.size()) {
         app.source = Source::File;
         app.file = level_file;
         app.generate();
     }
     if (!app.generator.error().empty()) std::fprintf(stderr, "%s\n", app.generator.error().c_str());
-    if (!moves.empty()) {
-        app.start_play();
-        for (char c : moves) {
-            if (c == 'U') app.move(rules::Dir::Up);
-            if (c == 'D') app.move(rules::Dir::Down);
-            if (c == 'L') app.move(rules::Dir::Left);
-            if (c == 'R') app.move(rules::Dir::Right);
-        }
-    }
 
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         std::fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError());
         return 1;
     }
     const float scale = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
-    SDL_Window* window = SDL_CreateWindow(kTitle, (int)(1280 * scale), (int)(860 * scale),
+    SDL_Window* window = SDL_CreateWindow(kTitle, (int)(1320 * scale), (int)(840 * scale),
         SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN | SDL_WINDOW_HIGH_PIXEL_DENSITY);
     if (!window) {
         std::fprintf(stderr, "SDL_CreateWindow failed: %s\n", SDL_GetError());
@@ -761,7 +1006,7 @@ int main(int argc, char** argv) {
         return 1;
     }
     SDL_SetRenderVSync(renderer, 1);
-    SDL_SetWindowMinimumSize(window, (int)(960 * scale), (int)(640 * scale));
+    SDL_SetWindowMinimumSize(window, (int)(1080 * scale), (int)(640 * scale));
     SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
     SDL_ShowWindow(window);
 
@@ -772,6 +1017,16 @@ int main(int argc, char** argv) {
     ui::setup(ASSET_DIR, scale);
     ImGui_ImplSDL3_InitForSDLRenderer(window, renderer);
     ImGui_ImplSDLRenderer3_Init(renderer);
+
+    if (!moves.empty()) {
+        app.start_play();
+        for (char c : moves) {
+            if (c == 'U') app.move(rules::Dir::Up);
+            if (c == 'D') app.move(rules::Dir::Down);
+            if (c == 'L') app.move(rules::Dir::Left);
+            if (c == 'R') app.move(rules::Dir::Right);
+        }
+    }
 
     bool done = false;
     int frame = 0;
@@ -796,7 +1051,7 @@ int main(int argc, char** argv) {
         ImGui_ImplSDLRenderer3_NewFrame();
         ImGui_ImplSDL3_NewFrame();
         ImGui::NewFrame();
-        draw_ui(app, scale, frame < 2 ? tab : -1);
+        draw_ui(app, scale);
         ImGui::Render();
 
         SDL_SetRenderScale(renderer, io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
@@ -811,8 +1066,6 @@ int main(int argc, char** argv) {
                 SDL_DestroySurface(shot);
             }
             done = true;
-        } else if (snapshot.empty()) {
-            ++frame;
         }
         SDL_RenderPresent(renderer);
     }
