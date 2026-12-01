@@ -1,8 +1,10 @@
-// Part 5 in Unity, the middle panel for one category: its title, one line on
-// what it holds, and one row per object. A row shows the object's icon, name,
+// Part 5 in Unity, the middle panel: one category (or the Solver panel, see
+// SolverPanel). For a category: its title, one line on what it holds, and
+// one row per object. A row shows the object's icon, name,
 // its other values in words, and its main value to change right there.
-// Clicking a row opens every value; pointing at a row lights the object up on
-// the map. The Unity version of object_row and draw_panel in src/ui/main.cpp.
+// Clicking a row opens every value (one row at a time, so the panel fits
+// without scrolling); pointing at a row lights the object up on the map. The
+// Unity version of object_row and draw_panel in src/ui/main.cpp.
 //
 // The values come in two kinds, and the panel keeps them apart. Level
 // settings are what the designer changes (how many walls, how many monsters).
@@ -27,7 +29,7 @@ namespace Playtester.Editor
                 case Category.MainCharacter: return "The one the player moves.";
                 case Category.Threat:        return "What hurts the hero or stands in the way.";
                 case Category.Supplement:    return "What the hero can pick up or use.";
-                case Category.Goal:          return "Win, lose, and the checks every level must pass.";
+                case Category.Goal:          return "Win, lose, and what every level must pass. The results are in Solver.";
             }
             return "";
         }
@@ -36,8 +38,17 @@ namespace Playtester.Editor
         {
             ToolState state = window.State;
             window.PanelBinder.Clear();
-            var cat = (Category)state.Category;
             panel.Clear();
+            if (state.Category == ToolState.SolverView)
+            {
+                panel.Add(Widgets.Text("Solver", "pt-panel__title"));
+                panel.Add(Widgets.Text("What the checks and the solver found on the level on the map. " +
+                                       "Goal holds what every level must pass.", "pt-panel__line"));
+                SolverPanel.Build(window, panel);
+                AddProblems(state, panel);
+                return;
+            }
+            var cat = (Category)state.Category;
             panel.Add(Widgets.Text(Def.CategoryName(cat), "pt-panel__title"));
             panel.Add(Widgets.Text(CategoryLine(cat), "pt-panel__line"));
 
@@ -47,9 +58,6 @@ namespace Playtester.Editor
             }
             else
             {
-                if (HasFadedValues(state, cat))
-                    panel.Add(Widgets.Text("An original level is on screen. It is fixed, so the level settings here " +
-                                           "change only generated levels.", "pt-panel__note"));
                 bool any = false;
                 for (int i = 0; i < state.Game.Objects.Count; ++i)
                     if (state.Game.Objects[i].Category == cat)
@@ -60,18 +68,6 @@ namespace Playtester.Editor
                 if (!any) panel.Add(Widgets.Text("This game has nothing in this category.", "pt-muted"));
             }
             AddProblems(state, panel);
-        }
-
-        static bool HasFadedValues(ToolState state, Category cat)
-        {
-            foreach (ObjectDef o in state.Game.Objects)
-            {
-                if (o.Category != cat) continue;
-                foreach (List<Param> list in new[] { o.Properties, o.Placement })
-                    foreach (Param p in list)
-                        if (p.Visible && p.Editable && state.IsFaded(p)) return true;
-            }
-            return false;
         }
 
         // The parameter a row shows directly: the first one the designer can
@@ -124,7 +120,10 @@ namespace Playtester.Editor
             if (hasDetails)
                 hit.RegisterCallback<ClickEvent>(e =>
                 {
-                    if (!state.Open.Remove(o.Id)) state.Open.Add(o.Id);
+                    // One open row at a time, so the panel fits without scrolling.
+                    bool wasOpen = state.Open.Contains(o.Id);
+                    state.Open.Clear();
+                    if (!wasOpen) state.Open.Add(o.Id);
                     window.ViewChanged();
                 });
             header.Add(hit);
@@ -223,11 +222,6 @@ namespace Playtester.Editor
             string undoName = "Change " + o.Name + " " + main.Label;
 
             var mainBox = Widgets.Row("pt-object__main");
-            if (state.IsFaded(main))
-            {
-                mainBox.AddToClassList("pt-faded");
-                mainBox.tooltip = "An original level is on screen. It is fixed, so this value changes only generated levels.";
-            }
             mainBox.Add(Widgets.ChangedMarker(() => state.IsChanged(path, main), binder));
             mainBox.Add(Widgets.Text(main.Label, "pt-object__main-label"));
             if (main.Type == ParamType.Amount && main.Random)

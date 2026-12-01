@@ -1,8 +1,8 @@
-// Part 5 in Unity, the Goal panel: how a level is won or lost, the checks
-// every generated level must pass, and how many tries the generator gets.
-// Each check is a card with its state; a failed check says what to change.
-// Pointing at a card shows the check's path on the map. The Unity version of
-// goal_panel in src/ui/main.cpp.
+// Part 5 in Unity, the Goal panel: what the designer wants. How a level is
+// won or lost, the checks every generated level must pass with their
+// settings, and how many tries the generator gets. The results (what the
+// level got) are in the Solver panel. Pointing at a check shows its path on
+// the map. The Unity version of goal_panel in src/ui/main.cpp.
 
 using Playtester.Core;
 using UnityEngine.UIElements;
@@ -20,10 +20,7 @@ namespace Playtester.Editor
             foreach (Condition c in game.Goal.Lose) panel.Add(ConditionLine("Lose", c, "pt-goal__lose"));
 
             panel.Add(Widgets.Text("Checks", "pt-goal__checks"));
-            panel.Add(Widgets.Text(state.ShowingOriginal
-                                       ? "The checks also run on the original level on screen."
-                                       : "A level that fails a check is made again with the next ID.", "pt-muted"));
-
+            panel.Add(Widgets.Text("A level that fails a check is made again with the next ID.", "pt-muted"));
             foreach (Check check in game.Goal.Checks)
                 panel.Add(CheckCard(window, check));
 
@@ -52,15 +49,14 @@ namespace Playtester.Editor
 
             var card = new VisualElement();
             card.AddToClassList("pt-check");
+            if (!on) card.AddToClassList("pt-check--off");
             card.RegisterCallback<PointerEnterEvent>(e => window.SetHoverCheck(check.Id));
             card.RegisterCallback<PointerLeaveEvent>(e => window.SetHoverCheck(""));
 
-            // State dot, name, and the on/off box (or a note for agent checks).
+            // The name, and the on/off box (or a note for agent checks).
             var header = Widgets.Row("pt-check__header");
-            var dotHolder = Widgets.Row("pt-check__dot");
-            header.Add(dotHolder);
             var name = Widgets.Text(check.Label, check.NeedsAgents ? "pt-check__name--agents" : "pt-check__name");
-            name.tooltip = check.Help;
+            name.tooltip = Widgets.JoinLines(check.Help, check.Hint.Length > 0 ? "If it fails: " + check.Hint : "");
             header.Add(name);
             header.Add(Widgets.Spacer());
             if (check.NeedsAgents)
@@ -81,28 +77,11 @@ namespace Playtester.Editor
                 });
                 header.Add(toggle);
             }
-            card.Add(header);
-
-            // The result: what was measured, and what to change when it fails.
-            var reason = Widgets.Text("", "pt-check__reason");
-            var hint = Widgets.Text(check.Hint ?? "", "pt-check__hint");
-            card.Add(reason);
-            card.Add(hint);
-            void ShowResult()
+            else if (enabled != null)
             {
-                CheckResult r = state.ResultOf(check.Id);
-                bool hasResult = on && r != null && r.Ran;
-                dotHolder.Clear();
-                dotHolder.Add(hasResult ? Widgets.Dot(r.Passed ? Palette.Good : Palette.Bad, true)
-                                        : Widgets.Dot(Palette.Faint, false));
-                reason.text = hasResult ? r.Reason : "";
-                reason.style.display = hasResult ? DisplayStyle.Flex : DisplayStyle.None;
-                // When it fails, say what to change, so the designer does not have to guess.
-                bool showHint = hasResult && !r.Passed && !string.IsNullOrEmpty(check.Hint);
-                hint.style.display = showHint ? DisplayStyle.Flex : DisplayStyle.None;
+                header.Add(new LockIcon());
             }
-            ShowResult();
-            binder.Add(ShowResult);
+            card.Add(header);
 
             if (on)
                 foreach (Param p in check.Settings)

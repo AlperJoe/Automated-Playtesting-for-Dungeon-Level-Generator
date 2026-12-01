@@ -278,11 +278,6 @@ namespace Playtester.Editor
             }
             ToolState state = window.State;
             Binder binder = window.PanelBinder;
-            if (state.IsFaded(p))
-            {
-                line.AddToClassList("pt-faded");
-                line.tooltip = "An original level is on screen. It is fixed, so this value changes only generated levels.";
-            }
 
             if (p.Editable)
                 line.Add(ChangedMarker(() => state.IsChanged(path, p), binder));
