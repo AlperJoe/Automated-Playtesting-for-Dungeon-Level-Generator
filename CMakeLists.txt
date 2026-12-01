@@ -60,6 +60,12 @@ endfunction()
 # It does not link ImGui or SDL, so core code cannot use them. This keeps the
 # core free of screen code, and only the UI has to be rewritten for Unity.
 add_library(tool_core STATIC
+    src/core/definition/definition.cpp
+    src/core/level/level.cpp
+    src/core/level/level_file.cpp
+    src/core/level/generator_source.cpp
+    src/core/checks/checks.cpp
+    # The playtester before the tool work; removed when the new UI replaces it.
     src/core/checks/level_check.cpp
     src/core/level/level_source.cpp
     src/core/level/map.cpp
@@ -68,23 +74,36 @@ target_include_directories(tool_core PUBLIC src)
 target_link_libraries(tool_core PUBLIC ls_lib)
 tool_warnings(tool_core)
 
+# ── tool_games: the game definitions the tool offers ──────────────────────────
+# Everything specific to one game lives here (and in its generator script).
+add_library(tool_games STATIC
+    src/games/minidungeons.cpp
+)
+target_link_libraries(tool_games PUBLIC tool_core)
+tool_warnings(tool_games)
+
 # ── playtester: the UI ────────────────────────────────────────────────────────
 add_executable(playtester
     src/ui/main.cpp
     src/ui/ui_style.cpp
     src/ui/map_view.cpp
 )
-target_link_libraries(playtester PRIVATE tool_core imgui_lib)
+target_link_libraries(playtester PRIVATE tool_games imgui_lib)
 target_compile_definitions(playtester PRIVATE
     DEFAULT_SCRIPT="${CMAKE_SOURCE_DIR}/scripts/roguelike.lvs"
+    SCRIPT_DIR="${CMAKE_SOURCE_DIR}/scripts"
+    LEVEL_DIR="${CMAKE_SOURCE_DIR}/levels"
     ASSET_DIR="${CMAKE_SOURCE_DIR}/assets")
 tool_warnings(playtester)
 
 # ── tool_tests: tests for tool_core, without a window ─────────────────────────
-add_executable(tool_tests tests/tool_tests.cpp)
-target_link_libraries(tool_tests PRIVATE tool_core)
+add_executable(tool_tests
+    tests/tool_tests.cpp
+    tests/test_games.cpp
+)
+target_link_libraries(tool_tests PRIVATE tool_games)
 target_compile_definitions(tool_tests PRIVATE
-    DEFAULT_SCRIPT="${CMAKE_SOURCE_DIR}/scripts/roguelike.lvs"
+    SCRIPT_DIR="${CMAKE_SOURCE_DIR}/scripts"
     GOLDEN_DIR="${CMAKE_SOURCE_DIR}/tests/golden"
     LEVEL_DIR="${CMAKE_SOURCE_DIR}/levels")
 tool_warnings(tool_tests)
