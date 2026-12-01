@@ -1,18 +1,19 @@
 // Part 5 in Unity, the screen: a window inside the Unity editor.
 // Open it with Tools > Alper's Playtester.
 //
-// This first version shows the generated level, its ID and the check
-// results. The full design of the C++ tool (category strip, object rows,
-// linked map, play mode) comes next. Like the C++ screen, it is drawn from the
-// game definition only, so a new game needs no change here.
+// Layout, as in the C++ tool: a strip of categories on the left, the objects
+// of the chosen category in the middle, and the level on the right with its
+// actions above it. The panel and the map are linked: pointing at an object
+// lights up its tiles on the map. Everything is drawn from the game
+// definition, so a new game needs no change here.
+//
+// This file owns the window and its layout. The state is in ToolState, the
+// parts of the screen are in StripView, ObjectPanel, GoalPanel, CanvasArea
+// and MapView, and the look is in Playtester.uss.
 
-using System;
 using System.Collections.Generic;
-using System.IO;
 using Playtester.Core;
-using Playtester.Core.Games;
 using UnityEditor;
-using UnityEditor.UIElements;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -20,224 +21,224 @@ namespace Playtester.Editor
 {
     public class PlaytesterWindow : EditorWindow
     {
-        // The tool's colours, the same as in src/ui/ui_style.hpp.
-        static readonly Color Bg = new Color32(0x12, 0x16, 0x1F, 255);
-        static readonly Color Canvas = new Color32(0x16, 0x1B, 0x27, 255);
-        static readonly Color Text = new Color32(0xF1, 0xEB, 0xDD, 255);
-        static readonly Color Muted = new Color32(0x9A, 0xA0, 0xAE, 255);
-        static readonly Color Good = new Color32(0x7C, 0xC5, 0x76, 255);
-        static readonly Color Warn = new Color32(0xF2, 0xB0, 0x4A, 255);
-        static readonly Color Bad = new Color32(0xE5, 0x53, 0x4B, 255);
+        const string StylePath = "Assets/Playtester/Editor/Playtester.uss";
 
-        [SerializeField] long seed = 42;   // kept when Unity reloads scripts
+        // Kept when Unity reloads scripts. The designer's values are not kept
+        // yet: they go back to the game's start values after a reload.
+        [SerializeField] long seed = 42;
+        [SerializeField] int category = (int)Category.Threat;
+        [SerializeField] List<string> openObjects = new List<string>();
 
-        GameDefinition game;
-        GeneratorSource source;
-        GenerationReport report;
-        DateTime scriptTime;
+        public ToolState State { get; private set; }
 
+        VisualElement strip, actions, status;
+        ScrollView panel;
         MapView map;
-        LongField seedField;
-        VisualElement checkRow;
-        Label message;
+        bool refreshQueued;
 
         [MenuItem("Tools/Alper's Playtester")]
         public static void Open()
         {
             var window = GetWindow<PlaytesterWindow>();
             window.titleContent = new GUIContent("Playtester");
-            window.minSize = new Vector2(560, 480);
+            window.minSize = new Vector2(1000, 560);
         }
-
-        // The repository folder: the Unity project is its "unity" subfolder.
-        static string RepoRoot => Path.GetFullPath(Path.Combine(Application.dataPath, "..", ".."));
-        string ScriptPath => Path.Combine(RepoRoot, "scripts", game.Generator.Script);
 
         void CreateGUI()
         {
-            game = GameList.All()[0];
+            State?.Dispose();
+            State = new ToolState { Seed = seed, Category = category };
+            foreach (string id in openObjects) State.Open.Add(id);
 
             VisualElement root = rootVisualElement;
-            root.style.backgroundColor = Bg;
-            root.style.paddingLeft = root.style.paddingRight = 12;
-            root.style.paddingTop = root.style.paddingBottom = 12;
+            var sheet = AssetDatabase.LoadAssetAtPath<StyleSheet>(StylePath);
+            if (sheet != null) root.styleSheets.Add(sheet);
+            else Debug.LogWarning("Playtester: cannot find " + StylePath + ", the window has no styles.");
+            root.AddToClassList("pt-root");
+            root.focusable = true;
+            root.RegisterCallback<KeyDownEvent>(OnKeyDown, TrickleDown.TrickleDown);
 
-            var title = new Label(game.Name);
-            title.style.color = Text;
-            title.style.fontSize = 16;
-            title.style.unityFontStyleAndWeight = FontStyle.Bold;
-            title.style.marginBottom = 8;
-            root.Add(title);
+            strip = new VisualElement();
+            strip.AddToClassList("pt-strip");
+            root.Add(strip);
 
-            // Actions: a new level, or the same level again by its ID.
-            var actions = new VisualElement();
-            actions.style.flexDirection = FlexDirection.Row;
-            actions.style.alignItems = Align.Center;
-            var generate = new Button(() => { seed = UnityEngine.Random.Range(0, 100000); seedField.SetValueWithoutNotify(seed); Generate(); })
-            {
-                text = "Generate new level",
-                tooltip = "Makes a new level with a new ID.",
-            };
-            generate.style.height = 26;
-            generate.style.paddingLeft = generate.style.paddingRight = 14;
-            actions.Add(generate);
-            var idLabel = new Label("ID");
-            idLabel.style.color = Muted;
-            idLabel.style.marginLeft = 14;
-            actions.Add(idLabel);
-            seedField = new LongField { value = seed, tooltip = "Every level has an ID. Type an ID to get the same level back." };
-            seedField.style.width = 80;
-            seedField.RegisterValueChangedCallback(e =>
-            {
-                seed = Math.Max(0, e.newValue);
-                Generate();
-            });
-            actions.Add(seedField);
-            root.Add(actions);
+            panel = new ScrollView(ScrollViewMode.Vertical);
+            panel.AddToClassList("pt-panel");
+            root.Add(panel);
 
-            // The check results, one small label each.
-            checkRow = new VisualElement();
-            checkRow.style.flexDirection = FlexDirection.Row;
-            checkRow.style.flexWrap = Wrap.Wrap;
-            checkRow.style.marginTop = 8;
-            checkRow.style.marginBottom = 8;
-            root.Add(checkRow);
-
-            message = new Label();
-            message.style.color = Bad;
-            message.style.whiteSpace = WhiteSpace.Normal;
-            message.style.display = DisplayStyle.None;
-            root.Add(message);
-
-            // The map takes the rest of the window.
             var canvas = new VisualElement();
-            canvas.style.flexGrow = 1;
-            canvas.style.backgroundColor = Canvas;
-            canvas.style.borderTopLeftRadius = canvas.style.borderTopRightRadius = 8;
-            canvas.style.borderBottomLeftRadius = canvas.style.borderBottomRightRadius = 8;
-            canvas.style.paddingLeft = canvas.style.paddingRight = 12;
-            canvas.style.paddingTop = canvas.style.paddingBottom = 12;
-            map = new MapView();
+            canvas.AddToClassList("pt-canvas");
+            actions = Widgets.Row("pt-actions");
+            status = Widgets.Row("pt-status");
+            map = new MapView { focusable = true };
+            // Clicking the map gives it the keys, so the arrow keys play.
+            map.RegisterCallback<PointerDownEvent>(e => map.Focus());
+            canvas.Add(actions);
+            canvas.Add(status);
             canvas.Add(map);
             root.Add(canvas);
 
             // Reload the script when its file changes, so edits show up at once.
-            root.schedule.Execute(WatchScript).Every(500);
+            root.schedule.Execute(() =>
+            {
+                if (State != null && State.ScriptChanged()) ValuesChanged();
+            }).Every(500);
 
-            Generate();
+            State.SelectGame(0);
+            Refresh();
         }
 
         void OnDisable()
         {
             // The script lives in native memory; give it back before Unity
             // reloads scripts or closes the window.
-            source?.Dispose();
-            source = null;
+            State?.Dispose();
         }
 
-        void Generate()
+        // ── What the panels call ────────────────────────────────────────────
+
+        // A value changed: make the level again and redraw.
+        public void ValuesChanged()
         {
-            ShowMessage("");
-            if (!GeneratorSource.BridgeAvailable(out string problem))
+            State.Generate();
+            QueueRefresh();
+        }
+
+        // Only the view changed (another category, a row opened): redraw.
+        public void ViewChanged()
+        {
+            QueueRefresh();
+        }
+
+        public void NewLevel()
+        {
+            State.Seed = Random.Range(0, 100000);   // short IDs are easier to read and type
+            ValuesChanged();
+        }
+
+        public void StartPlay()
+        {
+            State.StartPlay();
+            QueueRefresh();
+            map.Focus();
+        }
+
+        public void StopPlay()
+        {
+            State.Playing = false;
+            QueueRefresh();
+        }
+
+        public void SetHoverObject(int index)
+        {
+            if (State.HoverObject == index) return;
+            State.HoverObject = index;
+            UpdateMap();
+        }
+
+        public void SetHoverCheck(string id)
+        {
+            if (State.HoverCheck == id) return;
+            State.HoverCheck = id;
+            UpdateMap();
+        }
+
+        // ── Drawing ─────────────────────────────────────────────────────────
+
+        // Rebuilds the screen once, on the next editor update. A rebuild never
+        // runs inside the click that caused it, so a button is never removed
+        // while it is handling its own click.
+        void QueueRefresh()
+        {
+            if (refreshQueued) return;
+            refreshQueued = true;
+            rootVisualElement.schedule.Execute(() =>
             {
-                ShowMessage(problem + "\nRun build.cmd in the repository folder with Unity closed, then open Unity again.");
+                refreshQueued = false;
+                Refresh();
+            });
+        }
+
+        void Refresh()
+        {
+            if (State == null) return;
+            seed = State.Seed;
+            category = State.Category;
+            openObjects = new List<string>(State.Open);
+
+            Vector2 scroll = panel.scrollOffset;
+            StripView.Build(this, strip);
+            ObjectPanel.Build(this, panel);
+            // The new content is measured on the next update, so the scroll
+            // position is put back then too.
+            panel.scrollOffset = scroll;
+            panel.schedule.Execute(() => panel.scrollOffset = scroll);
+            CanvasArea.BuildActions(this, actions);
+            CanvasArea.BuildStatus(this, status);
+            UpdateMap();
+
+            // A rebuild can remove the focused control. Give the keys back to
+            // the map while playing, else to the window, so G and the arrows work.
+            var focused = rootVisualElement.focusController?.focusedElement as VisualElement;
+            if (State.Playing) map.Focus();
+            else if (focused == null || focused.panel == null) rootVisualElement.Focus();
+        }
+
+        void UpdateMap()
+        {
+            var marks = new MapMarks { Highlight = State.HoverObject };
+            if (State.Playing && State.Play != null)
+            {
+                marks.Hero = State.Play.Hero;
+                marks.Removed = State.Play.Removed;
+            }
+            foreach (CheckResult res in State.Report.Results)
+            {
+                if (!res.Ran) continue;
+                CheckKind kind = State.KindOf(res.Id);
+                if (kind == CheckKind.Connectivity && !res.Passed) marks.Bad.AddRange(res.Cells);
+                // A path appears while its check is pointed at, in the chips or the Goal panel.
+                if (kind != CheckKind.Connectivity && State.HoverCheck == res.Id) marks.Path = res.Cells;
+            }
+            map.Show(State.Game, State.Report.Level, marks, State.Popups);
+        }
+
+        // ── Keys ────────────────────────────────────────────────────────────
+
+        void OnKeyDown(KeyDownEvent e)
+        {
+            if (State == null || InTextField(e.target as VisualElement)) return;
+            if (!State.Playing)
+            {
+                if (e.keyCode == KeyCode.G && State.Source == LevelSourceMode.Generator)
+                {
+                    NewLevel();
+                    e.StopPropagation();
+                }
                 return;
             }
-            if (source == null) LoadScript();
-            if (!source.Ready)
+            Dir? d = null;
+            switch (e.keyCode)
             {
-                ShowMessage("Script error: " + source.Error);
-                return;
+                case KeyCode.UpArrow: case KeyCode.W: d = Dir.Up; break;
+                case KeyCode.DownArrow: case KeyCode.S: d = Dir.Down; break;
+                case KeyCode.LeftArrow: case KeyCode.A: d = Dir.Left; break;
+                case KeyCode.RightArrow: case KeyCode.D: d = Dir.Right; break;
             }
-
-            report = GenerationLoop.GenerateUntilPass(game, source, (ulong)seed);
-
-            var bad = new List<int>();
-            checkRow.Clear();
-            foreach (CheckResult r in report.Results)
-            {
-                if (!r.Ran) continue;
-                CheckKind kind = KindOf(r.Id);
-                string text = r.Label;
-                if (kind == CheckKind.Distance && r.Value >= 0) text += ": " + r.Value + " steps";
-                if (kind == CheckKind.ThreatsOnWay && r.Value >= 0) text += ": " + r.Value;
-                checkRow.Add(Chip(text, r.Passed ? Good : Bad, r.Reason));
-                if (kind == CheckKind.Connectivity && !r.Passed) bad.AddRange(r.Cells);
-            }
-            if (!report.Passed)
-            {
-                string tip = "";
-                foreach (CheckFailures f in report.Failures)
-                    tip += f.Label + " failed in " + f.Count + " of " + report.Tries + " tries. " + f.Hint + "\n";
-                checkRow.Add(Chip("No level passed in " + report.TryLimit + " tries", Warn, tip + "The map shows the level of your ID."));
-            }
-            else if (report.Tries > 1)
-            {
-                var found = new Label("found on try " + report.Tries);
-                found.style.color = Muted;
-                found.style.alignSelf = Align.Center;
-                checkRow.Add(found);
-            }
-
-            map.Show(game, report.Level, bad);
+            if (d == null) return;
+            State.Move(d.Value, EditorApplication.timeSinceStartup);
+            UpdateMap();       // the hero moves at once
+            QueueRefresh();    // the stats line follows on the next update
+            e.StopPropagation();
         }
 
-        void LoadScript()
+        // True while the designer types in a number box, so G and W, A, S, D
+        // stay plain typing there.
+        static bool InTextField(VisualElement e)
         {
-            if (source == null) source = new GeneratorSource();
-            source.Load(ScriptPath);
-            scriptTime = File.Exists(ScriptPath) ? File.GetLastWriteTimeUtc(ScriptPath) : default;
-        }
-
-        void WatchScript()
-        {
-            if (source == null || game == null || !File.Exists(ScriptPath)) return;
-            DateTime t = File.GetLastWriteTimeUtc(ScriptPath);
-            if (t == scriptTime) return;
-            LoadScript();
-            Generate();
-        }
-
-        CheckKind KindOf(string id)
-        {
-            foreach (Check c in game.Goal.Checks)
-                if (c.Id == id) return c.Kind;
-            return CheckKind.Connectivity;
-        }
-
-        void ShowMessage(string text)
-        {
-            message.text = text;
-            message.style.display = string.IsNullOrEmpty(text) ? DisplayStyle.None : DisplayStyle.Flex;
-        }
-
-        // A small rounded label with a coloured dot, used for check results.
-        static VisualElement Chip(string text, Color color, string tooltip)
-        {
-            var chip = new VisualElement { tooltip = tooltip };
-            chip.style.flexDirection = FlexDirection.Row;
-            chip.style.alignItems = Align.Center;
-            chip.style.backgroundColor = new Color(color.r, color.g, color.b, 0.14f);
-            chip.style.borderTopLeftRadius = chip.style.borderTopRightRadius = 12;
-            chip.style.borderBottomLeftRadius = chip.style.borderBottomRightRadius = 12;
-            chip.style.paddingLeft = 10;
-            chip.style.paddingRight = 10;
-            chip.style.height = 24;
-            chip.style.marginRight = 6;
-            chip.style.marginBottom = 4;
-
-            var dot = new VisualElement();
-            dot.style.width = dot.style.height = 8;
-            dot.style.backgroundColor = color;
-            dot.style.borderTopLeftRadius = dot.style.borderTopRightRadius = 4;
-            dot.style.borderBottomLeftRadius = dot.style.borderBottomRightRadius = 4;
-            dot.style.marginRight = 6;
-            chip.Add(dot);
-
-            var label = new Label(text);
-            label.style.color = color;
-            chip.Add(label);
-            return chip;
+            for (; e != null; e = e.parent)
+                if (e is IntegerField || e is LongField || e is TextField) return true;
+            return false;
         }
     }
 }

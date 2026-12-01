@@ -1,0 +1,531 @@
+/* The look of the Playtester window. Colours and sizes live here, so the
+   design can change without touching the C# code. The colours are the same
+   as in the C++ tool (src/ui/ui_style.hpp). Colours that change with the
+   state (passed, failed, HP) are set in Widgets.cs. */
+
+.pt-root {
+    --pt-bg: #12161F;
+    --pt-panel: #1A1F2C;
+    --pt-canvas: #161B27;
+    --pt-frame: #232A3C;
+    --pt-frame-hi: #2C354A;
+    --pt-frame-on: #353F58;
+    --pt-text: #F1EBDD;
+    --pt-muted: #9AA0AE;
+    --pt-faint: #6B7184;
+    --pt-good: #7CC576;
+    --pt-good-hi: #8FD487;
+    --pt-warn: #F2B04A;
+    --pt-bad: #E5534B;
+
+    flex-grow: 1;
+    flex-direction: row;
+    background-color: var(--pt-bg);
+    padding: 12px;
+    color: var(--pt-text);
+    font-size: 13px;
+}
+
+.pt-row {
+    flex-direction: row;
+}
+
+.pt-muted {
+    color: var(--pt-muted);
+    white-space: normal;
+}
+
+/* ── Columns ─────────────────────────────────────────────────────────── */
+
+.pt-strip {
+    width: 170px;
+    flex-shrink: 0;
+    flex-direction: column;
+    padding-top: 2px;
+}
+
+.pt-panel {
+    width: 360px;
+    flex-shrink: 0;
+    background-color: var(--pt-panel);
+    border-radius: 8px;
+    padding: 14px 16px;
+    margin-right: 12px;
+}
+
+.pt-canvas {
+    flex-grow: 1;
+    flex-direction: column;
+    background-color: var(--pt-canvas);
+    border-radius: 8px;
+    padding: 12px;
+}
+
+/* ── Buttons ─────────────────────────────────────────────────────────── */
+
+.pt-root .unity-button.pt-button {
+    height: 26px;
+    padding: 0 14px;
+    margin: 0 2px;
+    border-width: 0;
+    border-radius: 4px;
+    background-color: var(--pt-frame);
+    color: var(--pt-text);
+}
+
+.pt-root .unity-button.pt-button:hover {
+    background-color: var(--pt-frame-hi);
+}
+
+.pt-root .unity-button.pt-button--primary {
+    background-color: var(--pt-good);
+    color: #0F170F;
+    -unity-font-style: bold;
+}
+
+.pt-root .unity-button.pt-button--primary:hover {
+    background-color: var(--pt-good-hi);
+}
+
+.pt-root .unity-button.pt-button--subtle {
+    background-color: rgba(0, 0, 0, 0);
+    color: var(--pt-muted);
+    align-self: flex-start;
+    padding: 0 10px;
+}
+
+.pt-root .unity-button.pt-button--subtle:hover {
+    background-color: var(--pt-frame);
+    color: var(--pt-text);
+}
+
+.pt-root .unity-button.pt-button--play {
+    min-width: 70px;
+}
+
+.pt-root .unity-button:disabled {
+    opacity: 0.4;
+}
+
+/* ── Option pills, number boxes, parameter lines ─────────────────────── */
+
+.pt-pills {
+    align-self: stretch;
+}
+
+.pt-root .unity-button.pt-pill {
+    flex-grow: 1;
+    height: 22px;
+    margin: 0 1px;
+    padding: 0 6px;
+    border-width: 0;
+    border-radius: 4px;
+    background-color: var(--pt-frame);
+    color: var(--pt-muted);
+}
+
+.pt-root .unity-button.pt-pill:hover {
+    background-color: var(--pt-frame-hi);
+}
+
+.pt-root .unity-button.pt-pill--on {
+    background-color: var(--pt-frame-on);
+    color: var(--pt-text);
+}
+
+.pt-number {
+    align-items: center;
+}
+
+.pt-number__field {
+    width: 56px;
+    margin: 0;
+}
+
+.pt-root .unity-button.pt-number__step {
+    width: 22px;
+    height: 20px;
+    margin: 0 0 0 2px;
+    padding: 0;
+    border-width: 0;
+    border-radius: 4px;
+    background-color: var(--pt-frame);
+    color: var(--pt-text);
+}
+
+.pt-root .unity-button.pt-number__step:hover {
+    background-color: var(--pt-frame-hi);
+}
+
+.pt-root .unity-base-text-field__input {
+    background-color: var(--pt-frame);
+    border-color: var(--pt-frame-hi);
+    color: var(--pt-text);
+}
+
+.pt-param {
+    align-items: center;
+    justify-content: space-between;
+    min-height: 24px;
+    margin-top: 2px;
+}
+
+.pt-param__label {
+    flex-grow: 1;
+    flex-shrink: 1;
+    color: var(--pt-muted);
+    white-space: normal;
+}
+
+.pt-param__control {
+    width: 150px;
+    flex-shrink: 0;
+    flex-direction: column;
+    align-items: flex-end;
+}
+
+.pt-param__fixed {
+    color: var(--pt-faint);
+    -unity-text-align: middle-right;
+}
+
+.pt-range {
+    align-items: center;
+    margin-top: 2px;
+}
+
+.pt-range__field {
+    width: 56px;
+    margin: 0;
+}
+
+.pt-range__to {
+    color: var(--pt-faint);
+    margin: 0 4px;
+}
+
+.pt-dropdown {
+    width: 150px;
+    margin: 0;
+}
+
+/* ── Left strip ──────────────────────────────────────────────────────── */
+
+.pt-strip__game {
+    font-size: 15px;
+    -unity-font-style: bold;
+    color: var(--pt-text);
+    white-space: normal;
+    margin-bottom: 6px;
+    margin-right: 10px;
+}
+
+.pt-strip__source {
+    margin-right: 10px;
+}
+
+.pt-strip__list {
+    margin-top: 16px;
+}
+
+.pt-cat {
+    height: 36px;
+    align-items: center;
+    padding: 0 10px;
+    margin-bottom: 2px;
+    border-radius: 6px;
+}
+
+.pt-cat:hover {
+    background-color: rgba(26, 31, 44, 0.5);
+}
+
+/* The chosen category joins the panel on its right, like a tab. */
+.pt-cat--on,
+.pt-cat--on:hover {
+    background-color: var(--pt-panel);
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+}
+
+.pt-cat__name {
+    color: var(--pt-muted);
+}
+
+.pt-cat--on .pt-cat__name {
+    color: var(--pt-text);
+}
+
+.pt-cat__icons {
+    align-items: center;
+}
+
+/* ── Middle panel ────────────────────────────────────────────────────── */
+
+.pt-panel__title {
+    font-size: 18px;
+    -unity-font-style: bold;
+    color: var(--pt-text);
+}
+
+.pt-panel__line {
+    color: var(--pt-muted);
+    white-space: normal;
+    margin-bottom: 10px;
+}
+
+.pt-problem {
+    color: var(--pt-bad);
+    white-space: normal;
+    margin-top: 10px;
+}
+
+.pt-warning {
+    color: var(--pt-warn);
+    white-space: normal;
+    margin-top: 4px;
+}
+
+.pt-object {
+    border-radius: 6px;
+    padding: 4px 6px;
+    margin-bottom: 4px;
+}
+
+.pt-object:hover {
+    background-color: rgba(35, 42, 60, 0.35);
+}
+
+.pt-object--open,
+.pt-object--open:hover {
+    background-color: rgba(35, 42, 60, 0.55);
+}
+
+.pt-object__header {
+    align-items: center;
+    min-height: 44px;
+}
+
+.pt-object__hit {
+    flex-grow: 1;
+    flex-shrink: 1;
+    align-items: center;
+    overflow: hidden;
+}
+
+.pt-object__texts {
+    flex-shrink: 1;
+    margin-left: 10px;
+    overflow: hidden;
+}
+
+.pt-object__name {
+    -unity-font-style: bold;
+    color: var(--pt-text);
+}
+
+.pt-object__summary {
+    color: var(--pt-faint);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.pt-object__main {
+    flex-shrink: 0;
+    align-items: center;
+}
+
+.pt-object__main-label {
+    color: var(--pt-faint);
+    margin-right: 6px;
+}
+
+.pt-object__main-range {
+    color: var(--pt-text);
+}
+
+.pt-object__details {
+    padding-left: 36px;
+    padding-bottom: 6px;
+}
+
+.pt-object__description {
+    color: var(--pt-muted);
+    white-space: normal;
+    margin-bottom: 4px;
+}
+
+/* ── Goal panel ──────────────────────────────────────────────────────── */
+
+.pt-goal__condition {
+    align-items: center;
+    min-height: 22px;
+}
+
+.pt-goal__win {
+    width: 50px;
+    color: var(--pt-good);
+}
+
+.pt-goal__lose {
+    width: 50px;
+    color: var(--pt-bad);
+}
+
+.pt-goal__condition-text {
+    color: var(--pt-text);
+}
+
+.pt-goal__checks {
+    -unity-font-style: bold;
+    color: var(--pt-text);
+    margin-top: 12px;
+}
+
+.pt-goal__tries {
+    margin-top: 10px;
+}
+
+.pt-check {
+    background-color: rgba(35, 42, 60, 0.25);
+    border-radius: 6px;
+    padding: 6px 10px;
+    margin-top: 6px;
+}
+
+.pt-check:hover {
+    background-color: rgba(35, 42, 60, 0.45);
+}
+
+.pt-check__header {
+    align-items: center;
+    min-height: 24px;
+}
+
+.pt-check__name {
+    -unity-font-style: bold;
+    color: var(--pt-text);
+    margin-left: 8px;
+}
+
+.pt-check__name--agents {
+    -unity-font-style: bold;
+    color: var(--pt-faint);
+    margin-left: 8px;
+}
+
+.pt-check__agents {
+    color: var(--pt-faint);
+}
+
+.pt-check__reason {
+    color: var(--pt-faint);
+    white-space: normal;
+}
+
+.pt-check__hint {
+    color: var(--pt-warn);
+    white-space: normal;
+}
+
+/* ── Chips and dots ──────────────────────────────────────────────────── */
+
+.pt-chip {
+    flex-direction: row;
+    align-items: center;
+    height: 24px;
+    padding: 0 10px;
+    border-radius: 12px;
+    margin-right: 6px;
+    margin-bottom: 4px;
+}
+
+.pt-chip__text {
+    margin-left: 6px;
+}
+
+.pt-dot {
+    flex-shrink: 0;
+}
+
+/* ── Canvas: actions, status line, map ───────────────────────────────── */
+
+.pt-actions {
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.pt-actions__id {
+    color: var(--pt-faint);
+    margin-left: 14px;
+    margin-right: 4px;
+}
+
+.pt-actions__seed {
+    width: 80px;
+    margin: 0;
+}
+
+.pt-actions__file {
+    width: 170px;
+    margin: 0;
+}
+
+.pt-status {
+    flex-wrap: wrap;
+    align-items: center;
+    min-height: 28px;
+    margin-bottom: 6px;
+}
+
+.pt-status__note {
+    color: var(--pt-faint);
+}
+
+.pt-hud__stat {
+    align-items: center;
+    margin-right: 18px;
+}
+
+.pt-hud__label {
+    color: var(--pt-faint);
+    margin-right: 6px;
+}
+
+.pt-hud__bar {
+    width: 130px;
+    height: 10px;
+    border-radius: 5px;
+    background-color: var(--pt-frame);
+    overflow: hidden;
+    margin-right: 6px;
+}
+
+.pt-hud__fill {
+    height: 100%;
+    border-radius: 5px;
+}
+
+.pt-hud__value {
+    color: var(--pt-text);
+}
+
+.pt-hud__number {
+    -unity-font-style: bold;
+    color: var(--pt-text);
+}
+
+.pt-map {
+    flex-grow: 1;
+}
+
+.pt-map__empty {
+    color: var(--pt-faint);
+}
+
+.pt-popup {
+    position: absolute;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+}
