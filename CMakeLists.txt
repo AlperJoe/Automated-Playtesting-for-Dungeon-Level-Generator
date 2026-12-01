@@ -48,21 +48,46 @@ target_link_libraries(imgui_lib PUBLIC SDL3::SDL3-static)
 # ── LevelScript: Bojan's generator, from the submodule (pinned commit) ────────
 add_subdirectory(external/levelscript/src)   # defines ls_lib
 
-# ── The tool ──────────────────────────────────────────────────────────────────
-add_executable(playtester
-    src/main.cpp
-    src/level_check.cpp
-    src/level_source.cpp
-    src/ui_style.cpp
-    src/map.cpp
-    src/map_view.cpp
+function(tool_warnings target)
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /W4)
+    else()
+        target_compile_options(${target} PRIVATE -Wall -Wextra)
+    endif()
+endfunction()
+
+# ── tool_core: everything except the UI ───────────────────────────────────────
+# It does not link ImGui or SDL, so core code cannot use them. This keeps the
+# core free of screen code, and only the UI has to be rewritten for Unity.
+add_library(tool_core STATIC
+    src/core/checks/level_check.cpp
+    src/core/level/level_source.cpp
+    src/core/level/map.cpp
 )
-target_link_libraries(playtester PRIVATE ls_lib imgui_lib)
+target_include_directories(tool_core PUBLIC src)
+target_link_libraries(tool_core PUBLIC ls_lib)
+tool_warnings(tool_core)
+
+# ── playtester: the UI ────────────────────────────────────────────────────────
+add_executable(playtester
+    src/ui/main.cpp
+    src/ui/ui_style.cpp
+    src/ui/map_view.cpp
+)
+target_link_libraries(playtester PRIVATE tool_core imgui_lib)
 target_compile_definitions(playtester PRIVATE
     DEFAULT_SCRIPT="${CMAKE_SOURCE_DIR}/scripts/roguelike.lvs"
     ASSET_DIR="${CMAKE_SOURCE_DIR}/assets")
-if(MSVC)
-    target_compile_options(playtester PRIVATE /W4)
-else()
-    target_compile_options(playtester PRIVATE -Wall -Wextra)
-endif()
+tool_warnings(playtester)
+
+# ── tool_tests: tests for tool_core, without a window ─────────────────────────
+add_executable(tool_tests tests/tool_tests.cpp)
+target_link_libraries(tool_tests PRIVATE tool_core)
+target_compile_definitions(tool_tests PRIVATE
+    DEFAULT_SCRIPT="${CMAKE_SOURCE_DIR}/scripts/roguelike.lvs"
+    GOLDEN_DIR="${CMAKE_SOURCE_DIR}/tests/golden"
+    LEVEL_DIR="${CMAKE_SOURCE_DIR}/levels")
+tool_warnings(tool_tests)
+
+enable_testing()
+add_test(NAME tool_tests COMMAND tool_tests)

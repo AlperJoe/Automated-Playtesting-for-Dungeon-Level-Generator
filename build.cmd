@@ -1,0 +1,35 @@
+@echo off
+rem Builds the tool on Windows with the Visual Studio C++ tools.
+rem   build.cmd        build
+rem   build.cmd run    build, then open the tool
+rem   build.cmd test   build, then run the tests
+setlocal
+cd /d "%~dp0"
+
+rem Load the C++ compiler only if this terminal does not have it yet.
+where cl >nul 2>nul && goto build
+set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
+if not exist "%VSWHERE%" goto no_vs
+set "VSDIR="
+for /f "usebackq tokens=*" %%i in (`"%VSWHERE%" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSDIR=%%i"
+if not defined VSDIR goto no_vs
+call "%VSDIR%\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64 -no_logo
+where cl >nul 2>nul || goto no_vs
+
+:build
+if not exist build\build.ninja cmake -S . -B build -G Ninja
+if errorlevel 1 goto failed
+cmake --build build
+if errorlevel 1 goto failed
+
+if /i "%~1"=="run" build\playtester.exe
+if /i "%~1"=="test" build\tool_tests.exe
+exit /b %errorlevel%
+
+:no_vs
+echo Could not find the Visual Studio C++ tools. See "Build on Windows" in README.md.
+exit /b 1
+
+:failed
+echo Build failed.
+exit /b 1

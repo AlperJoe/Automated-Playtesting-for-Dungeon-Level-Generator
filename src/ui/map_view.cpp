@@ -1,4 +1,4 @@
-#include "map_view.hpp"
+#include "ui/map_view.hpp"
 #include "imgui.h"
 #include <algorithm>
 #include <cmath>

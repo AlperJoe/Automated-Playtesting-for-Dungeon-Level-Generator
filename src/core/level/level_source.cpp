@@ -1,4 +1,4 @@
-#include "level_source.hpp"
+#include "core/level/level_source.hpp"
 #include "parser.hpp"   // LevelScript's parser, used only to list the params
 #include <filesystem>
 #include <fstream>

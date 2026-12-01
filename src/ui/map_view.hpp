@@ -1,5 +1,5 @@
 #pragma once
-#include "map.hpp"
+#include "core/level/map.hpp"
 
 // Draws the map into the current ImGui window, inside a box of the given
 // height and the full available width. The empty border around the level is
