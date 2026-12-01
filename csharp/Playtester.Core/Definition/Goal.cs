@@ -41,7 +41,7 @@ namespace Playtester.Core
         Connectivity,   // every Thing can be reached from the hero's start
         Distance,       // shortest path from start to the win object, at least "min"
         ThreatsOnWay,   // Threat objects that must be stepped on to win, in min..max
-        Survival,       // needs agents
+        Survival,       // the hero can reach a win alive (the solver); setting "random": 0 Average, 1 Worst case
         TestGoals,      // needs agents
     }
 

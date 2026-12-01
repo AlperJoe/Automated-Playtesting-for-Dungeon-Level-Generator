@@ -46,7 +46,7 @@ namespace Playtester.Core
                     case CheckKind.Connectivity: results.Add(Connectivity(game, level, check)); break;
                     case CheckKind.Distance:     results.Add(Distance(game, level, check)); break;
                     case CheckKind.ThreatsOnWay: results.Add(Threats(game, level, check)); break;
-                    case CheckKind.Survival:
+                    case CheckKind.Survival:     results.Add(Survival(game, level, check)); break;
                     case CheckKind.TestGoals:    results.Add(NotRun(check, "Comes with agents.")); break;
                 }
             }
@@ -145,6 +145,23 @@ namespace Playtester.Core
             return cost[best];
         }
 
+        // How a survival check counts random amounts, from its "random"
+        // setting: the first option (0) counts the middle of a range
+        // (Average), the second (1) the number that is worst for the hero.
+        public static RandomMode SurvivalMode(Check check)
+        {
+            return Def.Setting(check, "random", 0) == 1 ? RandomMode.WorstCase : RandomMode.Fixed;
+        }
+
+        // The same for a game: the setting of its first survival check, or
+        // Average when it has none.
+        public static RandomMode SurvivalMode(GameDefinition game)
+        {
+            foreach (var c in game.Goal.Checks)
+                if (c.Kind == CheckKind.Survival) return SurvivalMode(c);
+            return RandomMode.Fixed;
+        }
+
         // ── The checks ──────────────────────────────────────────────────────
 
         static int[] Bfs(GameDefinition game, Level level, int from, int[] parent)
@@ -233,6 +250,51 @@ namespace Playtester.Core
             r.Reason = "Shortest path: " + Plural(r.Value, "step", "steps") +
                        " (needs at least " + min + ").";
             return r;
+        }
+
+        // Can the hero reach a win alive? Value is the main stat left at the
+        // end (HP), Cells the way the solver found.
+        static CheckResult Survival(GameDefinition game, Level level, Check check)
+        {
+            var r = new CheckResult { Id = check.Id, Label = check.Label, Ran = true };
+            SolverResult s = Solver.Solve(game, level, null, SurvivalMode(check));
+            if (!s.Ran)
+            {
+                r.Ran = false;
+                r.Reason = s.Problem;
+                return r;
+            }
+            if (!string.IsNullOrEmpty(s.Problem))
+            {
+                r.Passed = false;
+                r.Reason = s.Problem;
+                return r;
+            }
+            r.Passed = s.Survivable;
+            r.Cells = s.Path;
+            r.Value = s.StatLeft;
+            string goal = GoalName(game);
+            if (!s.Survivable)
+                r.Reason = "The hero cannot reach " + goal + " alive.";
+            else if (s.Stat >= 0)
+                r.Reason = "Can reach " + goal + " alive with " + s.StatLeft + " " + game.Stats[s.Stat].Label + " left (" +
+                           Plural(s.Steps, "step", "steps") + ").";
+            else
+                r.Reason = "Can reach " + goal + " alive (" + Plural(s.Steps, "step", "steps") + ").";
+            return r;
+        }
+
+        // "the exit": the object of the first win condition that names one,
+        // so the texts use the game's own words.
+        public static string GoalName(GameDefinition game)
+        {
+            foreach (var c in game.Goal.Win)
+            {
+                if (c.Kind != ConditionKind.OnObject) continue;
+                ObjectDef o = game.FindObject(c.Object);
+                if (o != null && !string.IsNullOrEmpty(o.Name)) return "the " + o.Name.ToLowerInvariant();
+            }
+            return "the goal";
         }
 
         static CheckResult Threats(GameDefinition game, Level level, Check check)
