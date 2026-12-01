@@ -26,7 +26,7 @@ namespace Playtester.Core
         static readonly int[] Dx = { 1, -1, 0, 0 };
         static readonly int[] Dy = { 0, 0, 1, -1 };
 
-        public static List<CheckResult> RunChecks(GameDefinition game, Level level)
+        public static List<CheckResult> RunChecks(GameDefinition game, Level level, ulong seed = 0)
         {
             var results = new List<CheckResult>();
             foreach (var check in game.Goal.Checks)
@@ -46,7 +46,7 @@ namespace Playtester.Core
                     case CheckKind.Connectivity: results.Add(Connectivity(game, level, check)); break;
                     case CheckKind.Distance:     results.Add(Distance(game, level, check)); break;
                     case CheckKind.ThreatsOnWay: results.Add(Threats(game, level, check)); break;
-                    case CheckKind.Survival:     results.Add(Survival(game, level, check)); break;
+                    case CheckKind.Survival:     results.Add(Survival(game, level, check, seed)); break;
                     case CheckKind.TestGoals:    results.Add(NotRun(check, "Comes with agents.")); break;
                 }
             }
@@ -146,20 +146,25 @@ namespace Playtester.Core
         }
 
         // How a survival check counts random amounts, from its "random"
-        // setting: the first option (0) counts the middle of a range
-        // (Average), the second (1) the number that is worst for the hero.
+        // setting, in the order of its options: 0 the numbers rolled for the
+        // level's seed (the real game), 1 the best case for the hero, 2 the
+        // middle of each range, 3 the worst case.
+        public static readonly RandomMode[] SurvivalModes =
+            { RandomMode.Seeded, RandomMode.BestCase, RandomMode.Fixed, RandomMode.WorstCase };
+
         public static RandomMode SurvivalMode(Check check)
         {
-            return Def.Setting(check, "random", 0) == 1 ? RandomMode.WorstCase : RandomMode.Fixed;
+            int i = Def.Setting(check, "random", 0);
+            return i >= 0 && i < SurvivalModes.Length ? SurvivalModes[i] : RandomMode.Seeded;
         }
 
-        // The same for a game: the setting of its first survival check, or
-        // Average when it has none.
+        // The same for a game: the setting of its first survival check, or the
+        // rolled numbers when it has none.
         public static RandomMode SurvivalMode(GameDefinition game)
         {
             foreach (var c in game.Goal.Checks)
                 if (c.Kind == CheckKind.Survival) return SurvivalMode(c);
-            return RandomMode.Fixed;
+            return RandomMode.Seeded;
         }
 
         // ── The checks ──────────────────────────────────────────────────────
@@ -253,11 +258,12 @@ namespace Playtester.Core
         }
 
         // Can the hero reach a win alive? Value is the main stat left at the
-        // end (HP), Cells the way the solver found.
-        static CheckResult Survival(GameDefinition game, Level level, Check check)
+        // end (HP), Cells the way the solver found. `seed` is the level's
+        // seed, for the rolled amounts.
+        static CheckResult Survival(GameDefinition game, Level level, Check check, ulong seed)
         {
             var r = new CheckResult { Id = check.Id, Label = check.Label, Ran = true };
-            SolverResult s = Solver.Solve(game, level, null, SurvivalMode(check));
+            SolverResult s = Solver.Solve(game, level, null, SurvivalMode(check), seed);
             if (!s.Ran)
             {
                 r.Ran = false;

@@ -17,9 +17,10 @@
 // and it finds the most HP the hero can have at the exit.
 //
 // Random amounts (a monster's 5 to 14 damage) need one number. The caller
-// picks how: RandomMode.Fixed counts the middle of the range (Average),
-// RandomMode.WorstCase counts the number that is worst for the hero.
-// RandomMode.Seeded is counted like Fixed, because a search needs fixed numbers.
+// picks how: RandomMode.Seeded uses the numbers rolled for this level's seed
+// when it starts (Fate: the real game for that seed), RandomMode.BestCase the
+// number that is best for the hero (Fortune), RandomMode.Fixed the middle of
+// the range (Fair fight) and RandomMode.WorstCase the worst (Doom).
 
 using System;
 using System.Collections.Generic;
@@ -52,12 +53,14 @@ namespace Playtester.Core
 
         // `startStats` are the stats at the start (null: the game's own start
         // values). A run of levels passes the stats left at the previous exit.
-        public static SolverResult Solve(GameDefinition game, Level level, IList<int> startStats, RandomMode mode)
+        // `seed` is the level's seed; only Seeded mode uses it, for the rolls.
+        public static SolverResult Solve(GameDefinition game, Level level, IList<int> startStats, RandomMode mode,
+                                         ulong seed = 0)
         {
             var result = new SolverResult();
-            if (mode == RandomMode.Seeded) mode = RandomMode.Fixed;
 
-            PlayState start = Rules.Start(game, level, 0);
+            PlayState start = Rules.Start(game, level, seed);
+            Dictionary<long, int> rolls = start.Rolls;
             if (startStats != null)
                 for (int i = 0; i < start.Stats.Count && i < startStats.Count; ++i) start.Stats[i] = startStats[i];
             result.Stat = MainStat(game, out bool higherIsBetter);
@@ -165,9 +168,9 @@ namespace Playtester.Core
                     for (int s = 0; s < statCount; ++s) values[s] = stats[node * statCount + s];
                     int nextMask = mask;
                     bool thingGone = bit[next] >= 0 && (mask & (1 << bit[next])) != 0;
-                    Apply(game, level.Ground[next], values, direction, mode, ref thingGone);
+                    Apply(game, level.Ground[next], next, 0, values, direction, mode, rolls, ref thingGone);
                     if (!thingGone && level.Thing[next] >= 0)
-                        Apply(game, level.Thing[next], values, direction, mode, ref thingGone);
+                        Apply(game, level.Thing[next], next, 1, values, direction, mode, rolls, ref thingGone);
                     if (thingGone && bit[next] >= 0) nextMask |= 1 << bit[next];
 
                     // Then lose, then win.
@@ -292,7 +295,8 @@ namespace Playtester.Core
         // The object's "on enter" effects on the stats that matter, like
         // Rules.RunBehaviors. Stats that do not matter (treasures) are left
         // alone. `gone` becomes true when the object removes the thing on the tile.
-        static void Apply(GameDefinition game, int obj, int[] values, int[] direction, RandomMode mode, ref bool gone)
+        static void Apply(GameDefinition game, int obj, int cell, int layer, int[] values, int[] direction, RandomMode mode,
+                          Dictionary<long, int> rolls, ref bool gone)
         {
             if (obj < 0) return;
             ObjectDef o = game.Objects[obj];
@@ -309,7 +313,7 @@ namespace Playtester.Core
                     int stat = game.StatIndex(e.Stat);
                     Param p = game.FindParam(o.Id, e.Param);
                     if (stat < 0 || p == null || direction[stat] == 0) continue;
-                    int amount = Rules.Resolve(p, e.Sign, mode, null);
+                    int amount = Rules.Amount(rolls, cell, layer, o, p, e.Sign, mode, null);
                     int max = game.StatIndex(game.Stats[stat].MaxStat);
                     int limit = max < 0 ? int.MaxValue : values[max];
                     values[stat] = Math.Min(values[stat] + e.Sign * amount, limit);

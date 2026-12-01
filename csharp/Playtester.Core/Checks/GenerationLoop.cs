@@ -40,7 +40,7 @@ namespace Playtester.Core
             {
                 ulong s = unchecked(seed + (ulong)t);
                 Level level = source.Generate(game, s);
-                List<CheckResult> results = Checks.RunChecks(game, level);
+                List<CheckResult> results = Checks.RunChecks(game, level, s);
                 report.Tries = t + 1;
                 CountFailures(game, results, report.Failures);
                 bool passed = Checks.AllPassed(results);
@@ -60,16 +60,18 @@ namespace Playtester.Core
             return report;
         }
 
-        // The same report for a ready-made level: one try, no loop.
-        public static GenerationReport CheckLevel(GameDefinition game, Level level)
+        // The same report for a ready-made level: one try, no loop. `seed`
+        // rolls its random amounts, like the game started with that seed.
+        public static GenerationReport CheckLevel(GameDefinition game, Level level, ulong seed = 0)
         {
             var report = new GenerationReport
             {
                 Level = level.Clone(),
+                Seed = seed,
                 Tries = 1,
                 TryLimit = 1,
             };
-            report.Results = Checks.RunChecks(game, level);
+            report.Results = Checks.RunChecks(game, level, seed);
             report.Passed = Checks.AllPassed(report.Results);
             CountFailures(game, report.Results, report.Failures);
             return report;

@@ -358,14 +358,24 @@ namespace Playtester.Tests
             Rules.Step(game, row, b, Dir.Right);
             CheckEq(a.Stats[hp], b.Stats[hp], "same seed, same game");
             Check(a.Stats[hp] >= 40 - 14 && a.Stats[hp] <= 40 - 5, "damage in range");
+            // Like the original MiniDungeons, each monster's damage is rolled once
+            // when the level starts: a fresh copy keeps it, other seeds change it.
+            PlayState fresh = Rules.WithFreshRandomness(Rules.Start(game, row, 99), 3);
+            Rules.Step(game, row, fresh, Dir.Right);
+            CheckEq(fresh.Stats[hp], a.Stats[hp], "a fresh copy keeps the rolled damage");
             int differs = 0;
             for (ulong k = 1; k <= 20; ++k)
             {
-                PlayState c = Rules.WithFreshRandomness(Rules.Start(game, row, 99), k);
+                PlayState c = Rules.Start(game, row, k);
                 Rules.Step(game, row, c, Dir.Right);
                 differs += c.Stats[hp] != a.Stats[hp] ? 1 : 0;
             }
-            Check(differs > 0, "a fresh copy rolls new damage");
+            Check(differs > 0, "other seeds roll other damage");
+
+            // Best case is the lowest damage.
+            PlayState lucky = Rules.Start(game, row, 1);
+            Rules.Step(game, row, lucky, Dir.Right, new PlaySettings(RandomMode.BestCase, 1000));
+            CheckEq(lucky.Stats[hp], 40 - 5, "best case damage");
 
             // A copied state is a separate game.
             PlayState orig = Rules.Start(game, row, 5);
@@ -402,12 +412,15 @@ namespace Playtester.Tests
             GameDefinition game = MiniDungeons.Create();
             Level map0 = LevelFile.Load(game, PaperLevel(0)).Level;
             Level map3 = LevelFile.Load(game, PaperLevel(3)).Level;
-            Play(game, map0, 42, RandomMode.Seeded, 0x0528913119B3BA8CUL, 300, new[] { 37, 40, 1 }, 300,
-                 PlayResult.Playing, 7, 81, 7, "Potion: HP +10 (now 37)", 15755400384260043881UL, "map0 seeded");
+            // The two Seeded walks no longer match C++: damage is now rolled once
+            // per monster when the level starts (like the original game), from
+            // its own numbers, so the walk's Rng stays at the seed.
+            Play(game, map0, 42, RandomMode.Seeded, 0x0528913119B3BA8CUL, 300, new[] { 40, 40, 1 }, 300,
+                 PlayResult.Playing, 7, 81, 7, "Potion: HP +8 (now 40)", 42UL, "map0 seeded");
             Play(game, map0, 42, RandomMode.WorstCase, 0x0528913119B3BA8CUL, 300, new[] { 28, 40, 1 }, 300,
                  PlayResult.Playing, 7, 81, 7, "Potion: HP +10 (now 28)", 42UL, "map0 worst case");
             Play(game, map3, 7, RandomMode.Seeded, 0x1A5D4EE0BBAC3AE8UL, 300, new[] { 18, 40, 2 }, 300,
-                 PlayResult.Playing, 6, 69, 6, "Treasure: Treasures +1 (now 2)", 15755400384260043846UL, "map3 seeded");
+                 PlayResult.Playing, 6, 69, 6, "Treasure: Treasures +1 (now 2)", 7UL, "map3 seeded");
             Play(game, map3, 7, RandomMode.Fixed, 0x1A5D4EE0BBAC3AE8UL, 300, new[] { 23, 40, 2 }, 300,
                  PlayResult.Playing, 6, 69, 6, "Treasure: Treasures +1 (now 2)", 7UL, "map3 fixed");
             GameDefinition weak = MiniDungeons.Create();
@@ -457,6 +470,7 @@ namespace Playtester.Tests
             Console.WriteLine("checks on the paper levels give the measured values");
             GameDefinition game = MiniDungeons.Create();
             game.CheckSetting("threats_on_way", "enabled").Value = 1;
+            game.CheckSetting("survival", "random").Value = 2;   // Fair fight: the average numbers below
             for (int i = 0; i <= 10; ++i)
             {
                 Level level = LevelFile.Load(game, PaperLevel(i)).Level;
@@ -775,6 +789,7 @@ namespace Playtester.Tests
         {
             Console.WriteLine("the generation loop rejects levels the hero cannot survive");
             GameDefinition game = MiniDungeons.Create();
+            game.CheckSetting("survival", "random").Value = 2;   // Fair fight, so the HP below is exact
             Level deadly = LevelFile.Parse(game,
                 "####################\n" +
                 "#E.mmmmm..........X#\n" +
@@ -797,6 +812,80 @@ namespace Playtester.Tests
             CheckEq(GenerationLoop.GenerateUntilPass(game, source, 10).Seed, 10UL, "check off: the first level stays");
         }
 
+        // Fate: the solver uses the damage rolled for the seed, so playing its
+        // way with the rules (Seeded) ends exactly as it says.
+        static void TestSolverFateIsTheRealGame()
+        {
+            Console.WriteLine("the solver's Fate answer is the game that is really played for that seed");
+            GameDefinition game = MiniDungeons.Create();
+            int hp = game.StatIndex("hp");
+            int checkedWays = 0, differentFromAverage = 0;
+            for (int i = 0; i <= 10; ++i)
+            {
+                Level level = LevelFile.Load(game, PaperLevel(i)).Level;
+                for (ulong seed = 1; seed <= 5; ++seed)
+                {
+                    SolverResult way = Solver.Solve(game, level, null, RandomMode.Seeded, seed);
+                    Check(way.Ran, "ran map" + i + " seed " + seed);
+                    if (!way.Survivable) continue;
+                    PlayState s = Rules.Start(game, level, seed);
+                    for (int k = 1; k < way.Path.Count; ++k)
+                    {
+                        int a = way.Path[k - 1], b = way.Path[k];
+                        Dir d = b == a + 1 ? Dir.Right : b == a - 1 ? Dir.Left : b > a ? Dir.Down : Dir.Up;
+                        Rules.Step(game, level, s, d);
+                    }
+                    CheckEq(s.Result, PlayResult.Won, "the rules win on the Fate way, map" + i + " seed " + seed);
+                    CheckEq(s.Stats[hp], way.StatLeft, "with the same HP, map" + i + " seed " + seed);
+                    ++checkedWays;
+                    if (way.StatLeft != PaperSurviveAverage[i]) ++differentFromAverage;
+                }
+            }
+            Check(checkedWays >= 40, "most paper levels and seeds were checked (" + checkedWays + ")");
+            Check(differentFromAverage > 0, "Fate is not the same as Fair fight");
+
+            // The solver's Fate answer changes with the seed and stays the same for a seed.
+            Level map8 = LevelFile.Load(game, PaperLevel(8)).Level;
+            var left = new HashSet<int>();
+            for (ulong seed = 1; seed <= 20; ++seed) left.Add(Solver.Solve(game, map8, null, RandomMode.Seeded, seed).StatLeft);
+            Check(left.Count > 1, "map8: other seeds, other HP left");
+            CheckEq(Solver.Solve(game, map8, null, RandomMode.Seeded, 9).StatLeft,
+                    Solver.Solve(game, map8, null, RandomMode.Seeded, 9).StatLeft, "map8: the same seed, the same answer");
+
+            // Fortune (best case) leaves at least as much HP as Fair fight, Doom at most as much.
+            for (int i = 0; i <= 10; ++i)
+            {
+                Level level = LevelFile.Load(game, PaperLevel(i)).Level;
+                int best = Solver.Solve(game, level, null, RandomMode.BestCase).StatLeft;
+                Check(best >= PaperSurviveAverage[i] && PaperSurviveAverage[i] >= PaperSurviveWorst[i],
+                      "Fortune >= Fair fight >= Doom, map" + i);
+            }
+
+            // The check's setting picks the mode: Fate, Fortune, Fair fight, Doom.
+            Check survival = game.Goal.Checks.Find(c => c.Id == "survival");
+            var modes = new List<RandomMode>();
+            for (int v = 0; v < 4; ++v)
+            {
+                game.CheckSetting("survival", "random").Value = v;
+                modes.Add(Checks.SurvivalMode(survival));
+            }
+            CheckList(modes, new[] { RandomMode.Seeded, RandomMode.BestCase, RandomMode.Fixed, RandomMode.WorstCase },
+                      "the four damage options");
+            game.CheckSetting("survival", "random").Value = 0;
+            CheckEq(MiniDungeons.Create().CheckSetting("survival", "random").Value, 0, "Fate is the default");
+        }
+
+        static void TestLevelNames()
+        {
+            Console.WriteLine("a level's name comes from its seed and never changes");
+            CheckEq(LevelNames.For(42), LevelNames.For(42), "the same seed, the same name");
+            Check(LevelNames.For(42).StartsWith("The ", StringComparison.Ordinal), "names start with The");
+            var names = new HashSet<string>();
+            for (ulong seed = 0; seed < 200; ++seed) names.Add(LevelNames.For(seed));
+            Check(names.Count > 150, "200 seeds give many different names (" + names.Count + ")");
+            Console.WriteLine("  seed 42: " + LevelNames.For(42) + ", seed 7: " + LevelNames.For(7));
+        }
+
         static void TestRunIsRepeatable()
         {
             Console.WriteLine("a Roguelite run is the same for the same run seed");
@@ -815,7 +904,7 @@ namespace Playtester.Tests
                 CheckList(a.Chain, b.Chain, "same HP chain");
                 for (int i = 0; i < a.Levels.Count; ++i)
                     CheckEq(a.Levels[i].Report.Level.ToText(game), b.Levels[i].Report.Level.ToText(game), "same level " + i);
-                Check(a.Survivable, "the run can be survived on Average");
+                Check(a.Survivable, "the run can be survived with Fate, the default");
                 CheckEq(a.Chain.Count, Runs.Length, "an HP value after every level");
                 Check(a.Levels.TrueForAll(l => l.Report.Passed), "every level passes its own checks");
                 Check(a.Levels[1].StartStats[a.Stat] == a.Chain[0], "level 2 starts with level 1's HP");
@@ -868,7 +957,7 @@ namespace Playtester.Tests
         {
             Console.WriteLine("designer values are kept and put back, inside their limits");
             GameDefinition changed = MiniDungeons.Create();
-            changed.CheckSetting("survival", "random").Value = 1;
+            changed.CheckSetting("survival", "random").Value = 3;   // Doom
             changed.CheckSetting("threats_on_way", "max").Value = 2;
             Param walls = changed.FindParam("wall", "count");
             walls.Random = false; walls.Value = 60;
@@ -896,7 +985,7 @@ namespace Playtester.Tests
                 Check(a.Path == b.Path && a.Value == b.Value && a.Random == b.Random && a.Lo == b.Lo && a.Hi == b.Hi,
                       "value " + a.Path + " comes back the same");
             }
-            CheckEq(fresh.CheckSetting("survival", "random").Value, 1, "survival counts the worst case");
+            CheckEq(fresh.CheckSetting("survival", "random").Value, 3, "survival counts the worst case (Doom)");
             CheckEq(fresh.CheckSetting("threats_on_way", "max").Value, 2, "threats setting");
             CheckEq(fresh.FindParam("wall", "count").Random, false, "walls switched to a fixed number");
             CheckEq(fresh.CheckSetting("distance", "min").Value, 18, "distance setting");
@@ -944,7 +1033,7 @@ namespace Playtester.Tests
             CheckEq(minSteps.Value, minSteps.Max, "too many steps is cut to the maximum");
             Param maxThreats = other.CheckSetting("threats_on_way", "max");
             CheckEq(maxThreats.Value, maxThreats.Min, "a negative value is raised to the minimum");
-            CheckEq(other.CheckSetting("survival", "random").Value, 1, "a choice stays one of its options");
+            CheckEq(other.CheckSetting("survival", "random").Value, 3, "a choice stays one of its options");
             Param wallRange = other.FindParam("wall", "count");
             Check(wallRange.Lo == wallRange.Min && wallRange.Hi == wallRange.Max,
                   "a swapped, too wide range is put in order and cut to the limits");
@@ -995,6 +1084,8 @@ namespace Playtester.Tests
             TestRunChainOnPaperLevels();
             TestGenerationLoopRejectsUnsurvivable();
             TestRunIsRepeatable();
+            TestSolverFateIsTheRealGame();
+            TestLevelNames();
 
             if (failures == 0)
             {

@@ -14,9 +14,10 @@ namespace Playtester.Core
     // How a random range becomes a number.
     public enum RandomMode
     {
-        Seeded,     // a random number from the game's own random number generator
+        Seeded,     // rolled once per tile when the level starts, from the seed (the real game)
         WorstCase,  // the number that is worst for the hero (highest damage, lowest heal)
         Fixed,      // the middle of the range
+        BestCase,   // the number that is best for the hero (lowest damage, highest heal)
     }
 
     public enum PlayResult { Playing, Won, Lost }
@@ -68,6 +69,10 @@ namespace Playtester.Core
         public PlayResult Result = PlayResult.Playing;
         public Rng Rng = new Rng();
 
+        // The random amounts of this level, rolled once when it started (see
+        // Rules.RollAmounts). They never change during a game, so copies share them.
+        public Dictionary<long, int> Rolls = new Dictionary<long, int>();
+
         public PlayState Clone()
         {
             return new PlayState
@@ -78,6 +83,7 @@ namespace Playtester.Core
                 Turn = Turn,
                 Result = Result,
                 Rng = Rng.Clone(),
+                Rolls = Rolls,
             };
         }
     }
@@ -117,19 +123,56 @@ namespace Playtester.Core
     public static class Rules
     {
         // The number an effect uses, from one of the object's parameters.
+        // Seeded draws a new number here; a game in progress uses the number
+        // rolled when the level started instead (see Amount).
         public static int Resolve(Param p, int sign, RandomMode mode, Rng rng)
         {
             if (p.Type != ParamType.Amount || !p.Random) return p.Value;
             switch (mode)
             {
-                case RandomMode.Seeded:    return rng.Range(p.Lo, p.Hi);
+                case RandomMode.Seeded:    return rng != null ? rng.Range(p.Lo, p.Hi) : (p.Lo + p.Hi) / 2;
                 case RandomMode.WorstCase: return sign < 0 ? p.Hi : p.Lo;
                 case RandomMode.Fixed:     return (p.Lo + p.Hi) / 2;
+                case RandomMode.BestCase:  return sign < 0 ? p.Lo : p.Hi;
             }
             return p.Value;
         }
 
-        // The hero on the start tile, with the stats' start values.
+        // The number an effect of the object on `cell` uses. In Seeded mode it
+        // is the number rolled for that tile when the level started, so a
+        // monster's damage is the same whenever it is counted, like in the
+        // original MiniDungeons. The solver uses this too, so its Seeded
+        // answer is the game that will really be played for that seed.
+        public static int Amount(Dictionary<long, int> rolls, int cell, int layer, ObjectDef o, Param p, int sign,
+                                 RandomMode mode, Rng rng)
+        {
+            if (mode == RandomMode.Seeded && rolls != null && p.Type == ParamType.Amount && p.Random &&
+                rolls.TryGetValue(RollKey(cell, layer, ParamSlot(o, p)), out int rolled))
+                return rolled;
+            return Resolve(p, sign, mode, rng);
+        }
+
+        // Rolls every random amount the level's objects use, once, from the
+        // seed: tile by tile, ground first, in the definition's order. The rolls
+        // use their own random numbers, so the game's own Rng starts at the seed.
+        public static Dictionary<long, int> RollAmounts(GameDefinition game, Level level, ulong seed)
+        {
+            var rolls = new Dictionary<long, int>();
+            var rng = new Rng(unchecked(seed ^ 0xD1B54A32D192ED03UL));
+            for (int cell = 0; cell < level.Thing.Length; ++cell)
+                for (int layer = 0; layer < 2; ++layer)
+                {
+                    int obj = layer == 0 ? level.Ground[cell] : level.Thing[cell];
+                    if (obj < 0) continue;
+                    ObjectDef o = game.Objects[obj];
+                    foreach (Param p in UsedAmounts(game, o))
+                        rolls[RollKey(cell, layer, ParamSlot(o, p))] = rng.Range(p.Lo, p.Hi);
+                }
+            return rolls;
+        }
+
+        // The hero on the start tile, with the stats' start values and the
+        // level's random amounts rolled.
         public static PlayState Start(GameDefinition game, Level level, ulong seed)
         {
             var s = new PlayState
@@ -137,6 +180,7 @@ namespace Playtester.Core
                 Hero = Checks.StartCell(game, level),
                 Removed = new bool[level.Thing.Length],
                 Rng = new Rng(seed),
+                Rolls = RollAmounts(game, level, seed),
             };
             foreach (var stat in game.Stats)
             {
@@ -209,8 +253,8 @@ namespace Playtester.Core
             s.Hero = TargetCell(level, s.Hero, d);
             ++s.Turn;
 
-            RunBehaviors(game, s, level.Ground[s.Hero], s.Hero, settings, events);
-            if (!s.Removed[s.Hero]) RunBehaviors(game, s, level.Thing[s.Hero], s.Hero, settings, events);
+            RunBehaviors(game, s, level.Ground[s.Hero], s.Hero, 0, settings, events);
+            if (!s.Removed[s.Hero]) RunBehaviors(game, s, level.Thing[s.Hero], s.Hero, 1, settings, events);
 
             foreach (var c in game.Goal.Lose)
                 if (ConditionTrue(game, level, s, c))
@@ -262,13 +306,43 @@ namespace Playtester.Core
             return level.Inside(x, y) ? level.Cell(x, y) : -1;
         }
 
+        static long RollKey(int cell, int layer, int slot) => ((long)cell << 16) | ((long)layer << 8) | (long)slot;
+
+        // A parameter's place in its object: properties first, then placement.
+        static int ParamSlot(ObjectDef o, Param p)
+        {
+            int slot = 0;
+            foreach (var list in new[] { o.Properties, o.Placement })
+                foreach (Param q in list)
+                {
+                    if (ReferenceEquals(q, p)) return slot;
+                    ++slot;
+                }
+            return -1;
+        }
+
+        // The random amounts the object's behaviors use, in the object's order.
+        static List<Param> UsedAmounts(GameDefinition game, ObjectDef o)
+        {
+            var used = new List<Param>();
+            foreach (var b in o.Behaviors)
+                foreach (var e in b.Effects)
+                {
+                    if (e.Kind != EffectKind.ChangeStat) continue;
+                    Param p = game.FindParam(o.Id, e.Param);
+                    if (p != null && p.Type == ParamType.Amount && p.Random && !used.Contains(p)) used.Add(p);
+                }
+            used.Sort((a, b) => ParamSlot(o, a).CompareTo(ParamSlot(o, b)));
+            return used;
+        }
+
         static int StatLimit(GameDefinition game, PlayState s, int stat)
         {
             int max = game.StatIndex(game.Stats[stat].MaxStat);
             return max < 0 ? int.MaxValue : s.Stats[max];
         }
 
-        static void RunBehaviors(GameDefinition game, PlayState s, int obj, int cell, PlaySettings settings,
+        static void RunBehaviors(GameDefinition game, PlayState s, int obj, int cell, int layer, PlaySettings settings,
                                  List<PlayEvent> events)
         {
             if (obj < 0) return;
@@ -286,7 +360,7 @@ namespace Playtester.Core
                     int stat = game.StatIndex(e.Stat);
                     Param p = game.FindParam(o.Id, e.Param);
                     if (stat < 0 || p == null) continue;
-                    int amount = Resolve(p, e.Sign, settings.Mode, s.Rng);
+                    int amount = Amount(s.Rolls, cell, layer, o, p, e.Sign, settings.Mode, s.Rng);
                     int before = s.Stats[stat];
                     s.Stats[stat] = Math.Min(before + e.Sign * amount, StatLimit(game, s, stat));
                     int change = s.Stats[stat] - before;
