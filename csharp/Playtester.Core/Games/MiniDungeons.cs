@@ -39,6 +39,7 @@ namespace Playtester.Core.Games
                 Name = "MiniDungeons",
                 Description = "A turn-based dungeon on a small grid. The hero walks from the entrance " +
                               "to the exit, fighting monsters, collecting treasure and drinking potions.",
+                Tagline = "Twelve by twelve. Eight monsters. One exit.",
             };
 
             // ── Environment ─────────────────────────────────────────────────

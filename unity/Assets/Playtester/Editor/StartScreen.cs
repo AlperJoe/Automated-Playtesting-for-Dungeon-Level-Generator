@@ -108,7 +108,7 @@ namespace Playtester.Editor
                 preview.Add(Theme.Text(problem, null, "vg-game__placeholder"));
             }
             body.Add(preview);
-            body.Add(Theme.Text(game.Description, null, "vg-game__line"));
+            body.Add(Theme.Text(string.IsNullOrEmpty(game.Tagline) ? game.Description : game.Tagline, null, "vg-game__line"));
             body.Add(Theme.Text("ENTER", "vg-stencil", "vg-game__enter"));
             card.Add(body);
             wrap.Add(card);
