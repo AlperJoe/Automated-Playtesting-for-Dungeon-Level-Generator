@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <path id="arch" d="M40 226 L40 112 C40 60 80 30 128 30 C176 30 216 60 216 112 L216 226 Z"/>
+  </defs>
+  <use href="#arch" transform="translate(12 12)" fill="#EDE3CF" opacity="0.35"/>
+  <use href="#arch" fill="#B392F0" stroke="#0A090C" stroke-width="11" stroke-linejoin="round"/>
+  <path d="M200 120 C200 80 180 54 148 44 C188 50 210 80 210 120 L210 220 L200 220 Z" fill="#8463C9"/>
+  <!-- a dark way down with a bright glow at its heart -->
+  <path d="M72 226 L72 118 C72 84 96 64 128 64 C160 64 184 84 184 118 L184 226 Z" fill="#1B1230" stroke="#0A090C" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M84 226 L172 226 L164 200 L92 200 Z" fill="#3B2A63"/>
+  <path d="M96 200 L160 200 L154 178 L102 178 Z" fill="#56408C"/>
+  <path d="M106 178 L150 178 L146 160 L110 160 Z" fill="#7A5FC0"/>
+  <!-- a four-point star of light -->
+  <path d="M128 92 L136 120 L162 128 L136 136 L128 160 L120 136 L94 128 L120 120 Z" fill="#F3EAFF" stroke="#0A090C" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M52 100 C58 72 80 52 104 44" stroke="#DCCBFA" stroke-width="10" stroke-linecap="round" fill="none"/>
+</svg>

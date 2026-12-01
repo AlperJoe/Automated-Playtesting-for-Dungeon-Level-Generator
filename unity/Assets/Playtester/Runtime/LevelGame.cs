@@ -39,7 +39,8 @@ namespace Playtester.Runtime
         const float FrameTiles = 0.14f, ShadowTiles = 0.24f;
 
         // Sizes in tiles, as in the window's map.
-        const float ThingRadius = 0.32f, HeroRingRadius = 0.38f, HeroRadius = 0.3f;
+        const float ThingRadius = 0.32f, HeroRingRadius = 0.46f, HeroRadius = 0.3f;
+        const float PictureShare = 0.9f;         // a thing's picture covers this part of its tile
         const float WalkableTileScale = 0.95f;   // the gap shows the grid colour, like the window's grid lines
         const float SlideSeconds = 0.09f, PopupSeconds = 1.1f;
         const float NextLevelSeconds = 0.9f;   // Roguelite: the pause between a cleared level and the next
@@ -168,7 +169,7 @@ namespace Playtester.Runtime
                         }
                     }
                     int t = level.Thing[i];
-                    if (t >= 0 && game.Objects[t].Look.Shape != Shape.None)
+                    if (t >= 0 && (game.Objects[t].Look.Shape != Shape.None || game.Objects[t].Look.HasIcon))
                         things[i] = AddIcon(game.Objects[t].Name, game.Objects[t].Look, TileCentre(i), ThingRadius, 2);
                 }
 
@@ -181,9 +182,18 @@ namespace Playtester.Runtime
             AddIcon("Look", look, Vector3.zero, HeroRadius, 4, hero);
         }
 
-        // An object's icon, with half-size `radius` in tiles.
+        // An object's icon, with half-size `radius` in tiles. A Look that names
+        // a picture is drawn with it (see GameIcons); any other is its shape in
+        // its colour.
         SpriteRenderer AddIcon(string name, Look look, Vector3 at, float radius, int order, Transform parent = null)
         {
+            Sprite picture = GameIcons.SpriteOf(game.Id, look);
+            if (picture != null)
+            {
+                SpriteRenderer r = AddSprite(name, Shape.Fill, Color.white, at, PictureShare, order, parent);
+                r.sprite = picture;
+                return r;
+            }
             // A Fill icon is a square of side 2r; a shape's picture is wider than
             // its r (see ShapeSprites.Extent).
             float scale = look.Shape == Shape.Fill ? 2f * radius : 2f * ShapeSprites.Extent * radius;

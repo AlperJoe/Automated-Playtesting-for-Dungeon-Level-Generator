@@ -101,7 +101,7 @@ namespace Playtester.Core.Games
                 Category = Category.Environment,
                 Layer = Layer.Thing,
                 Symbol = 'E',
-                Look = new Look(0x7CC576, Shape.Circle),
+                Look = new Look(0x7CC576, Shape.Circle, "entrance"),
                 HeroStart = true,
                 GeneratorTags = { "entities.entrance" },
                 Placement = { Fixed(Number("count", "Count", 1, 1, 1, "A level has one entrance. A rule of MiniDungeons.")) },
@@ -115,7 +115,7 @@ namespace Playtester.Core.Games
                 Category = Category.Environment,
                 Layer = Layer.Thing,
                 Symbol = 'X',
-                Look = new Look(0xB392F0, Shape.Diamond),
+                Look = new Look(0xB392F0, Shape.Diamond, "exit"),
                 GeneratorTags = { "entities.exit" },
                 Placement = { Fixed(Number("count", "Count", 1, 1, 1, "A level has one exit. A rule of MiniDungeons.")) },
             };
@@ -127,7 +127,7 @@ namespace Playtester.Core.Games
                 Name = "Hero",
                 Description = "Starts at the entrance and moves one tile per turn.",
                 Category = Category.MainCharacter,
-                Look = new Look(0xA8F0A0, Shape.Circle),
+                Look = new Look(0xA8F0A0, Shape.Circle, "hero"),
                 Properties =
                 {
                     Fixed(Number("hp", "Start HP", 40, 1, 100,
@@ -148,7 +148,7 @@ namespace Playtester.Core.Games
                 Category = Category.Threat,
                 Layer = Layer.Thing,
                 Symbol = 'm',
-                Look = new Look(0xE5534B, Shape.Triangle),
+                Look = new Look(0xE5534B, Shape.Triangle, "monster"),
                 GeneratorTags = { "entities.monster" },
                 Properties =
                 {
@@ -174,7 +174,7 @@ namespace Playtester.Core.Games
                 Category = Category.Supplement,
                 Layer = Layer.Thing,
                 Symbol = 'r',
-                Look = new Look(0xF2C14E, Shape.Square),
+                Look = new Look(0xF2C14E, Shape.Square, "treasure"),
                 GeneratorTags = { "entities.treasure" },
                 Properties = { Fixed(Number("value", "Value", 1, 1, 1, "Each treasure adds 1 to the treasure count. A rule of MiniDungeons.")) },
                 Behaviors = { new Behavior(Trigger.OnEnter, ChangeStat("treasures", "value"), RemoveSelf()) },
@@ -193,7 +193,7 @@ namespace Playtester.Core.Games
                 Category = Category.Supplement,
                 Layer = Layer.Thing,
                 Symbol = 'p',
-                Look = new Look(0x5CC8E6, Shape.Circle),
+                Look = new Look(0x5CC8E6, Shape.Circle, "potion"),
                 GeneratorTags = { "entities.potion" },
                 Properties =
                 {

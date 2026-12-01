@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <path id="arch" d="M40 226 L40 112 C40 60 80 30 128 30 C176 30 216 60 216 112 L216 226 Z"/>
+  </defs>
+  <use href="#arch" transform="translate(12 12)" fill="#EDE3CF" opacity="0.35"/>
+  <use href="#arch" fill="#7CC576" stroke="#0A090C" stroke-width="11" stroke-linejoin="round"/>
+  <!-- the doorway: light spills out of it -->
+  <path d="M72 226 L72 118 C72 84 96 64 128 64 C160 64 184 84 184 118 L184 226 Z" fill="#F6E7B0" stroke="#0A090C" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M128 64 C160 64 184 84 184 118 L184 226 L150 226 L150 110 C150 86 140 70 128 64 Z" fill="#E7CF85"/>
+  <!-- the open door leaf, swung toward us -->
+  <path d="M72 120 L112 104 L112 236 L72 226 Z" fill="#4E9A49" stroke="#0A090C" stroke-width="10" stroke-linejoin="round"/>
+  <circle cx="102" cy="172" r="6" fill="#0A090C"/>
+  <!-- three steps up into the light -->
+  <path d="M120 226 L184 226 M132 206 L184 206 M144 186 L184 186" stroke="#0A090C" stroke-width="9" stroke-linecap="round"/>
+  <path d="M52 100 C58 72 80 52 104 44" stroke="#C3EDBE" stroke-width="10" stroke-linecap="round" fill="none"/>
+</svg>
