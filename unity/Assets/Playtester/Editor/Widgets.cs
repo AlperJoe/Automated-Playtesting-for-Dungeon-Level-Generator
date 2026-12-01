@@ -1,6 +1,8 @@
 // Part 5 in Unity, small building blocks: colours, icons, dots, chips,
 // option pills, number boxes and the parameter line. They are the Unity
-// versions of the widgets in src/ui/main.cpp and src/ui/ui_style.cpp.
+// versions of the widgets in src/ui/main.cpp and src/ui/ui_style.cpp. At the
+// end are the two small motions every screen uses: a press (Pressable) and a
+// soft entrance (EnterSoftly).
 //
 // Static looks (sizes, spacing, fixed colours) live in Vanguard.uss. Only
 // colours that change with the state (a passed or failed check) are set here
@@ -414,6 +416,53 @@ namespace Playtester.Editor
             if (string.IsNullOrEmpty(a)) return b ?? "";
             if (string.IsNullOrEmpty(b)) return a;
             return a + "\n" + b;
+        }
+
+        // ── Pressing and coming in ──────────────────────────────────────────
+
+        // Makes a clickable element feel like a button. While the mouse button
+        // is down on `target`, `holder` gets the class vg-press--down, and
+        // Vanguard.uss moves `face` 3 px down and pulls the holder's shadow
+        // (vg-shadow) up, so the shadow gets smaller, as if the poster were
+        // pressed onto the wall. The face and the holder are the target itself
+        // when they are not given. Unity's own buttons get the same look from
+        // their :active state in Vanguard.uss, so they need no call here.
+        public static void Pressable(VisualElement target, VisualElement face = null, VisualElement holder = null)
+        {
+            face = face ?? target;
+            holder = holder ?? target;
+            face.AddToClassList("vg-press-face");
+            holder.AddToClassList("vg-press");
+            void Release() => holder.RemoveFromClassList("vg-press--down");
+            target.RegisterCallback<PointerDownEvent>(e =>
+            {
+                if (e.button == 0 && target.enabledInHierarchy) holder.AddToClassList("vg-press--down");
+            }, TrickleDown.TrickleDown);
+            target.RegisterCallback<PointerUpEvent>(e => Release(), TrickleDown.TrickleDown);
+            target.RegisterCallback<PointerCancelEvent>(e => Release(), TrickleDown.TrickleDown);
+            // Not trickle-down: the target hears only its own leave, not a child's.
+            target.RegisterCallback<PointerLeaveEvent>(e => Release());
+        }
+
+        // Lets a part of the screen come in softly when it appears. It starts
+        // with `fromClass` (a little low and see-through), and the transition
+        // of `baseClass` in Vanguard.uss brings it to its place in about
+        // 0.15 s. The class goes away one update after the first layout, so
+        // the start look is drawn once. A timer is the safety net, so a part
+        // never stays see-through.
+        public static void EnterSoftly(VisualElement e, string baseClass = "vg-enter", string fromClass = "vg-enter--from")
+        {
+            e.AddToClassList(baseClass);
+            e.AddToClassList(fromClass);
+            void Land() => e.RemoveFromClassList(fromClass);
+            EventCallback<GeometryChangedEvent> onLayout = null;
+            onLayout = ev =>
+            {
+                e.UnregisterCallback(onLayout);
+                e.schedule.Execute(Land);
+            };
+            e.RegisterCallback(onLayout);
+            e.schedule.Execute(Land).StartingIn(250);
         }
     }
 }

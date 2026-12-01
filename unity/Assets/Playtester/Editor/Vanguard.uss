@@ -13,7 +13,11 @@
    code, and big stacked words pull together with negative margins.
 
    The sizes are made for the window's minimum size (1180 by 740), so
-   nothing has to scroll there. */
+   nothing has to scroll there.
+
+   Motion is short and calm: a hover or a press takes 0.08 to 0.15 s, a part
+   that appears takes about 0.15 s, and nothing loops. The rules are at the
+   end of this file. */
 
 .vg-root {
     --ink: #121016;
@@ -65,7 +69,8 @@
     bottom: 0;
 }
 
-/* A poster's shadow: a dark block a little below it, a little narrower. */
+/* A poster's shadow: a dark block a little below it, a little narrower.
+   While the poster is pressed, the shadow moves up and looks smaller. */
 .vg-shadow {
     position: absolute;
     left: 6px;
@@ -73,6 +78,9 @@
     top: 12px;
     bottom: -10px;
     background-color: var(--ink-deep);
+    transition-property: translate;
+    transition-duration: 0.08s;
+    transition-timing-function: ease-out-cubic;
 }
 
 .vg-problem {
@@ -367,6 +375,8 @@
     background-color: var(--blood);
     padding: 12px 20px 8px;
     overflow: hidden;
+    transition-property: background-color;
+    transition-duration: 0.12s;
 }
 
 .vg-game__name {
@@ -409,10 +419,16 @@
     font-size: 24px;
     letter-spacing: 2px;
     -unity-text-align: middle-center;
+    transition-property: background-color;
+    transition-duration: 0.12s;
 }
 
 .vg-game-wrap:hover .vg-game__enter {
     background-color: #FFFFFF;
+}
+
+.vg-game-wrap:hover .vg-game__head {
+    background-color: var(--blood-hi);
 }
 
 .vg-new-game {
@@ -1560,4 +1576,126 @@
     font-size: 15px;
     color: var(--muted);
     -unity-text-align: middle-center;
+}
+
+/* ── Pressing ────────────────────────────────────────────────────────── */
+
+/* Everything clickable gets a little brighter under the mouse (the :hover
+   rules above) and moves 3 px down while it is pressed. The C# side marks
+   the parts (Widgets.Pressable): vg-press-face is the part that moves, and
+   vg-press--down sits on the part that holds it and its shadow. */
+.vg-press-face {
+    transition-property: translate, background-color, border-color, color, opacity;
+    transition-duration: 0.08s, 0.12s, 0.12s, 0.12s, 0.12s;
+    transition-timing-function: ease-out-cubic, ease-out, ease-out, ease-out, ease-out;
+}
+
+.vg-press--down.vg-press-face,
+.vg-press--down > .vg-press-face {
+    translate: 0 3px;
+}
+
+.vg-press--down > .vg-shadow {
+    translate: 0 -3px;
+}
+
+.vg-press-face:disabled {
+    opacity: 0.4;
+}
+
+/* Unity's own buttons are pressed while they are :active. */
+.vg-root .unity-button.vg-button,
+.vg-root .unity-button.vg-pill,
+.vg-root .unity-button.vg-number__step {
+    transition-property: translate, background-color, border-color, color, opacity;
+    transition-duration: 0.08s, 0.12s, 0.12s, 0.12s, 0.12s;
+    transition-timing-function: ease-out-cubic, ease-out, ease-out, ease-out, ease-out;
+}
+
+.vg-root .unity-button.vg-button:active,
+.vg-root .unity-button.vg-number__step:active {
+    translate: 0 3px;
+    background-color: var(--raised-hi);
+}
+
+.vg-root .unity-button.vg-pill:active {
+    translate: 0 3px;
+    background-color: var(--raised);
+}
+
+.vg-root .unity-button.vg-pill--on:active {
+    background-color: var(--bone);
+}
+
+.vg-root .unity-button.vg-back:active,
+.vg-root .unity-button.vg-back-big:active {
+    background-color: rgba(0, 0, 0, 0);
+}
+
+/* Hovers for the clickable parts that had none. */
+.vg-poster-wrap:hover > .vg-poster--solo {
+    background-color: var(--blood-hi);
+}
+
+.vg-poster-wrap:hover > .vg-poster--run {
+    background-color: #F7EFDE;
+}
+
+.vg-object__hit--click:hover {
+    background-color: #19161D;
+}
+
+.vg-floor:hover {
+    background-color: var(--raised-hi);
+}
+
+.vg-floor--died:hover {
+    background-color: var(--blood-hi);
+    border-color: var(--blood-hi);
+}
+
+.vg-floor--on:hover {
+    background-color: #FFFFFF;
+    border-color: #FFFFFF;
+}
+
+.vg-chain__cell:hover {
+    background-color: var(--raised);
+    border-color: var(--raised);
+}
+
+.vg-chain__cell--died:hover {
+    background-color: var(--blood-hi);
+    border-color: var(--blood-hi);
+}
+
+.vg-chain__cell--on:hover {
+    border-color: #FFFFFF;
+}
+
+/* ── Coming in ───────────────────────────────────────────────────────── */
+
+/* A screen, a page, a tab's content or a card that was just opened comes up
+   6 px and fades in, once (Widgets.EnterSoftly). */
+.vg-enter {
+    transition-property: translate, opacity;
+    transition-duration: 0.14s, 0.14s;
+    transition-timing-function: ease-out-cubic, ease-out-cubic;
+}
+
+.vg-enter--from {
+    translate: 0 6px;
+    opacity: 0;
+}
+
+/* The Scout's stamp lands from a little larger, as if pressed onto the paper. */
+.vg-stamp--enter {
+    transition-property: scale, opacity;
+    transition-duration: 0.16s, 0.12s;
+    transition-timing-function: ease-out-cubic, ease-out;
+}
+
+.vg-stamp--from {
+    scale: 1.5 1.5;
+    opacity: 0;
 }

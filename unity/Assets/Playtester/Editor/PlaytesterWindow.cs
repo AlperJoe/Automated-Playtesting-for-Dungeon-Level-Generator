@@ -21,11 +21,17 @@
 // The state is in ToolState, the parts of the screen are in the files named
 // above and in MapView, the look is in Theme and Vanguard.uss.
 //
+// Vanguard fills the Unity window when it opens and again after the game
+// stops (FillScreen): a floating window takes the main window's place, a
+// docked one is maximized.
+//
 // PLAY starts Unity's Play mode. Just before Play mode starts, the window
 // writes the level (or run) on screen and the designer's values into a play
 // session file, and the game (Playtester.Runtime.LevelGame) reads it. While
-// the game runs, the window shrinks to a small window at the side with one
-// big red STOP; STOP brings it back at its old size.
+// the game runs, the Game view fills the Unity window, and a small window at
+// the top right holds one big red STOP: the floating Vanguard shrinks to it,
+// and for a docked Vanguard a separate STOP window appears (PlayLayout,
+// StopWindow).
 //
 // Two kinds of redraw. After a value change, only what depends on the values
 // is updated in place (the map, the Scout, the markers), so a number box
@@ -65,7 +71,6 @@ namespace Playtester.Editor
         [SerializeField] int mode = (int)ToolMode.Solo;
         [SerializeField] int runLevel;
         [SerializeField] int gameIndex;
-        [SerializeField] Rect positionBeforePlay;   // where the window was before it shrank for Play
         [SerializeField] bool shrunkForPlay;
         [SerializeField] bool onStartScreen = true;
         [SerializeField] PlaytesterUndoState undoState;
@@ -81,12 +86,43 @@ namespace Playtester.Editor
         bool bannerEnters;          // the next build of the level page lets the banner land
         bool generateKeyDown;       // G is held; one press makes one level
 
+        // What the last build showed, so a part that changes comes in softly
+        // (Widgets.EnterSoftly). After a script reload everything is new.
+        int shownScreen = -1, shownPage = -1, shownTab = -1, shownCategory = -1;
+
+        // True while the screen is built, when that part has just changed.
+        public bool PageEnters { get; private set; }
+        public bool TabEnters { get; private set; }
+        public bool CardEnters { get; private set; }
+
         [MenuItem("Tools/Vanguard")]
         public static void Open()
         {
             var window = GetWindow<PlaytesterWindow>();
             window.titleContent = new GUIContent("Vanguard");
             window.minSize = FullMinSize;
+            // One update later, when Unity has placed the window.
+            EditorApplication.delayCall += () =>
+            {
+                if (window != null) window.FillScreen();
+            };
+        }
+
+        // Vanguard takes the whole Unity window. A floating window takes the
+        // main window's place and size. A docked window is maximized, the same
+        // as Shift+Space on its tab, and Shift+Space gives the other windows
+        // back.
+        public void FillScreen()
+        {
+            minSize = FullMinSize;
+            if (docked)
+            {
+                if (!maximized) maximized = true;
+            }
+            else
+            {
+                position = EditorGUIUtility.GetMainWindowPosition();
+            }
         }
 
         void CreateGUI()
@@ -149,28 +185,10 @@ namespace Playtester.Editor
             ShowScreen();
         }
 
-        // While the game runs: a small window with one huge red STOP.
-        VisualElement BuildPlaying()
+        // While the game runs: one huge red STOP (the same screen as StopWindow).
+        static VisualElement BuildPlaying()
         {
-            var screen = new VisualElement();
-            screen.AddToClassList("vg-playing");
-            screen.Add(Theme.Text("PLAYING IN THE GAME VIEW", "vg-heavy", "vg-playing__title"));
-
-            var wrap = new VisualElement();
-            wrap.AddToClassList("vg-stop-wrap");
-            var shadow = new VisualElement { pickingMode = PickingMode.Ignore };
-            shadow.AddToClassList("vg-shadow");
-            wrap.Add(shadow);
-            var stop = new VisualElement { tooltip = "Stops the game and brings the tool back." };
-            stop.AddToClassList("vg-stop");
-            stop.Add(Theme.Halftone("halftone-ink", 7));
-            stop.Add(Theme.Text("STOP", "vg-stencil", "vg-stop__text"));
-            stop.RegisterCallback<ClickEvent>(e => StopPlaying());
-            wrap.Add(stop);
-            screen.Add(wrap);
-
-            screen.Add(Theme.Text("Stop brings the tool back at full size.", null, "vg-playing__note"));
-            return screen;
+            return StopWindow.Build("Stop brings the tool back at full size.");
         }
 
         void OnEnable()
@@ -202,16 +220,22 @@ namespace Playtester.Editor
         // Unity's Play button, or the window's: hand the level on screen to the
         // game, and make room for it. When Play mode ends, the hand-over file
         // goes away, so a later Play without the window does not replay an old
-        // level, and the window comes back at its old size.
+        // level. PlayLayout then makes the window fill the Unity window again.
         void OnPlayModeChanged(PlayModeStateChange change)
         {
             if (change == PlayModeStateChange.ExitingEditMode)
             {
                 SaveViewState();
-                // A docked window cannot shrink; it only shows STOP.
-                shrunkForPlay = !docked;
-                if (shrunkForPlay) positionBeforePlay = position;
+                bool isDocked = docked;
+                // Unity needs its normal layout to show the Game view, so a
+                // maximized Vanguard gives the other windows back first.
+                if (isDocked && maximized) maximized = false;
+                // A floating window shrinks to the STOP window. A docked one
+                // cannot, and the full Game view covers it, so PlayLayout
+                // opens a separate STOP window for it.
+                shrunkForPlay = !isDocked;
                 WriteSession();
+                PlayLayout.Begin(isDocked);
             }
             else if (change == PlayModeStateChange.EnteredPlayMode)
             {
@@ -221,7 +245,8 @@ namespace Playtester.Editor
             else if (change == PlayModeStateChange.EnteredEditMode)
             {
                 PlaySession.Delete();
-                if (shrunkForPlay) RestoreSize();
+                shrunkForPlay = false;
+                minSize = FullMinSize;
                 ShowScreen();
             }
         }
@@ -252,16 +277,7 @@ namespace Playtester.Editor
         void Shrink()
         {
             minSize = PlayingSize;
-            Rect main = EditorGUIUtility.GetMainWindowPosition();
-            position = new Rect(main.xMax - PlayingSize.x - 24, main.y + 96, PlayingSize.x, PlayingSize.y);
-        }
-
-        void RestoreSize()
-        {
-            shrunkForPlay = false;
-            minSize = FullMinSize;
-            if (positionBeforePlay.width >= FullMinSize.x && positionBeforePlay.height >= FullMinSize.y)
-                position = positionBeforePlay;
+            position = StopWindow.TopRight(PlayingSize);
         }
 
         // Copies what must survive a script reload into the serialized fields.
@@ -288,9 +304,16 @@ namespace Playtester.Editor
             playing.style.display = gameRuns ? DisplayStyle.Flex : DisplayStyle.None;
             start.style.display = !gameRuns && onStartScreen ? DisplayStyle.Flex : DisplayStyle.None;
             tool.style.display = !gameRuns && !onStartScreen ? DisplayStyle.Flex : DisplayStyle.None;
+
+            // Another screen than before comes in softly.
+            int screen = gameRuns ? 2 : onStartScreen ? 0 : 1;
+            bool screenEnters = screen != shownScreen;
+            shownScreen = screen;
+
             if (gameRuns)
             {
                 Theme.ApplyFonts(rootVisualElement, playing);
+                if (screenEnters) Widgets.EnterSoftly(playing);
                 return;
             }
             if (onStartScreen)
@@ -298,9 +321,18 @@ namespace Playtester.Editor
                 StartScreen.Build(this, start);
                 Theme.ApplyFonts(rootVisualElement, start);
                 rootVisualElement.Focus();
+                if (screenEnters) Widgets.EnterSoftly(start);
             }
             else
             {
+                if (screenEnters)
+                {
+                    // The whole tool screen comes in, so its parts stay still.
+                    shownPage = (int)State.Page;
+                    shownTab = (int)State.Tab;
+                    shownCategory = State.OpenCategory;
+                    Widgets.EnterSoftly(tool);
+                }
                 Refresh();
             }
         }
@@ -493,11 +525,6 @@ namespace Playtester.Editor
             EditorApplication.EnterPlaymode();
         }
 
-        public void StopPlaying()
-        {
-            if (EditorApplication.isPlaying) EditorApplication.ExitPlaymode();
-        }
-
         public void SetHoverObject(int index)
         {
             if (State.HoverObject == index) return;
@@ -535,9 +562,18 @@ namespace Playtester.Editor
             SaveViewState();
             if (onStartScreen || EditorApplication.isPlaying) return;   // those screens are built by ShowScreen
 
+            // Another page, another tab or a card just opened comes in softly.
+            PageEnters = (int)State.Page != shownPage;
+            TabEnters = (int)State.Tab != shownTab;
+            CardEnters = State.OpenCategory >= 0 && State.OpenCategory != shownCategory;
+            shownPage = (int)State.Page;
+            shownTab = (int)State.Tab;
+            shownCategory = State.OpenCategory;
+
             LeftPanel.Build(this, left);
             map = Pages.Build(this, right, bannerEnters);
             bannerEnters = false;
+            PageEnters = TabEnters = CardEnters = false;
             UpdateMap();
             Theme.ApplyFonts(rootVisualElement, tool);
 

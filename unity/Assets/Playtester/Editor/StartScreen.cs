@@ -112,6 +112,7 @@ namespace Playtester.Editor
             body.Add(Theme.Text("ENTER", "vg-stencil", "vg-game__enter"));
             card.Add(body);
             wrap.Add(card);
+            Widgets.Pressable(wrap, card, wrap);
             return wrap;
         }
 
@@ -124,6 +125,7 @@ namespace Playtester.Editor
             card.Add(Theme.Text("+", "vg-stencil", "vg-new-game__plus"));
             card.Add(Theme.Text("BRING A", "vg-stencil-bold", "vg-new-game__text"));
             card.Add(Theme.Text("NEW GAME", "vg-stencil-bold", "vg-new-game__text"));
+            Widgets.Pressable(card);
             return card;
         }
 

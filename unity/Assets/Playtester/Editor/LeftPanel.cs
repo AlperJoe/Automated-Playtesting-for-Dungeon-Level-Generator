@@ -39,6 +39,7 @@ namespace Playtester.Editor
             var content = new VisualElement();
             content.AddToClassList("vg-left__content");
             left.Add(content);
+            if (window.TabEnters) Widgets.EnterSoftly(content);
             if (state.Tab == LeftTab.Elements)
             {
                 ElementsPanel.Build(window, content);
@@ -60,6 +61,7 @@ namespace Playtester.Editor
             tab.AddToClassList("vg-tab");
             if (window.State.Tab == which) tab.AddToClassList("vg-tab--on");
             tab.RegisterCallback<ClickEvent>(e => window.SetTab(which));
+            Widgets.Pressable(tab);
             return tab;
         }
 

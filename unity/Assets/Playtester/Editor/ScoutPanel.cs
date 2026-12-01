@@ -26,6 +26,10 @@ namespace Playtester.Editor
     {
         public enum Verdict { Waiting, Survived, Died, NoCheck }
 
+        // The stamp on screen now ("SURVIVED", "DIED" or none), so a new
+        // verdict lands and the same one stays still.
+        static string shownStamp = "";
+
         public static Verdict VerdictOf(ToolState state)
         {
             if (!state.HasLevel) return Verdict.Waiting;
@@ -102,9 +106,18 @@ namespace Playtester.Editor
             {
                 var stamp = Theme.Text(v == Verdict.Survived ? "SURVIVED" : "DIED", "vg-stencil", "vg-stamp");
                 if (v == Verdict.Died) stamp.AddToClassList("vg-stamp--died");
+                // The stamp lands only when the verdict is new. The report is
+                // built again after every value change, and a stamp that kept
+                // landing would be noise.
+                if (stamp.text != shownStamp) Widgets.EnterSoftly(stamp, "vg-stamp--enter", "vg-stamp--from");
+                shownStamp = stamp.text;
                 texts.Add(stamp);
             }
-            else if (v == Verdict.NoCheck)
+            else
+            {
+                shownStamp = "";
+            }
+            if (v == Verdict.NoCheck)
             {
                 texts.Add(Theme.Text(state.SurvivalCheck != null
                                          ? "The survival order is off. Turn it on in GAME ELEMENTS, Goal."
@@ -245,6 +258,7 @@ namespace Playtester.Editor
                     setting.Value = index;
                     window.ValueChanged(undoName, true);
                 });
+                Widgets.Pressable(button);
                 row.Add(button);
             }
             block.Add(row);
@@ -394,6 +408,7 @@ namespace Playtester.Editor
                                 : died ? "the Scout dies here with what it carried in."
                                 : "the Scout never gets this far.") + " Click to see it.";
                 cell.RegisterCallback<ClickEvent>(e => window.ShowRunLevel(index));
+                Widgets.Pressable(cell);
                 row.Add(cell);
             }
             block.Add(row);

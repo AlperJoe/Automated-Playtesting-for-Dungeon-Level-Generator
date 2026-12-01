@@ -13,6 +13,10 @@
 //
 // The posters' pictures and the halftone dots are drawn for this project
 // (Editor/Art). The words are the tool's; numbers come from the game.
+//
+// A page that replaces the other comes in softly (Widgets.EnterSoftly), and
+// the posters, PLAY and the floor tiles press down when clicked
+// (Widgets.Pressable).
 
 using Playtester.Core;
 using UnityEngine.UIElements;
@@ -73,6 +77,7 @@ namespace Playtester.Editor
             posters.Add(Poster(window, ToolMode.Roguelite));
             page.Add(posters);
             right.Add(page);
+            if (window.PageEnters) Widgets.EnterSoftly(page);
         }
 
         static VisualElement Poster(PlaytesterWindow window, ToolMode mode)
@@ -110,6 +115,7 @@ namespace Playtester.Editor
             poster.Add(Theme.Text(solo ? "GENERATE" : "GENERATE RUN", "vg-stencil", "vg-poster__go"));
             wrap.Add(poster);
             wrap.RegisterCallback<ClickEvent>(e => window.ChooseExpedition(mode, wrap));
+            Widgets.Pressable(wrap, poster, wrap);
             return wrap;
         }
 
@@ -200,6 +206,7 @@ namespace Playtester.Editor
             play.Add(Theme.Text("PLAY", "vg-stencil", "vg-play__text"));
             play.RegisterCallback<ClickEvent>(e => window.Play());
             play.SetEnabled(!state.Report.Level.Empty);
+            Widgets.Pressable(play, play, playWrap);
             playWrap.Add(play);
             side.Add(playWrap);
             side.Add(Theme.Text(state.Roguelite ? "Opens the run in the Game view." : "Opens the level in the Game view.",
@@ -213,6 +220,9 @@ namespace Playtester.Editor
             body.Add(side);
             page.Add(body);
             right.Add(page);
+            // After a poster rose, the landing banner is the entrance; a fade
+            // on top would make the change take longer than 0.3 s.
+            if (window.PageEnters && !bannerEnters) Widgets.EnterSoftly(page);
             return map;
         }
 
@@ -248,6 +258,7 @@ namespace Playtester.Editor
                                                            : level.Solve.Survivable ? "the Scout gets through."
                                                            : "the Scout dies here.");
                 tile.RegisterCallback<ClickEvent>(e => window.ShowRunLevel(index));
+                Widgets.Pressable(tile);
                 grid.Add(tile);
             }
             block.Add(grid);
