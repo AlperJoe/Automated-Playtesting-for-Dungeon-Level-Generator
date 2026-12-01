@@ -1,10 +1,16 @@
-// Part 5 in Unity, the right side above the map: the actions (a new level,
-// its ID or a ready-made file, Play) and one status line (the check results,
-// or the hero's stats while playing). The Unity version of draw_actions and
-// draw_status in src/ui/main.cpp. The map itself is MapView.
+// Part 5 in Unity, the right side above the map: one row of actions and one
+// status line. The map itself is MapView.
+//
+// Actions: make a new level, see or type its level ID, open one of the game's
+// original levels, and play the level on screen in Unity's Game view.
+// Status: the check results as small labels, and a short note on what is on
+// screen (an original level, how many tries the generator needed, or that
+// the level is being played).
 
+using System.Collections.Generic;
+using System.IO;
 using Playtester.Core;
-using UnityEngine;
+using UnityEditor;
 using UnityEngine.UIElements;
 
 namespace Playtester.Editor
@@ -14,47 +20,50 @@ namespace Playtester.Editor
         public static void BuildActions(PlaytesterWindow window, VisualElement row)
         {
             ToolState state = window.State;
+            Binder binder = window.ActionBinder;
+            binder.Clear();
             row.Clear();
-            if (state.Source == LevelSourceMode.Generator)
+
+            row.Add(Widgets.MakeButton("Generate new level", window.NewLevel, "pt-button--primary",
+                                       "Makes a new level with a new level ID. Shortcut: G."));
+
+            var idBox = Widgets.Row("pt-actions__id-box");
+            if (state.ShowingOriginal) idBox.AddToClassList("pt-faded");
+            idBox.Add(Widgets.Text("Level ID", "pt-actions__id"));
+            var id = new LongField { value = state.Seed, isDelayed = true };
+            id.tooltip = "Every generated level has an ID. Type an ID to get the same level back.";
+            id.AddToClassList("pt-actions__seed");
+            id.RegisterValueChangedCallback(e => window.SeedChanged(e.newValue));
+            binder.Add(() => id.SetValueWithoutNotify(state.Seed));
+            idBox.Add(id);
+            row.Add(idBox);
+
+            if (state.Game.LevelFiles.Count > 0)
             {
-                row.Add(Widgets.MakeButton("Generate new level", window.NewLevel, "pt-button--primary",
-                                           "Makes a new level with a new ID. The G key does the same."));
-                row.Add(Widgets.Text("ID", "pt-actions__id"));
-                var id = new LongField { value = state.Seed, isDelayed = true };
-                id.tooltip = "Every level has an ID. Type an ID to get the same level back.";
-                id.AddToClassList("pt-actions__seed");
-                id.RegisterValueChangedCallback(e =>
+                var choices = new List<string> { "Choose an original level" };
+                foreach (string file in state.Game.LevelFiles) choices.Add(Path.GetFileNameWithoutExtension(file));
+                var originals = new DropdownField { choices = choices, index = state.ShowingOriginal ? state.File + 1 : 0 };
+                originals.tooltip = "The game's original levels. They are fixed, and the checks still run on them.";
+                originals.AddToClassList("pt-actions__originals");
+                originals.RegisterValueChangedCallback(e =>
                 {
-                    state.Seed = System.Math.Max(0, e.newValue);
-                    window.ValuesChanged();
+                    int i = choices.IndexOf(e.newValue);
+                    if (i <= 0) window.ShowGenerated();
+                    else window.ShowOriginal(i - 1);
                 });
-                row.Add(id);
-            }
-            else
-            {
-                var files = new DropdownField { choices = new System.Collections.Generic.List<string>(state.Game.LevelFiles), index = state.File };
-                files.tooltip = "A ready-made level. The checks still run on it.";
-                files.AddToClassList("pt-actions__file");
-                files.RegisterValueChangedCallback(e =>
-                {
-                    int i = state.Game.LevelFiles.IndexOf(e.newValue);
-                    if (i < 0 || i == state.File) return;
-                    state.File = i;
-                    window.ValuesChanged();
-                });
-                row.Add(files);
+                row.Add(originals);
             }
 
             row.Add(Widgets.Spacer());
-            if (state.Playing)
+            if (EditorApplication.isPlaying)
             {
-                row.Add(Widgets.MakeButton("Restart", window.StartPlay, "pt-button--play"));
-                row.Add(Widgets.MakeButton("Stop", window.StopPlay, "pt-button--play"));
+                row.Add(Widgets.MakeButton("Stop", window.StopPlaying, "pt-button--stop",
+                                           "Stops playing and comes back to the tool."));
             }
             else
             {
-                var play = Widgets.MakeButton("Play", window.StartPlay, "pt-button--primary",
-                                              "Play this level yourself with the arrow keys or W, A, S, D.");
+                var play = Widgets.MakeButton("Play", window.Play, "pt-button--primary",
+                                              "Plays this level in Unity's Game view, with the arrow keys or W, A, S, D.");
                 play.AddToClassList("pt-button--play");
                 play.SetEnabled(!state.Report.Level.Empty);
                 row.Add(play);
@@ -65,10 +74,13 @@ namespace Playtester.Editor
         {
             ToolState state = window.State;
             row.Clear();
-            if (state.Playing && state.Play != null)
+
+            if (EditorApplication.isPlaying)
             {
-                BuildHud(state, row);
-                return;
+                var playing = Widgets.Row("pt-status__playing");
+                playing.Add(Widgets.Dot(Palette.Good, true, 7f));
+                playing.Add(Widgets.Text("Playing in the Game view.", "pt-status__playing-text"));
+                row.Add(playing);
             }
 
             GenerationReport r = state.Report;
@@ -90,68 +102,24 @@ namespace Playtester.Editor
                 row.Add(chip);
             }
 
-            if (state.Source == LevelSourceMode.File)
+            if (state.ShowingOriginal)
             {
-                row.Add(Widgets.Text("A ready-made level, so counts do not change it.", "pt-status__note"));
+                row.Add(Widgets.Text("Original level: it is fixed, and the checks still run on it.", "pt-status__note"));
             }
-            else if (!state.Report.Level.Empty)
+            else if (!r.Level.Empty)
             {
                 if (r.Passed)
                 {
-                    if (r.Tries > 1) row.Add(Widgets.Text("found on try " + r.Tries, "pt-status__note"));
+                    if (r.Tries > 1) row.Add(Widgets.Text("made in " + r.Tries + " tries", "pt-status__note"));
                 }
                 else
                 {
                     string tip = "";
                     foreach (CheckFailures f in r.Failures)
                         tip += f.Label + " failed in " + f.Count + " of " + r.Tries + " tries. " + f.Hint + "\n";
-                    row.Add(Widgets.Chip("No level passed in " + r.TryLimit + " tries", Palette.Warn, false,
-                                         tip + "The map shows the level of your ID."));
+                    row.Add(Widgets.Chip("No level passed the checks in " + r.TryLimit + " tries", Palette.Warn, false,
+                                         tip + "The map shows the level of this ID."));
                 }
-            }
-        }
-
-        // While playing: an HP bar for each stat that has a maximum, the other
-        // stats as numbers, the turn, and Won or Lost at the end.
-        static void BuildHud(ToolState state, VisualElement row)
-        {
-            PlayState s = state.Play;
-            GameDefinition game = state.Game;
-            for (int i = 0; i < s.Stats.Count && i < game.Stats.Count; ++i)
-            {
-                bool isLimit = false;   // shown as the end of another stat's bar
-                foreach (Stat other in game.Stats)
-                    if (other.MaxStat == game.Stats[i].Id) isLimit = true;
-                if (isLimit) continue;
-
-                var stat = Widgets.Row("pt-hud__stat");
-                stat.Add(Widgets.Text(game.Stats[i].Label, "pt-hud__label"));
-                int max = game.StatIndex(game.Stats[i].MaxStat);
-                if (max >= 0)
-                {
-                    float f = s.Stats[max] > 0 ? Mathf.Clamp01((float)s.Stats[i] / s.Stats[max]) : 0f;
-                    var bar = new VisualElement();
-                    bar.AddToClassList("pt-hud__bar");
-                    var fill = new VisualElement();
-                    fill.AddToClassList("pt-hud__fill");
-                    fill.style.width = new Length(f * 100f, LengthUnit.Percent);
-                    fill.style.backgroundColor = f > 0.5f ? Palette.Good : f > 0.25f ? Palette.Warn : Palette.Bad;
-                    bar.Add(fill);
-                    stat.Add(bar);
-                    stat.Add(Widgets.Text(s.Stats[i] + " / " + s.Stats[max], "pt-hud__value"));
-                }
-                else
-                {
-                    stat.Add(Widgets.Text(s.Stats[i].ToString(), "pt-hud__number"));
-                }
-                row.Add(stat);
-            }
-            row.Add(Widgets.Text("Turn " + s.Turn, "pt-hud__label"));
-            if (s.Result != PlayResult.Playing)
-            {
-                bool won = s.Result == PlayResult.Won;
-                string last = state.Log.Count > 0 ? state.Log[state.Log.Count - 1].Text : "";
-                row.Add(Widgets.Chip(won ? "Won" : "Lost", won ? Palette.Good : Palette.Bad, true, last));
             }
         }
     }

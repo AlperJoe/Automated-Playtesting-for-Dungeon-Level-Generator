@@ -7,13 +7,19 @@
 // lights up its tiles on the map. Everything is drawn from the game
 // definition, so a new game needs no change here.
 //
-// This file owns the window and its layout. The state is in ToolState, the
-// parts of the screen are in StripView, ObjectPanel, GoalPanel, CanvasArea
-// and MapView, and the look is in Playtester.uss.
+// This file owns the window, its layout, the keys and undo. The state is in
+// ToolState, the parts of the screen are in StripView, ObjectPanel,
+// GoalPanel, CanvasArea and MapView, and the look is in Playtester.uss.
 //
-// Unity's own Play button plays the level on screen: just before Play mode
-// starts, the window writes the level and the designer's values into a play
-// session file, and the game (Playtester.Runtime.LevelGame) reads it.
+// The window's Play button starts Unity's Play mode. Just before Play mode
+// starts, the window writes the level on screen and the designer's values
+// into a play session file, and the game (Playtester.Runtime.LevelGame)
+// reads it.
+//
+// Two kinds of redraw. After a value change, only what depends on the values
+// is updated in place (the map, the check results, the markers), so a number
+// box keeps the keyboard focus. The whole screen is built again only when its
+// shape changes: another category, a row opened or closed, Reset, Undo.
 
 using System.Collections.Generic;
 using System.IO;
@@ -28,6 +34,14 @@ namespace Playtester.Editor
     public class PlaytesterWindow : EditorWindow
     {
         const string StylePath = "Assets/Playtester/Editor/Playtester.uss";
+        const string FontFolder = "Assets/Playtester/Editor/Fonts/";
+
+        // Text in these classes uses the semi-bold font.
+        static readonly string[] BoldClasses =
+        {
+            "pt-strip__game", "pt-panel__title", "pt-object__name", "pt-goal__checks", "pt-check__name",
+            "pt-check__name--agents", "pt-button--primary", "pt-button--stop", "pt-group-title", "pt-chip__text",
+        };
 
         // Kept when Unity reloads scripts, which it also does when Play mode
         // starts. The designer's values are kept as JSON (see ValueSet).
@@ -37,13 +51,18 @@ namespace Playtester.Editor
         [SerializeField] string designerValues = "";
         [SerializeField] int sourceMode = (int)LevelSourceMode.Generator;
         [SerializeField] int levelFile;
+        [SerializeField] PlaytesterUndoState undoState;
 
         public ToolState State { get; private set; }
+        public Binder PanelBinder { get; } = new Binder();    // the controls in the middle panel
+        public Binder ActionBinder { get; } = new Binder();   // the controls in the action row
 
-        VisualElement strip, actions, status;
+        VisualElement tool, strip, actions, status;
         ScrollView panel;
         MapView map;
         bool refreshQueued;
+        bool generateKeyDown;   // G is held; one press makes one level
+        Font regularFont, boldFont;
 
         [MenuItem("Tools/Alper's Playtester")]
         public static void Open()
@@ -65,6 +84,7 @@ namespace Playtester.Editor
             // The designer's values from before the reload; each game takes only its own.
             foreach (GameDefinition g in State.Games) ValueSet.Apply(g, designerValues);
             State.Source = (LevelSourceMode)sourceMode;
+            State.File = levelFile;
 
             VisualElement root = rootVisualElement;
             var sheet = AssetDatabase.LoadAssetAtPath<StyleSheet>(StylePath);
@@ -73,58 +93,73 @@ namespace Playtester.Editor
             root.AddToClassList("pt-root");
             root.focusable = true;
             root.RegisterCallback<KeyDownEvent>(OnKeyDown, TrickleDown.TrickleDown);
+            root.RegisterCallback<KeyUpEvent>(OnKeyUp, TrickleDown.TrickleDown);
+            regularFont = AssetDatabase.LoadAssetAtPath<Font>(FontFolder + "Inter-Regular.otf");
+            boldFont = AssetDatabase.LoadAssetAtPath<Font>(FontFolder + "Inter-SemiBold.otf");
+
+            tool = new VisualElement();
+            tool.AddToClassList("pt-tool");
+            root.Add(tool);
 
             strip = new VisualElement();
             strip.AddToClassList("pt-strip");
-            root.Add(strip);
+            tool.Add(strip);
 
             panel = new ScrollView(ScrollViewMode.Vertical);
             panel.AddToClassList("pt-panel");
-            root.Add(panel);
+            tool.Add(panel);
 
             var canvas = new VisualElement();
             canvas.AddToClassList("pt-canvas");
             actions = Widgets.Row("pt-actions");
             status = Widgets.Row("pt-status");
-            map = new MapView { focusable = true };
-            // Clicking the map gives it the keys, so the arrow keys play.
-            map.RegisterCallback<PointerDownEvent>(e => map.Focus());
+            map = new MapView();
             canvas.Add(actions);
             canvas.Add(status);
             canvas.Add(map);
-            root.Add(canvas);
+            tool.Add(canvas);
 
             // Reload the script when its file changes, so edits show up at once.
+            // A script error appears in the panel, so the panel is built again.
             root.schedule.Execute(() =>
             {
-                if (State != null && State.ScriptChanged()) ValuesChanged();
+                if (State != null && State.ScriptChanged()) Regenerate(true);
             }).Every(500);
 
             State.SelectGame(0);
-            if (State.Source == LevelSourceMode.File && levelFile > 0 && levelFile < State.Game.LevelFiles.Count)
-            {
-                State.File = levelFile;   // SelectGame starts at the first file
-                State.Generate();
-            }
+            KeepUndoStateInStep();
             Refresh();
         }
 
         void OnEnable()
         {
             EditorApplication.playModeStateChanged += OnPlayModeChanged;
+            Undo.undoRedoPerformed += OnUndoRedo;
         }
 
         void OnDisable()
         {
             EditorApplication.playModeStateChanged -= OnPlayModeChanged;
+            Undo.undoRedoPerformed -= OnUndoRedo;
             // The script lives in native memory; give it back before Unity
             // reloads scripts or closes the window.
             State?.Dispose();
         }
 
-        // Unity's Play button: hand the level on screen to the game. When Play
-        // mode ends, the hand-over file goes away, so a later Play without the
-        // window does not replay an old level.
+        void OnDestroy()
+        {
+            if (undoState != null) DestroyImmediate(undoState);
+        }
+
+        // A key that was held while the window lost focus never sends "up".
+        void OnLostFocus()
+        {
+            generateKeyDown = false;
+        }
+
+        // Unity's Play button, or the window's: hand the level on screen to the
+        // game. When Play mode ends, the hand-over file goes away, so a later
+        // Play without the window does not replay an old level.
         void OnPlayModeChanged(PlayModeStateChange change)
         {
             if (change == PlayModeStateChange.ExitingEditMode)
@@ -144,9 +179,14 @@ namespace Playtester.Editor
                     Debug.LogWarning("Playtester: cannot write the play session: " + e.Message);
                 }
             }
+            else if (change == PlayModeStateChange.EnteredPlayMode)
+            {
+                QueueRefresh();   // Play becomes Stop
+            }
             else if (change == PlayModeStateChange.EnteredEditMode)
             {
                 PlaySession.Delete();
+                QueueRefresh();   // Stop becomes Play
             }
         }
 
@@ -162,39 +202,123 @@ namespace Playtester.Editor
             levelFile = State.File;
         }
 
+        // ── Undo ────────────────────────────────────────────────────────────
+
+        // The undo object holds the values as they are now, without recording
+        // a step. Used at the start and after Unity reloads scripts.
+        void KeepUndoStateInStep()
+        {
+            if (undoState == null)
+            {
+                undoState = CreateInstance<PlaytesterUndoState>();
+                undoState.hideFlags = HideFlags.HideAndDontSave;
+            }
+            undoState.Values = ValueSet.ToJson(State.Game);
+        }
+
+        // Records one undo step. The undo object still holds the values from
+        // before the change, so Unity remembers those, and then it takes the
+        // new ones.
+        void RecordUndo(string name)
+        {
+            if (undoState == null) KeepUndoStateInStep();
+            string now = ValueSet.ToJson(State.Game);
+            if (now == undoState.Values) return;
+            Undo.RecordObject(undoState, name);
+            undoState.Values = now;
+        }
+
+        // Unity undid or redid a step. When it was one of ours, the undo object
+        // now holds older (or newer) values: put them back on the game.
+        void OnUndoRedo()
+        {
+            if (State == null || undoState == null) return;
+            if (undoState.Values == ValueSet.ToJson(State.Game)) return;   // someone else's step
+            State.ResetValues();
+            ValueSet.Apply(State.Game, undoState.Values);
+            Regenerate(true);
+        }
+
         // ── What the panels call ────────────────────────────────────────────
 
-        // A value changed: make the level again and redraw.
-        public void ValuesChanged()
+        // The designer changed a value: record it for undo, make the level
+        // again and update the screen. `rebuild` is true when the change also
+        // changes the shape of the panel (a range switched on, a check turned
+        // on), so the panel is built again.
+        public void ValueChanged(string undoName, bool rebuild)
+        {
+            RecordUndo(undoName);
+            Regenerate(rebuild);
+        }
+
+        void Regenerate(bool rebuild)
         {
             State.Generate();
             SaveViewState();   // at once, in case Play is pressed before the next redraw
-            QueueRefresh();
+            if (rebuild) QueueRefresh();
+            else RefreshValues();
         }
 
-        // Only the view changed (another category, a row opened): redraw.
+        // Only the view changed (another category, a row opened): build it again.
         public void ViewChanged()
         {
             QueueRefresh();
         }
 
+        public void ResetAll()
+        {
+            State.ResetValues();
+            ValueChanged("Reset all values", true);
+        }
+
+        public void ResetObject(ObjectDef o)
+        {
+            State.ResetObject(o);
+            ValueChanged("Reset " + o.Name, true);
+        }
+
+        // A new generated level with a new ID. When an original level was on
+        // screen, this goes back to generated levels.
         public void NewLevel()
         {
+            bool wasOriginal = State.ShowingOriginal;
             State.Seed = Random.Range(0, 100000);   // short IDs are easier to read and type
-            ValuesChanged();
+            State.Source = LevelSourceMode.Generator;
+            Regenerate(wasOriginal);
         }
 
-        public void StartPlay()
+        // The designer typed a level ID.
+        public void SeedChanged(long value)
         {
-            State.StartPlay();
-            QueueRefresh();
-            map.Focus();
+            bool wasOriginal = State.ShowingOriginal;
+            State.Seed = System.Math.Max(0, value);
+            State.Source = LevelSourceMode.Generator;
+            Regenerate(wasOriginal);
         }
 
-        public void StopPlay()
+        public void ShowOriginal(int file)
         {
-            State.Playing = false;
-            QueueRefresh();
+            State.Source = LevelSourceMode.File;
+            State.File = file;
+            Regenerate(true);
+        }
+
+        public void ShowGenerated()
+        {
+            if (!State.ShowingOriginal) return;
+            State.Source = LevelSourceMode.Generator;
+            Regenerate(true);
+        }
+
+        public void Play()
+        {
+            if (EditorApplication.isPlaying || State.Report.Level.Empty) return;
+            EditorApplication.EnterPlaymode();
+        }
+
+        public void StopPlaying()
+        {
+            if (EditorApplication.isPlaying) EditorApplication.ExitPlaymode();
         }
 
         public void SetHoverObject(int index)
@@ -213,9 +337,9 @@ namespace Playtester.Editor
 
         // ── Drawing ─────────────────────────────────────────────────────────
 
-        // Rebuilds the screen once, on the next editor update. A rebuild never
-        // runs inside the click that caused it, so a button is never removed
-        // while it is handling its own click.
+        // Builds the screen again, once, on the next editor update. A rebuild
+        // never runs inside the click that caused it, so a button is never
+        // removed while it is handling its own click.
         void QueueRefresh()
         {
             if (refreshQueued) return;
@@ -227,6 +351,7 @@ namespace Playtester.Editor
             });
         }
 
+        // The whole screen, built again.
         void Refresh()
         {
             if (State == null) return;
@@ -242,22 +367,30 @@ namespace Playtester.Editor
             CanvasArea.BuildActions(this, actions);
             CanvasArea.BuildStatus(this, status);
             UpdateMap();
+            ApplyFonts(rootVisualElement);
 
             // A rebuild can remove the focused control. Give the keys back to
-            // the map while playing, else to the window, so G and the arrows work.
+            // the window, so G still works.
             var focused = rootVisualElement.focusController?.focusedElement as VisualElement;
-            if (State.Playing) map.Focus();
-            else if (focused == null || focused.panel == null) rootVisualElement.Focus();
+            if (focused == null || focused.panel == null) rootVisualElement.Focus();
+        }
+
+        // After a value change: update in place what depends on the values.
+        void RefreshValues()
+        {
+            if (State == null) return;
+            PanelBinder.Run();
+            ActionBinder.Run();
+            StripView.Build(this, strip);      // the goal dot; the strip has no text boxes
+            CanvasArea.BuildStatus(this, status);
+            UpdateMap();
+            ApplyFonts(strip);
+            ApplyFonts(status);
         }
 
         void UpdateMap()
         {
             var marks = new MapMarks { Highlight = State.HoverObject };
-            if (State.Playing && State.Play != null)
-            {
-                marks.Hero = State.Play.Hero;
-                marks.Removed = State.Play.Removed;
-            }
             foreach (CheckResult res in State.Report.Results)
             {
                 if (!res.Ran) continue;
@@ -266,40 +399,43 @@ namespace Playtester.Editor
                 // A path appears while its check is pointed at, in the chips or the Goal panel.
                 if (kind != CheckKind.Connectivity && State.HoverCheck == res.Id) marks.Path = res.Cells;
             }
-            map.Show(State.Game, State.Report.Level, marks, State.Popups);
+            map.Show(State.Game, State.Report.Level, marks, null);
+        }
+
+        // Inter, the same font as the C++ tool. Set here in code because the
+        // editor's own theme sets a font that wins over a font set in USS.
+        void ApplyFonts(VisualElement part)
+        {
+            if (regularFont == null) return;
+            rootVisualElement.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromFont(regularFont));
+            if (boldFont == null) return;
+            var bold = new StyleFontDefinition(FontDefinition.FromFont(boldFont));
+            foreach (string className in BoldClasses)
+                part.Query<VisualElement>(className: className).ForEach(e =>
+                {
+                    e.style.unityFontDefinition = bold;
+                    e.style.unityFontStyleAndWeight = FontStyle.Normal;   // the font is already semi-bold
+                });
         }
 
         // ── Keys ────────────────────────────────────────────────────────────
 
         void OnKeyDown(KeyDownEvent e)
         {
-            if (State == null || InTextField(e.target as VisualElement)) return;
-            if (!State.Playing)
-            {
-                if (e.keyCode == KeyCode.G && State.Source == LevelSourceMode.Generator)
-                {
-                    NewLevel();
-                    e.StopPropagation();
-                }
-                return;
-            }
-            Dir? d = null;
-            switch (e.keyCode)
-            {
-                case KeyCode.UpArrow: case KeyCode.W: d = Dir.Up; break;
-                case KeyCode.DownArrow: case KeyCode.S: d = Dir.Down; break;
-                case KeyCode.LeftArrow: case KeyCode.A: d = Dir.Left; break;
-                case KeyCode.RightArrow: case KeyCode.D: d = Dir.Right; break;
-            }
-            if (d == null) return;
-            State.Move(d.Value, EditorApplication.timeSinceStartup);
-            UpdateMap();       // the hero moves at once
-            QueueRefresh();    // the stats line follows on the next update
+            if (State == null || e.keyCode != KeyCode.G || InTextField(e.target as VisualElement)) return;
             e.StopPropagation();
+            if (generateKeyDown) return;   // the key repeats while held; one press, one level
+            generateKeyDown = true;
+            NewLevel();
         }
 
-        // True while the designer types in a number box, so G and W, A, S, D
-        // stay plain typing there.
+        void OnKeyUp(KeyUpEvent e)
+        {
+            if (e.keyCode == KeyCode.G) generateKeyDown = false;
+        }
+
+        // True while the designer types in a number box, so G stays plain
+        // typing there.
         static bool InTextField(VisualElement e)
         {
             for (; e != null; e = e.parent)

@@ -1,5 +1,4 @@
-// Part 5 in Unity, the left strip: the game, the choice between the
-// generator and the ready-made level files, and the five categories, each
+// Part 5 in Unity, the left strip: the game, and the five categories, each
 // with the icons of what is inside it. The Unity version of draw_strip in
 // src/ui/main.cpp.
 
@@ -19,18 +18,6 @@ namespace Playtester.Editor
             var title = Widgets.Text(game.Name, "pt-strip__game");
             title.tooltip = game.Description;
             strip.Add(title);
-
-            if (game.LevelFiles.Count > 0)
-            {
-                var pills = Widgets.Pills(new[] { "Generator", "Files" }, state.Source == LevelSourceMode.Generator ? 0 : 1, i =>
-                {
-                    state.Source = i == 0 ? LevelSourceMode.Generator : LevelSourceMode.File;
-                    window.ValuesChanged();
-                });
-                pills.tooltip = "Generator makes new levels. Files opens the ready-made levels.";
-                pills.AddToClassList("pt-strip__source");
-                strip.Add(pills);
-            }
 
             var list = new VisualElement();
             list.AddToClassList("pt-strip__list");
@@ -73,11 +60,8 @@ namespace Playtester.Editor
             }
 
             strip.Add(Widgets.Spacer());
-            strip.Add(Widgets.MakeButton("Reset all values", () =>
-            {
-                state.ResetValues();
-                window.ValuesChanged();
-            }, "pt-button--subtle", "Puts every value back to what the game started with."));
+            strip.Add(Widgets.MakeButton("Reset all values", window.ResetAll, "pt-button--subtle",
+                                         "Puts every level setting back to the game's defaults. Edit > Undo brings them back."));
         }
     }
 }

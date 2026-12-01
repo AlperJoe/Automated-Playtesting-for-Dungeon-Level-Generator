@@ -3,6 +3,11 @@
 // its other values in words, and its main value to change right there.
 // Clicking a row opens every value; pointing at a row lights the object up on
 // the map. The Unity version of object_row and draw_panel in src/ui/main.cpp.
+//
+// The values come in two kinds, and the panel keeps them apart. Level
+// settings are what the designer changes (how many walls, how many monsters).
+// Game rules are what the programmer fixed for this game (how much damage a
+// monster deals); they are shown with a lock and cannot be changed here.
 
 using System.Collections.Generic;
 using Playtester.Core;
@@ -30,6 +35,7 @@ namespace Playtester.Editor
         public static void Build(PlaytesterWindow window, VisualElement panel)
         {
             ToolState state = window.State;
+            window.PanelBinder.Clear();
             var cat = (Category)state.Category;
             panel.Clear();
             panel.Add(Widgets.Text(Def.CategoryName(cat), "pt-panel__title"));
@@ -41,6 +47,9 @@ namespace Playtester.Editor
             }
             else
             {
+                if (HasFadedValues(state, cat))
+                    panel.Add(Widgets.Text("An original level is on screen. It is fixed, so the level settings here " +
+                                           "change only generated levels.", "pt-panel__note"));
                 bool any = false;
                 for (int i = 0; i < state.Game.Objects.Count; ++i)
                     if (state.Game.Objects[i].Category == cat)
@@ -53,6 +62,18 @@ namespace Playtester.Editor
             AddProblems(state, panel);
         }
 
+        static bool HasFadedValues(ToolState state, Category cat)
+        {
+            foreach (ObjectDef o in state.Game.Objects)
+            {
+                if (o.Category != cat) continue;
+                foreach (List<Param> list in new[] { o.Properties, o.Placement })
+                    foreach (Param p in list)
+                        if (p.Visible && p.Editable && state.IsFaded(p)) return true;
+            }
+            return false;
+        }
+
         // The parameter a row shows directly: the first one the designer can
         // change, placement first (it is what the designer reaches for most).
         public static Param MainParam(ObjectDef o)
@@ -63,20 +84,30 @@ namespace Playtester.Editor
             return null;
         }
 
+        // The other values in words: the level settings, and the game rules.
+        static void Summary(ObjectDef o, Param main, out string settings, out string rules)
+        {
+            settings = "";
+            rules = "";
+            foreach (List<Param> list in new[] { o.Properties, o.Placement })
+                foreach (Param p in list)
+                {
+                    if (!p.Visible || p == main) continue;
+                    string part = p.Label + " " + Widgets.ValueText(p);
+                    if (p.Editable) settings += (settings.Length > 0 ? ", " : "") + part;
+                    else rules += (rules.Length > 0 ? ", " : "") + part;
+                }
+        }
+
         static VisualElement ObjectRow(PlaytesterWindow window, int index)
         {
             ToolState state = window.State;
+            Binder binder = window.PanelBinder;
             ObjectDef o = state.Game.Objects[index];
             bool open = state.Open.Contains(o.Id);
             Param main = MainParam(o);
-
-            // The other values, in words, under the name.
-            string summary = "";
-            foreach (List<Param> list in new[] { o.Properties, o.Placement })
-                foreach (Param p in list)
-                    if (p.Visible && p != main)
-                        summary += (summary.Length > 0 ? ", " : "") + p.Label + " " + Widgets.ValueText(p);
-            bool hasDetails = summary.Length > 0 || !string.IsNullOrEmpty(o.Description);
+            Summary(o, main, out string settings, out string rules);
+            bool hasDetails = settings.Length > 0 || rules.Length > 0 || main != null || !string.IsNullOrEmpty(o.Description);
 
             var row = new VisualElement();
             row.AddToClassList("pt-object");
@@ -101,51 +132,129 @@ namespace Playtester.Editor
                 hit.Add(new IconElement(o.Look, 26f));
             else
                 hit.Add(new VisualElement { style = { width = 26, flexShrink = 0 } });
+
             var texts = new VisualElement();
             texts.AddToClassList("pt-object__texts");
-            texts.Add(Widgets.Text(o.Name, "pt-object__name"));
-            if (summary.Length > 0 && !open) texts.Add(Widgets.Text(summary, "pt-object__summary"));
+            var nameRow = Widgets.Row("pt-object__name-row");
+            nameRow.Add(Widgets.Text(o.Name, "pt-object__name"));
+            nameRow.Add(Widgets.ChangedMarker(() => state.IsChanged(o), binder));
+            texts.Add(nameRow);
+            if (!open && (settings.Length > 0 || rules.Length > 0))
+            {
+                var summary = Widgets.Row("pt-object__summary-row");
+                if (settings.Length > 0)
+                {
+                    var settingsLabel = Widgets.Text(settings, "pt-object__summary");
+                    summary.Add(settingsLabel);
+                    binder.Add(() =>
+                    {
+                        Summary(o, main, out string now, out string unused);
+                        settingsLabel.text = now;
+                    });
+                }
+                if (rules.Length > 0)
+                {
+                    var rulesBox = Widgets.Row("pt-object__rules");
+                    rulesBox.tooltip = Widgets.RuleNote;
+                    rulesBox.Add(new LockIcon(9f));
+                    rulesBox.Add(Widgets.Text(rules, "pt-object__summary--rules"));
+                    summary.Add(rulesBox);
+                }
+                texts.Add(summary);
+            }
             hit.Add(texts);
 
             // The main value, right on the row, with its name before it.
             if (main != null)
-            {
-                var mainBox = Widgets.Row("pt-object__main");
-                mainBox.Add(Widgets.Text(main.Label, "pt-object__main-label"));
-                if (main.Type == ParamType.Amount && main.Random)
-                {
-                    var range = Widgets.Text(Widgets.ValueText(main), "pt-object__main-range");
-                    range.tooltip = main.Label + ". Open the row to change it.";
-                    mainBox.Add(range);
-                }
-                else if (main.Type == ParamType.Toggle)
-                {
-                    var toggle = new Toggle { value = main.Value != 0 };
-                    toggle.RegisterValueChangedCallback(e => { main.Value = e.newValue ? 1 : 0; window.ValuesChanged(); });
-                    mainBox.Add(toggle);
-                }
-                else
-                {
-                    mainBox.Add(Widgets.NumberBox(main.Value, main.Min, main.Max, v => { main.Value = v; window.ValuesChanged(); },
-                                                  main.Label + (string.IsNullOrEmpty(main.Help) ? "" : ": " + main.Help)));
-                }
-                header.Add(mainBox);
-            }
+                header.Add(MainBox(window, o, main));
 
-            // Details: the description and every value with its own control.
+            // Details: the description, then the level settings, then the game rules.
             if (open)
             {
                 var details = new VisualElement();
                 details.AddToClassList("pt-object__details");
                 if (!string.IsNullOrEmpty(o.Description))
                     details.Add(Widgets.Text(o.Description, "pt-object__description"));
+
+                var settingLines = new List<VisualElement>();
+                var ruleLines = new List<VisualElement>();
                 foreach (List<Param> list in new[] { o.Properties, o.Placement })
                     foreach (Param p in list)
-                        if (p != main || main.Type == ParamType.Amount)
-                            details.Add(Widgets.ParamLine(p, window.ValuesChanged));
+                    {
+                        if (!p.Visible) continue;
+                        // A number on the row is not repeated here; a range is,
+                        // because its Fixed/Random choice lives here.
+                        if (p == main && main.Type != ParamType.Amount) continue;
+                        VisualElement line = Widgets.ParamLine(window, p, DesignerValues.ObjectPath(o, p),
+                                                               "Change " + o.Name + " " + p.Label);
+                        (p.Editable ? settingLines : ruleLines).Add(line);
+                    }
+                if (settingLines.Count > 0)
+                {
+                    details.Add(Widgets.Text("Level settings", "pt-group-title"));
+                    foreach (VisualElement line in settingLines) details.Add(line);
+                }
+                if (ruleLines.Count > 0)
+                {
+                    var title = Widgets.Row("pt-group-title-row");
+                    title.tooltip = Widgets.RuleNote;
+                    title.Add(Widgets.Text("Game rules", "pt-group-title"));
+                    details.Add(title);
+                    foreach (VisualElement line in ruleLines) details.Add(line);
+                }
+                if (main != null || settingLines.Count > 0)
+                {
+                    var reset = Widgets.MakeButton("Reset", () => window.ResetObject(o), "pt-link",
+                                                   "Puts only this object's level settings back to the game's defaults.");
+                    binder.Add(() => reset.SetEnabled(state.IsChanged(o)));
+                    reset.SetEnabled(state.IsChanged(o));
+                    details.Add(reset);
+                }
                 row.Add(details);
             }
             return row;
+        }
+
+        static VisualElement MainBox(PlaytesterWindow window, ObjectDef o, Param main)
+        {
+            ToolState state = window.State;
+            Binder binder = window.PanelBinder;
+            string path = DesignerValues.ObjectPath(o, main);
+            string undoName = "Change " + o.Name + " " + main.Label;
+
+            var mainBox = Widgets.Row("pt-object__main");
+            if (state.IsFaded(main))
+            {
+                mainBox.AddToClassList("pt-faded");
+                mainBox.tooltip = "An original level is on screen. It is fixed, so this value changes only generated levels.";
+            }
+            mainBox.Add(Widgets.ChangedMarker(() => state.IsChanged(path, main), binder));
+            mainBox.Add(Widgets.Text(main.Label, "pt-object__main-label"));
+            if (main.Type == ParamType.Amount && main.Random)
+            {
+                var range = Widgets.Text(Widgets.ValueText(main), "pt-object__main-range");
+                range.tooltip = main.Label + ". Open the row to change it.";
+                binder.Add(() => range.text = Widgets.ValueText(main));
+                mainBox.Add(range);
+            }
+            else if (main.Type == ParamType.Toggle)
+            {
+                var toggle = new Toggle { value = main.Value != 0 };
+                toggle.RegisterValueChangedCallback(e =>
+                {
+                    main.Value = e.newValue ? 1 : 0;
+                    window.ValueChanged(undoName, false);
+                });
+                binder.Add(() => toggle.SetValueWithoutNotify(main.Value != 0));
+                mainBox.Add(toggle);
+            }
+            else
+            {
+                mainBox.Add(Widgets.NumberBox(() => main.Value, v => { main.Value = v; window.ValueChanged(undoName, false); },
+                                              main.Min, main.Max, binder,
+                                              main.Label + (string.IsNullOrEmpty(main.Help) ? "" : ": " + main.Help)));
+            }
+            return mainBox;
         }
 
         static void AddProblems(ToolState state, VisualElement panel)
