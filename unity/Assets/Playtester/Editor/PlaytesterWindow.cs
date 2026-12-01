@@ -39,8 +39,8 @@
 // same rules (PlayRun in the core).
 //
 // Two kinds of redraw. After a value change, only what depends on the values
-// is updated in place (the map, the Scout, the markers), so a number box
-// keeps the keyboard focus. The whole screen is built again only when its
+// is updated in place (the map, the Scout, the markers), so a number field
+// or a slider keeps the keyboard focus. The whole screen is built again only when its
 // shape changes: another tab or page, a card opened or closed, Reset, Undo.
 
 using System.Collections.Generic;
@@ -572,7 +572,7 @@ namespace Playtester.Editor
             ShowScreen();
         }
 
-        // Esc, LEAVE or BACK TO THE LEVEL: the level page comes back.
+        // Esc, QUIT or DONE: the level page comes back.
         public void LeaveGame()
         {
             if (game == null) return;
@@ -706,7 +706,7 @@ namespace Playtester.Editor
             game?.KeyUp(e.keyCode);
         }
 
-        // True while the designer types in a number box, so G stays plain
+        // True while the designer types in a number field, so G stays plain
         // typing there.
         static bool InTextField(VisualElement e)
         {

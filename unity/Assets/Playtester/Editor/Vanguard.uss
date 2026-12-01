@@ -138,10 +138,6 @@
     color: var(--bone);
 }
 
-.vg-root .unity-toggle {
-    margin: 0;
-}
-
 .vg-pills {
     align-self: stretch;
 }
@@ -168,45 +164,107 @@
     color: var(--ink);
 }
 
-.vg-number {
-    align-items: center;
+/* The ON | OFF switch: two pills of the same width. */
+.vg-switch {
+    flex-shrink: 0;
+    align-self: center;
 }
 
-.vg-number__field {
-    width: 52px;
+.vg-root .vg-switch .unity-button.vg-pill {
+    width: 44px;
+    flex-grow: 0;
+}
+
+/* One setting the designer can change, the full width of the panel: the
+   name on the left and the value in large stencil numbers on the right,
+   the slider under them. */
+.vg-set {
+    margin-top: 6px;
+}
+
+.vg-set__top {
+    align-items: center;
+    min-height: 28px;
+}
+
+.vg-set__name {
+    flex-shrink: 1;
+    color: var(--bone);
+    font-size: 15px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* The FIXED | RANDOM switch of an amount, right after its name. */
+.vg-set__mode {
+    flex-shrink: 0;
+    align-self: center;
+    margin-left: 10px;
+}
+
+/* The value: a number field that looks like a large stencil number with a
+   thin line under it, so it can also be typed. */
+.vg-set__value {
+    width: 46px;
+    flex-shrink: 0;
     margin: 0;
 }
 
-.vg-root .unity-button.vg-number__step {
-    width: 22px;
-    height: 20px;
-    margin: 0 0 0 2px;
-    padding: 0;
-    border-width: 0;
-    border-radius: 0;
-    background-color: var(--raised);
+.vg-set__value .unity-base-text-field__input {
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0 0 1px 0;
+    border-color: var(--line);
     color: var(--bone);
+    font-size: 22px;
+    padding: 0 2px;
+    -unity-text-align: middle-right;
 }
 
-.vg-root .unity-button.vg-number__step:hover {
+.vg-set__dash {
+    font-size: 22px;
+    color: var(--faint);
+    margin: 0 4px;
+}
+
+.vg-set__options {
+    margin-top: 4px;
+}
+
+/* The sliders, in the poster colours. Only colours change here; Unity
+   keeps the sizes of its own slider parts. */
+.vg-set__slider {
+    margin: 2px 0 0;
+}
+
+.vg-set__slider .unity-base-slider__tracker,
+.vg-set__slider .unity-min-max-slider__tracker {
     background-color: var(--raised-hi);
+    border-color: var(--line);
 }
 
+.vg-set__slider .unity-base-slider__dragger {
+    background-color: var(--bone);
+    border-color: var(--ink);
+}
+
+.vg-set__slider .unity-min-max-slider__dragger {
+    background-color: var(--brass);
+    border-color: var(--brass);
+}
+
+.vg-set__slider .unity-min-max-slider__min-thumb,
+.vg-set__slider .unity-min-max-slider__max-thumb {
+    background-color: var(--bone);
+}
+
+/* A game rule: the programmer fixed it, so it is one quiet line. */
 .vg-param {
     align-items: center;
-    justify-content: space-between;
     min-height: 24px;
     margin-top: 3px;
 }
 
-.vg-param__label {
-    flex-grow: 1;
-    flex-shrink: 1;
-    color: var(--bone);
-    font-size: 15px;
-}
-
-/* A game rule: the programmer fixed it, so it is quieter. */
 .vg-param__label--rule {
     flex-grow: 1;
     flex-shrink: 1;
@@ -220,37 +278,16 @@
     margin-right: 7px;
 }
 
-.vg-param__control {
-    width: 150px;
-    flex-shrink: 0;
-    flex-direction: column;
-    align-items: flex-end;
-}
-
 .vg-param__fixed {
+    flex-shrink: 0;
+    margin-left: 10px;
     color: var(--faint);
     font-size: 15px;
     -unity-text-align: middle-right;
 }
 
-.vg-range {
-    align-items: center;
-    margin-top: 2px;
-}
-
-.vg-range__field {
-    width: 52px;
-    margin: 0;
-}
-
-.vg-range__to {
-    color: var(--faint);
-    margin: 0 4px;
-}
-
 .vg-dropdown {
-    width: 150px;
-    margin: 0;
+    margin: 4px 0 0;
 }
 
 .vg-chip {
@@ -690,10 +727,6 @@
     border-bottom-color: var(--raised);
 }
 
-.vg-object__header {
-    align-items: center;
-}
-
 .vg-object__hit {
     flex-grow: 1;
     flex-shrink: 1;
@@ -716,47 +749,16 @@
     margin-right: 6px;
 }
 
-.vg-object__summary {
+/* One short line in the game's own voice, under the name. */
+.vg-object__flavor {
+    font-size: 13px;
+    color: var(--muted);
     margin-top: 1px;
 }
 
-.vg-object__settings {
-    font-size: 13px;
-    color: var(--muted);
-}
-
-.vg-object__rules {
-    align-items: center;
-}
-
-.vg-object__rules .vg-lock {
-    margin-right: 5px;
-}
-
-.vg-object__rules-text {
-    font-size: 13px;
-    color: var(--faint);
-}
-
-.vg-object__main {
-    align-items: center;
-    flex-shrink: 0;
-    margin-left: 8px;
-}
-
-.vg-object__main-label {
-    font-size: 13px;
-    color: var(--muted);
-    margin-right: 6px;
-}
-
-.vg-object__main-range {
-    font-size: 18px;
-    color: var(--bone);
-}
-
+/* The opened values use the full width, so the sliders are long. */
 .vg-object__details {
-    padding: 4px 0 4px 36px;
+    padding: 4px 0;
 }
 
 .vg-object__description {
@@ -837,10 +839,15 @@
     color: var(--faint);
 }
 
-.vg-check__note {
-    font-size: 13px;
-    color: var(--brass);
-    margin-top: 3px;
+/* An order the programmer keeps on: a lock and the word ON. */
+.vg-check__fixed {
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.vg-check__fixed-text {
+    font-size: 15px;
+    color: var(--faint);
 }
 
 .vg-goal__tries {
@@ -1002,10 +1009,6 @@
     font-size: 13px;
     color: var(--muted);
     margin-top: 3px;
-}
-
-.vg-number__sub--hint {
-    color: var(--brass);
 }
 
 /* The damage filter: four buttons with a word under each. */
@@ -1386,12 +1389,6 @@
     padding: 0 2px;
 }
 
-.vg-level__keep {
-    flex-shrink: 1;
-    font-size: 15px;
-    color: var(--muted);
-}
-
 .vg-level__body {
     flex-grow: 1;
     flex-shrink: 1;
@@ -1424,15 +1421,25 @@
     text-shadow: 2px 2px 0 #0A090C;
 }
 
-/* The name of the thing under the pointer, beside its tile. */
+/* The name of the thing under the pointer, beside its tile, and its
+   flavour line under the name. */
 .vg-thing-name {
-    padding: 2px 8px 0;
+    padding: 2px 8px 3px;
     background-color: var(--ink-deep);
     border-left-width: 3px;
     border-color: var(--blood);
+}
+
+.vg-thing-name__name {
     color: var(--bone);
     font-size: 15px;
     letter-spacing: 1.2px;
+    white-space: nowrap;
+}
+
+.vg-thing-name__flavor {
+    color: var(--muted);
+    font-size: 13px;
     white-space: nowrap;
 }
 
@@ -1550,13 +1557,6 @@
     letter-spacing: 1.5px;
 }
 
-.vg-level__key {
-    font-size: 13px;
-    color: var(--faint);
-    -unity-text-align: middle-center;
-    margin-top: 8px;
-}
-
 /* ── While the game runs ─────────────────────────────────────────────── */
 
 .vg-playing {
@@ -1603,8 +1603,8 @@
     -unity-text-align: middle-center;
 }
 
-/* The game ended: the title says how, and STOP becomes BACK TO THE LEVEL,
-   green after a win and red after a loss. */
+/* The game ended: the title says how, and STOP becomes DONE, green after
+   a win and red after a loss. */
 .vg-playing__title--won,
 .vg-playing__title--lost {
     font-size: 22px;
@@ -1621,13 +1621,6 @@
 
 .vg-stop--won:hover {
     background-color: #8FD389;
-}
-
-.vg-stop__text--back {
-    font-size: 40px;
-    letter-spacing: 2px;
-    margin: 0;
-    -unity-text-align: middle-center;
 }
 
 /* ── The game inside the window (GameScreen) ─────────────────────────── */
@@ -1876,8 +1869,7 @@
 
 /* Unity's own buttons are pressed while they are :active. */
 .vg-root .unity-button.vg-button,
-.vg-root .unity-button.vg-pill,
-.vg-root .unity-button.vg-number__step {
+.vg-root .unity-button.vg-pill {
     transition-property: translate, background-color, border-color, color, opacity;
     transition-duration: 0.1s, 0.12s, 0.12s, 0.12s, 0.12s;
     transition-timing-function: ease-out-cubic, ease-out, ease-out, ease-out, ease-out;
@@ -1886,19 +1878,16 @@
 /* They lift 2 px under the mouse, like the rest. The chosen pill and a
    button that cannot be clicked stay still. */
 .vg-root .unity-button.vg-button:hover,
-.vg-root .unity-button.vg-pill:hover,
-.vg-root .unity-button.vg-number__step:hover {
+.vg-root .unity-button.vg-pill:hover {
     translate: 0 -2px;
 }
 
 .vg-root .unity-button.vg-pill--on:hover,
-.vg-root .unity-button.vg-button:disabled:hover,
-.vg-root .unity-button.vg-number__step:disabled:hover {
+.vg-root .unity-button.vg-button:disabled:hover {
     translate: 0 0;
 }
 
-.vg-root .unity-button.vg-button:active,
-.vg-root .unity-button.vg-number__step:active {
+.vg-root .unity-button.vg-button:active {
     translate: 0 3px;
     background-color: var(--raised-hi);
 }

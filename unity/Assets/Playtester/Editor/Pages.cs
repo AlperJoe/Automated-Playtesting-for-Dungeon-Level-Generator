@@ -9,9 +9,10 @@
 // Page 2, the level: the banner, the level's name and number ("THE DROWNED
 // VAULT #42"; the same number always gives the same level), the map, a huge
 // red PLAY that plays the level inside the window (GameScreen), a small PLAY
-// IN UNITY for Unity's Game view, and a way back to page 1. In Roguelite a
-// row of floors picks which level of the run the map shows. G makes another
-// level.
+// IN UNITY for Unity's Game view, and NEW EXPEDITION, back to page 1. In
+// Roguelite a row of floors picks which level of the run the map shows. The
+// G key makes another level; the number's tooltip says that the same number
+// gives the same level.
 //
 // The posters' pictures and the halftone dots are drawn for this project
 // (Editor/Art). The words are the tool's; numbers come from the game.
@@ -156,12 +157,12 @@ namespace Playtester.Editor
             var number = new LongField { value = state.Seed, isDelayed = true };
             number.AddToClassList("vg-level__number");
             number.AddToClassList("vg-heavy");
-            number.tooltip = state.Roguelite ? "Type a number to get its run back." : "Type a number to get its level back.";
+            number.tooltip = state.Roguelite
+                ? "The same number always makes the same run. Type one to get its run back. G makes a new one."
+                : "The same number always makes the same level. Type one to get its level back. G makes a new one.";
             number.RegisterValueChangedCallback(e => window.SeedChanged(e.newValue));
             binder.Add(() => number.SetValueWithoutNotify(state.Seed));
             numberRow.Add(number);
-            numberRow.Add(Theme.Text(state.Roguelite ? "Same number, same run." : "Same number, same level.",
-                                     null, "vg-level__keep"));
             naming.Add(numberRow);
             top.Add(naming);
             page.Add(top);
@@ -212,11 +213,10 @@ namespace Playtester.Editor
             unity.SetEnabled(!state.Report.Level.Empty);
             side.Add(unity);
 
-            var back = Widgets.MakeButton("BACK TO GENERATE", window.BackToGenerate, "vg-back-big",
-                                          "Back to choosing the expedition.");
+            var back = Widgets.MakeButton("NEW EXPEDITION", window.BackToGenerate, "vg-back-big",
+                                          "Back to choosing ONE LEVEL or ROGUELITE.");
             back.AddToClassList("vg-stencil-bold");
             side.Add(back);
-            side.Add(Theme.Text(state.Roguelite ? "G makes another run." : "G makes another level.", null, "vg-level__key"));
             body.Add(side);
             page.Add(body);
             right.Add(page);

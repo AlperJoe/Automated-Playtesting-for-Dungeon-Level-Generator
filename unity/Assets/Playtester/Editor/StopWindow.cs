@@ -6,9 +6,9 @@
 //
 // Build makes the STOP screen itself; the floating Vanguard shows the same
 // screen when it shrinks for the game. When the game ends, the screen says
-// how (WON, DIED, RUN COMPLETE, RUN OVER), and STOP becomes BACK TO THE
-// LEVEL: green after a win, red after a loss. It still stops the game, and
-// the level page comes back.
+// how (WON, DIED, RUN COMPLETE, RUN OVER), and STOP becomes DONE: green
+// after a win, red after a loss. It still stops the game, and the level page
+// comes back.
 
 using Playtester.Runtime;
 using UnityEditor;
@@ -115,8 +115,7 @@ namespace Playtester.Editor
             title.text = result;
             title.EnableInClassList("vg-playing__title--won", won);
             title.EnableInClassList("vg-playing__title--lost", over && !won);
-            stopText.text = over ? "BACK TO THE LEVEL" : "STOP";
-            stopText.EnableInClassList("vg-stop__text--back", over);
+            stopText.text = over ? "DONE" : "STOP";
             stop.EnableInClassList("vg-stop--won", won);
             stop.tooltip = over ? "Ends the game and shows the level." : "Stops the game and brings the tool back.";
             noteText.text = over ? "R in the game plays again." : note;

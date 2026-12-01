@@ -192,14 +192,15 @@ namespace Playtester.Editor
             // shortest way (an order below). The title says which way it is.
             var stepsBox = NumberBox("SCOUT'S WAY", alive ? steps.ToString(CultureInfo.InvariantCulture) : "–",
                                      alive ? "steps" : null);
-            string sub = alive ? "Point here to see it."
-                       : !known ? (state.Roguelite ? "Never got this far" : "No survival order")
-                       : "No way out alive";
-            var subLabel = Theme.Text(sub, null, "vg-number__sub");
-            if (alive) subLabel.AddToClassList("vg-number__sub--hint");
-            stepsBox.Add(subLabel);
+            // When the Scout got out, pointing at the box shows its way; the
+            // dots on the map say it, so no line here does. Otherwise one line
+            // says why there is no way.
+            if (!alive)
+                stepsBox.Add(Theme.Text(!known ? (state.Roguelite ? "Never got this far" : "No survival order")
+                                               : "No way out alive", null, "vg-number__sub"));
             if (alive && pathId.Length > 0)
             {
+                stepsBox.tooltip = "Point here to see the Scout's way on the map.";
                 stepsBox.AddToClassList("vg-number--hover");
                 stepsBox.RegisterCallback<PointerEnterEvent>(e => window.SetHoverCheck(pathId));
                 stepsBox.RegisterCallback<PointerLeaveEvent>(e => window.SetHoverCheck(""));
