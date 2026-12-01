@@ -1,0 +1,255 @@
+// Part 4: checks whether a level is good enough, using the Goal in the game
+// definition. The reasons are kept as data, so the UI can mark tiles on the
+// map and the generation loop can count failures per check.
+//
+// The searches visit neighbours in the same order as the C++ code (right,
+// left, down, up), so the measured paths are the same tiles, not only the
+// same lengths.
+
+using System.Collections.Generic;
+
+namespace Playtester.Core
+{
+    public class CheckResult
+    {
+        public string Id = "";
+        public string Label = "";
+        public bool Ran;                          // false when the check is off or needs agents
+        public bool Passed = true;
+        public string Reason = "";
+        public List<int> Cells = new List<int>(); // problem tiles, or the path that was measured
+        public int Value = -1;                    // the measured number, when there is one
+    }
+
+    public static class Checks
+    {
+        static readonly int[] Dx = { 1, -1, 0, 0 };
+        static readonly int[] Dy = { 0, 0, 1, -1 };
+
+        public static List<CheckResult> RunChecks(GameDefinition game, Level level)
+        {
+            var results = new List<CheckResult>();
+            foreach (var check in game.Goal.Checks)
+            {
+                if (check.NeedsAgents)
+                {
+                    results.Add(NotRun(check, "Comes with agents."));
+                    continue;
+                }
+                if (Def.Setting(check, "enabled", 1) == 0)
+                {
+                    results.Add(NotRun(check, "Off."));
+                    continue;
+                }
+                switch (check.Kind)
+                {
+                    case CheckKind.Connectivity: results.Add(Connectivity(game, level, check)); break;
+                    case CheckKind.Distance:     results.Add(Distance(game, level, check)); break;
+                    case CheckKind.ThreatsOnWay: results.Add(Threats(game, level, check)); break;
+                    case CheckKind.Survival:
+                    case CheckKind.TestGoals:    results.Add(NotRun(check, "Comes with agents.")); break;
+                }
+            }
+            return results;
+        }
+
+        // True when every check that ran has passed.
+        public static bool AllPassed(IEnumerable<CheckResult> results)
+        {
+            foreach (var r in results)
+                if (r.Ran && !r.Passed) return false;
+            return true;
+        }
+
+        // ── Building blocks, also used by tests ─────────────────────────────
+
+        // Can the hero stand on this tile? A tile needs ground, and neither its
+        // ground nor its thing may block movement.
+        public static bool Walkable(GameDefinition game, Level level, int cell)
+        {
+            int g = level.Ground[cell];
+            if (g < 0 || game.Objects[g].Blocks) return false;
+            int t = level.Thing[cell];
+            return t < 0 || !game.Objects[t].Blocks;
+        }
+
+        // The hero's start tile, or -1.
+        public static int StartCell(GameDefinition game, Level level)
+        {
+            return level.Find(game.HeroStartObject());
+        }
+
+        // Steps from `from` to every tile, or -1 where it cannot be reached.
+        public static int[] Distances(GameDefinition game, Level level, int from)
+        {
+            return Bfs(game, level, from, null);
+        }
+
+        // Tiles holding an object that a win condition of kind OnObject names.
+        public static List<int> WinCells(GameDefinition game, Level level)
+        {
+            var cells = new List<int>();
+            foreach (var c in game.Goal.Win)
+            {
+                if (c.Kind != ConditionKind.OnObject) continue;
+                int obj = game.ObjectIndex(c.Object);
+                for (int i = 0; i < level.Ground.Length; ++i)
+                    if (obj >= 0 && (level.Ground[i] == obj || level.Thing[i] == obj)) cells.Add(i);
+            }
+            return cells;
+        }
+
+        // The fewest Threat objects the hero must step on to reach any tile in
+        // `targets`, with the path when `path` is given. Returns -1 when no
+        // target can be reached.
+        public static int ThreatsOnWay(GameDefinition game, Level level, int from, IList<int> targets,
+                                       List<int> path = null)
+        {
+            path?.Clear();
+            if (from < 0 || !Walkable(game, level, from)) return -1;
+            int n = level.Ground.Length;
+            var cost = new int[n];
+            var parent = new int[n];
+            for (int i = 0; i < n; ++i) { cost[i] = int.MaxValue; parent[i] = -1; }
+
+            // 0-1 breadth-first search: stepping on a Threat costs 1, anything else 0.
+            var open = new LinkedList<int>();
+            cost[from] = 0;
+            open.AddLast(from);
+            while (open.Count > 0)
+            {
+                int c = open.First.Value;
+                open.RemoveFirst();
+                int x = c % level.Width, y = c / level.Width;
+                for (int d = 0; d < 4; ++d)
+                {
+                    int nx = x + Dx[d], ny = y + Dy[d];
+                    if (!level.Inside(nx, ny)) continue;
+                    int nb = level.Cell(nx, ny);
+                    if (!Walkable(game, level, nb)) continue;
+                    int t = level.Thing[nb];
+                    int w = (t >= 0 && game.Objects[t].Category == Category.Threat) ? 1 : 0;
+                    if (cost[c] + w >= cost[nb]) continue;
+                    cost[nb] = cost[c] + w;
+                    parent[nb] = c;
+                    if (w == 0) open.AddFirst(nb);
+                    else open.AddLast(nb);
+                }
+            }
+
+            int best = -1;
+            foreach (int t in targets)
+                if (cost[t] != int.MaxValue && (best < 0 || cost[t] < cost[best])) best = t;
+            if (best < 0) return -1;
+            if (path != null) path.AddRange(PathTo(parent, best));
+            return cost[best];
+        }
+
+        // ── The checks ──────────────────────────────────────────────────────
+
+        static int[] Bfs(GameDefinition game, Level level, int from, int[] parent)
+        {
+            int n = level.Ground.Length;
+            var dist = new int[n];
+            for (int i = 0; i < n; ++i) dist[i] = -1;
+            if (parent != null)
+                for (int i = 0; i < n; ++i) parent[i] = -1;
+            if (from < 0 || !Walkable(game, level, from)) return dist;
+            var open = new Queue<int>();
+            open.Enqueue(from);
+            dist[from] = 0;
+            while (open.Count > 0)
+            {
+                int c = open.Dequeue();
+                int x = c % level.Width, y = c / level.Width;
+                for (int d = 0; d < 4; ++d)
+                {
+                    int nx = x + Dx[d], ny = y + Dy[d];
+                    if (!level.Inside(nx, ny)) continue;
+                    int nb = level.Cell(nx, ny);
+                    if (dist[nb] >= 0 || !Walkable(game, level, nb)) continue;
+                    dist[nb] = dist[c] + 1;
+                    if (parent != null) parent[nb] = c;
+                    open.Enqueue(nb);
+                }
+            }
+            return dist;
+        }
+
+        static List<int> PathTo(int[] parent, int end)
+        {
+            var path = new List<int>();
+            for (int c = end; c >= 0; c = parent[c]) path.Add(c);
+            path.Reverse();
+            return path;
+        }
+
+        static string Plural(int n, string one, string many) => n + " " + (n == 1 ? one : many);
+
+        static CheckResult NotRun(Check check, string why)
+        {
+            return new CheckResult { Id = check.Id, Label = check.Label, Ran = false, Reason = why };
+        }
+
+        static CheckResult Connectivity(GameDefinition game, Level level, Check check)
+        {
+            var r = new CheckResult { Id = check.Id, Label = check.Label, Ran = true };
+            int start = StartCell(game, level);
+            if (start < 0)
+            {
+                r.Passed = false;
+                r.Reason = "The map has no start for the hero.";
+                return r;
+            }
+            int[] dist = Distances(game, level, start);
+            for (int i = 0; i < level.Thing.Length; ++i)
+                if (level.Thing[i] >= 0 && dist[i] < 0) r.Cells.Add(i);
+            r.Value = r.Cells.Count;
+            r.Passed = r.Cells.Count == 0;
+            r.Reason = r.Passed ? "Every object can be reached."
+                                : Plural(r.Value, "object cannot", "objects cannot") + " be reached.";
+            return r;
+        }
+
+        static CheckResult Distance(GameDefinition game, Level level, Check check)
+        {
+            var r = new CheckResult { Id = check.Id, Label = check.Label, Ran = true };
+            int min = Def.Setting(check, "min", 0);
+            int start = StartCell(game, level);
+            var parent = new int[level.Ground.Length];
+            int[] dist = Bfs(game, level, start, parent);
+            int best = -1;
+            foreach (int t in WinCells(game, level))
+                if (dist[t] >= 0 && (best < 0 || dist[t] < dist[best])) best = t;
+            if (best < 0)
+            {
+                r.Passed = false;
+                r.Reason = "The goal cannot be reached.";
+                return r;
+            }
+            r.Value = dist[best];
+            r.Cells = PathTo(parent, best);
+            r.Passed = r.Value >= min;
+            r.Reason = "Shortest path: " + Plural(r.Value, "step", "steps") +
+                       " (needs at least " + min + ").";
+            return r;
+        }
+
+        static CheckResult Threats(GameDefinition game, Level level, Check check)
+        {
+            var r = new CheckResult { Id = check.Id, Label = check.Label, Ran = true };
+            int min = Def.Setting(check, "min", 0);
+            int max = Def.Setting(check, "max", int.MaxValue);
+            r.Value = ThreatsOnWay(game, level, StartCell(game, level), WinCells(game, level), r.Cells);
+            if (r.Value < 0)
+            {
+                r.Passed = false;
+                r.Reason = "The goal cannot be reached.";
+                return r;
+            }
+            r.Passed = r.Value >= min && r.Value <= max;
+            r.Reason = r.Value + " on the way (allowed " + min + " to " + max + ").";
+            return r;
+        }
+    }
+}
