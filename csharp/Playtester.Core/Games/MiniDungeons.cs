@@ -47,6 +47,7 @@ namespace Playtester.Core.Games
             {
                 Id = "map",
                 Name = "Map",
+                Flavor = "Twelve by twelve, every time.",
                 Description = "Every level is 12 by 12 tiles.",
                 Category = Category.Environment,
                 Properties =
@@ -62,6 +63,7 @@ namespace Playtester.Core.Games
             {
                 Id = "floor",
                 Name = "Floor",
+                Flavor = "Cold, damp, walkable.",
                 Description = "An empty tile the hero can walk on.",
                 Category = Category.Environment,
                 Layer = Layer.Ground,
@@ -75,6 +77,7 @@ namespace Playtester.Core.Games
             {
                 Id = "wall",
                 Name = "Wall",
+                Flavor = "Solid stone. No way through.",
                 Description = "Blocks movement.",
                 Category = Category.Environment,
                 Layer = Layer.Ground,
@@ -94,6 +97,7 @@ namespace Playtester.Core.Games
             {
                 Id = "entrance",
                 Name = "Entrance",
+                Flavor = "Where every run begins.",
                 Description = "The hero starts here.",
                 Category = Category.Environment,
                 Layer = Layer.Thing,
@@ -108,6 +112,7 @@ namespace Playtester.Core.Games
             {
                 Id = "exit",
                 Name = "Exit",
+                Flavor = "Reach it alive.",
                 Description = "Reaching it wins the level.",
                 Category = Category.Environment,
                 Layer = Layer.Thing,
@@ -122,6 +127,7 @@ namespace Playtester.Core.Games
             {
                 Id = "hero",
                 Name = "Hero",
+                Flavor = "Forty HP and a stubborn heart.",
                 Description = "Moves one tile per turn.",
                 Category = Category.MainCharacter,
                 Look = new Look(0xA8F0A0, Shape.Circle, "hero"),
@@ -141,6 +147,7 @@ namespace Playtester.Core.Games
             {
                 Id = "monster",
                 Name = "Monster",
+                Flavor = "Hits once. Falls after.",
                 Description = "Hits once when stepped on, then dies.",
                 Category = Category.Threat,
                 Layer = Layer.Thing,
@@ -166,6 +173,7 @@ namespace Playtester.Core.Games
             {
                 Id = "treasure",
                 Name = "Treasure",
+                Flavor = "Heavy, shiny, one point each.",
                 Description = "Only raises the treasure count.",
                 Category = Category.Supplement,
                 Layer = Layer.Thing,
@@ -185,6 +193,7 @@ namespace Playtester.Core.Games
             {
                 Id = "potion",
                 Name = "Potion",
+                Flavor = "Ten HP back. Never past forty.",
                 Description = "Heals when stepped on, up to Max HP.",
                 Category = Category.Supplement,
                 Layer = Layer.Thing,

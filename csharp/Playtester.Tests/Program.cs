@@ -962,6 +962,23 @@ namespace Playtester.Tests
             Check(Def.Validate(bad).Count == 1, "an unsafe picture name is a problem");
         }
 
+        static void TestFlavorLines()
+        {
+            Console.WriteLine("every element has a short flavour line; it is optional");
+            GameDefinition game = MiniDungeons.Create();
+            foreach (ObjectDef o in game.Objects)
+            {
+                Check(!string.IsNullOrEmpty(o.Flavor), o.Id + " has a flavour line");
+                int words = o.Flavor.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Length;
+                Check(words <= 7, o.Id + "'s flavour line is short (" + words + " words)");
+            }
+            // A copy keeps the lines, and a game without them is still valid.
+            CheckEq(game.Clone().FindObject("monster").Flavor, game.FindObject("monster").Flavor, "a copy keeps the line");
+            GameDefinition plain = MiniDungeons.Create();
+            foreach (ObjectDef o in plain.Objects) o.Flavor = "";
+            CheckEq(Def.Validate(plain).Count, 0, "valid without flavour lines");
+        }
+
         static void TestRunIsRepeatable()
         {
             Console.WriteLine("a Roguelite run is the same for the same run seed");
@@ -1163,6 +1180,7 @@ namespace Playtester.Tests
             TestSolverFateIsTheRealGame();
             TestLevelNames();
             TestIcons();
+            TestFlavorLines();
             TestPlayRun();
 
             if (failures == 0)
