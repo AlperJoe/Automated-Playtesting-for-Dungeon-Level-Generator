@@ -38,6 +38,8 @@ The Unity version of the tool is a window inside the Unity editor. It needs Unit
 2. In Unity Hub, choose Projects, then Add, then "Add project from disk", and pick the `unity` folder of this repository.
 3. Open the project and choose Tools > Alper's Playtester.
 
+To play the level on screen as a game, press Unity's own Play button. The Game view shows exactly that level; move with the arrow keys or W, A, S, D, and press R to start again. The game uses the same rules as the window's play preview. The window keeps your values when Play starts and ends, and when Unity reloads scripts.
+
 Unity keeps `ls_bridge.dll` locked while it is open. After a change to the C++ code, close Unity before running `build.cmd`, or the old DLL stays in the project. Changes to the generator scripts in `scripts` need no rebuild; the window reloads a script when its file changes.
 
 Where the Unity version lives:
