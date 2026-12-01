@@ -89,6 +89,12 @@ namespace Playtester.Tests
         static readonly int[] PaperDistance = { 20, 14, 21, 34, 22, 24, 20, 22, 22, 15, 29 };
         static readonly int[] PaperThreats = { 0, 0, 1, 3, 3, 1, 1, 1, 4, 0, 2 };
 
+        // The most HP the hero can have at the exit of each paper level, found
+        // with an independent Python search: every monster deals 9 (Average)
+        // or 14 (Worst case), potions heal 10 up to 40. -1: cannot be survived.
+        static readonly int[] PaperSurviveAverage = { 40, 40, 40, 35, 40, 40, 40, 40, 26, 40, 35 };
+        static readonly int[] PaperSurviveWorst = { 40, 40, 40, 18, 28, 32, 36, 32, -1, 40, 22 };
+
         // ── Part 1 ──────────────────────────────────────────────────────────
 
         static void TestDefinitionsAreValid()
@@ -468,7 +474,8 @@ namespace Playtester.Tests
                 Check(dist.Passed, "every paper level has at least 14 steps");
                 Check(thr.Passed, "and 0 to 4 monsters on the way");
                 CheckResult surv = FindResult(results, "survival");
-                Check(surv != null && !surv.Ran, "survival needs agents");
+                Check(surv != null && surv.Ran && surv.Passed, "survival ran and passed, map" + i);
+                if (surv != null) CheckEq(surv.Value, PaperSurviveAverage[i], "HP left with average damage, map" + i);
             }
 
             // The exact tiles and texts of map0, measured with the C++ code.
@@ -483,7 +490,8 @@ namespace Playtester.Tests
             CheckEq(FindResult(map0, "connectivity").Reason, "Every object can be reached.", "connectivity reason");
             CheckEq(FindResult(map0, "distance").Reason, "Shortest path: 20 steps (needs at least 14).", "distance reason");
             CheckEq(FindResult(map0, "threats_on_way").Reason, "0 on the way (allowed 0 to 4).", "threats reason");
-            CheckEq(FindResult(map0, "survival").Reason, "Comes with agents.", "survival reason");
+            CheckEq(FindResult(map0, "survival").Reason, "Can reach the exit alive with 40 HP left (30 steps).",
+                    "survival reason");
         }
 
         static void TestChecksFailWithReasons()
@@ -635,6 +643,186 @@ namespace Playtester.Tests
             Check(Checks.AllPassed(Checks.RunChecks(game, load.Level)), "checks pass");
         }
 
+
+        // ── The solver and runs ─────────────────────────────────────────────
+
+        // True when `path` goes from the start to an exit, one tile at a time,
+        // over tiles the hero can stand on.
+        static bool IsWay(GameDefinition game, Level level, List<int> path)
+        {
+            if (path.Count < 2 || path[0] != Checks.StartCell(game, level)) return false;
+            if (!Checks.WinCells(game, level).Contains(path[path.Count - 1])) return false;
+            for (int i = 1; i < path.Count; ++i)
+            {
+                int a = path[i - 1], b = path[i];
+                int dx = Math.Abs(a % level.Width - b % level.Width), dy = Math.Abs(a / level.Width - b / level.Width);
+                if (dx + dy != 1 || !Checks.Walkable(game, level, b)) return false;
+            }
+            return true;
+        }
+
+        static void TestSolverOnPaperLevels()
+        {
+            Console.WriteLine("the solver finds the HP left on the paper levels, with both damage counts");
+            GameDefinition game = MiniDungeons.Create();
+            int hp = game.StatIndex("hp");
+            for (int i = 0; i <= 10; ++i)
+            {
+                Level level = LevelFile.Load(game, PaperLevel(i)).Level;
+                foreach (var (mode, expected) in new[] { (RandomMode.Fixed, PaperSurviveAverage), (RandomMode.WorstCase, PaperSurviveWorst) })
+                {
+                    SolverResult r = Solver.Solve(game, level, null, mode);
+                    string where = "map" + i + " " + mode;
+                    Check(r.Ran, "ran " + where);
+                    CheckEq(r.Survivable, expected[i] >= 0, "survivable " + where);
+                    CheckEq(r.StatLeft, expected[i], "HP left " + where);
+                    CheckEq(r.Stat, hp, "the solver follows HP");
+                    if (!r.Survivable) continue;
+                    Check(IsWay(game, level, r.Path), "the way is a real way " + where);
+                    CheckEq(r.Steps, r.Path.Count - 1, "steps " + where);
+                    CheckEq(r.EndStats[hp], r.StatLeft, "end stats " + where);
+                }
+            }
+
+            // Playing the solver's way with the rules gives the same HP.
+            Level map3 = LevelFile.Load(game, PaperLevel(3)).Level;
+            SolverResult way = Solver.Solve(game, map3, null, RandomMode.WorstCase);
+            PlayState s = Rules.Start(game, map3, 1);
+            var settings = new PlaySettings(RandomMode.WorstCase);
+            for (int i = 1; i < way.Path.Count; ++i)
+            {
+                int a = way.Path[i - 1], b = way.Path[i];
+                Dir d = b == a + 1 ? Dir.Right : b == a - 1 ? Dir.Left : b > a ? Dir.Down : Dir.Up;
+                Rules.Step(game, map3, s, d, settings);
+            }
+            CheckEq(s.Result, PlayResult.Won, "the rules win on the solver's way");
+            CheckEq(s.Stats[hp], way.StatLeft, "with the same HP");
+        }
+
+        static void TestSolverWhenSurvivalIsImpossible()
+        {
+            Console.WriteLine("the solver says no when no way keeps the hero alive");
+            GameDefinition game = MiniDungeons.Create();
+            // Five monsters in a corridor: 5 x 9 = 45 damage even on Average.
+            Level corridor = LevelFile.Parse(game,
+                "####################\n" +
+                "#E.mmmmm..........X#\n" +
+                "####################\n").Level;
+            SolverResult r = Solver.Solve(game, corridor, null, RandomMode.Fixed);
+            Check(r.Ran && !r.Survivable, "not survivable");
+            CheckEq(r.StatLeft, -1, "no HP left");
+            CheckEq(r.Path.Count, 0, "no way");
+            CheckResult check = FindResult(Checks.RunChecks(game, corridor), "survival");
+            Check(check != null && check.Ran && !check.Passed, "the check fails");
+            CheckEq(check.Reason, "The hero cannot reach the exit alive.", "failure reason");
+
+            // A potion before the last monster saves the hero on Average (40-36+10-9 = 5).
+            Level saved = LevelFile.Parse(game,
+                "####################\n" +
+                "#E.mmmmpm.........X#\n" +
+                "####################\n").Level;
+            SolverResult s = Solver.Solve(game, saved, null, RandomMode.Fixed);
+            Check(s.Survivable, "the potion saves the hero");
+            CheckEq(s.StatLeft, 5, "with 5 HP left");
+            Check(!Solver.Solve(game, saved, null, RandomMode.WorstCase).Survivable, "but not in the worst case");
+
+            // Carried HP: with 10 HP at the entrance, even one monster on Worst case is too much.
+            Level one = LevelFile.Parse(game, "########\n#E.m..X#\n########\n").Level;
+            Check(Solver.Solve(game, one, null, RandomMode.WorstCase).Survivable, "40 HP survives one monster");
+            var low = new List<int> { 10, 40, 0 };
+            Check(!Solver.Solve(game, one, low, RandomMode.WorstCase).Survivable, "10 HP does not");
+            CheckEq(Solver.Solve(game, one, low, RandomMode.Fixed).StatLeft, 1, "10 HP survives an average monster with 1");
+
+            // Treasures never matter for surviving, and never cost a way.
+            Level loot = LevelFile.Parse(game, "#########\n#E.rrr.X#\n#########\n").Level;
+            SolverResult l = Solver.Solve(game, loot, null, RandomMode.WorstCase);
+            Check(l.Survivable && l.StatLeft == 40 && l.Steps == 6, "a corridor of treasure is a plain way");
+
+            // More relevant objects than the solver can follow: it says so instead of hanging.
+            var big = new StringBuilder();
+            big.Append(new string('#', 40)).Append('\n');
+            big.Append("#E").Append(new string('p', 31)).Append(".....X#\n");
+            big.Append(new string('#', 40)).Append('\n');
+            SolverResult tooMany = Solver.Solve(game, LevelFile.Parse(game, big.ToString()).Level, null, RandomMode.Fixed);
+            Check(!tooMany.Ran, "too many objects: not run");
+            Check(tooMany.Problem.Contains("31"), "the problem names the number: " + tooMany.Problem);
+            CheckResult notRun = FindResult(Checks.RunChecks(game, LevelFile.Parse(game, big.ToString()).Level), "survival");
+            Check(notRun != null && !notRun.Ran, "the check does not run either");
+        }
+
+        static void TestRunChainOnPaperLevels()
+        {
+            Console.WriteLine("a run of the 10 paper levels carries HP from level to level");
+            GameDefinition game = MiniDungeons.Create();
+            var run = new RunReport { Stat = game.StatIndex("hp") };
+            for (int i = 1; i <= 10; ++i)
+                run.Levels.Add(new RunLevel { Seed = (ulong)i, Report = GenerationLoop.CheckLevel(game, LevelFile.Load(game, PaperLevel(i)).Level) });
+
+            Runs.Chain(game, run, RandomMode.Fixed);
+            Check(run.Survivable, "survivable on Average");
+            CheckEq(run.FailedAt, -1, "no failure");
+            CheckList(run.Chain, new[] { 40, 40, 35, 38, 40, 40, 40, 26, 40, 35 }, "HP chain on Average");
+            CheckEq(run.Levels[3].StartStats[run.Stat], 35, "map4 starts with map3's HP");
+
+            Runs.Chain(game, run, RandomMode.WorstCase);
+            Check(!run.Survivable, "not survivable in the worst case");
+            CheckEq(run.FailedAt, 4, "the hero dies in map5");
+            CheckList(run.Chain, new[] { 40, 40, 18, 6 }, "HP chain in the worst case");
+            Check(run.Levels[5].Solve == null, "levels after the failure are not solved");
+        }
+
+        static void TestGenerationLoopRejectsUnsurvivable()
+        {
+            Console.WriteLine("the generation loop rejects levels the hero cannot survive");
+            GameDefinition game = MiniDungeons.Create();
+            Level deadly = LevelFile.Parse(game,
+                "####################\n" +
+                "#E.mmmmm..........X#\n" +
+                "####################\n").Level;
+            Level fine = LevelFile.Parse(game,
+                "####################\n" +
+                "#E.mm.............X#\n" +
+                "####################\n").Level;
+            var source = new FakeSource(s => s < 12 ? deadly : fine);
+            GenerationReport r = GenerationLoop.GenerateUntilPass(game, source, 10);
+            Check(r.Passed, "passed");
+            CheckEq(r.Seed, 12UL, "moved on to seed 12");
+            CheckEq(r.Failures.Count, 1, "one failing check");
+            CheckEq(r.Failures[0].Id, "survival", "survival failed");
+            CheckEq(r.Failures[0].Count, 2, "twice");
+            CheckEq(FindResult(r.Results, "survival").Value, 22, "the kept level leaves 22 HP");
+
+            // With the check off, the first level is kept.
+            game.CheckSetting("survival", "enabled").Value = 0;
+            CheckEq(GenerationLoop.GenerateUntilPass(game, source, 10).Seed, 10UL, "check off: the first level stays");
+        }
+
+        static void TestRunIsRepeatable()
+        {
+            Console.WriteLine("a Roguelite run is the same for the same run seed");
+            CheckEq(Runs.LevelSeed(7, 0), Runs.LevelSeed(7, 0), "level seeds repeat");
+            Check(Runs.LevelSeed(7, 0) != Runs.LevelSeed(7, 1) && Runs.LevelSeed(7, 0) != Runs.LevelSeed(8, 0),
+                  "levels and runs get different seeds");
+            if (!BridgeOrSkip()) return;
+            GameDefinition game = MiniDungeons.Create();
+            using (var source = new GeneratorSource())
+            {
+                Check(source.Load(Path.Combine(ScriptDir, game.Generator.Script)), "load: " + source.Error);
+                RunReport a = Runs.Make(game, source, 7);
+                RunReport b = Runs.Make(game, source, 7);
+                CheckEq(a.Levels.Count, Runs.Length, "ten levels");
+                CheckEq(a.RunSeed, b.RunSeed, "same run seed");
+                CheckList(a.Chain, b.Chain, "same HP chain");
+                for (int i = 0; i < a.Levels.Count; ++i)
+                    CheckEq(a.Levels[i].Report.Level.ToText(game), b.Levels[i].Report.Level.ToText(game), "same level " + i);
+                Check(a.Survivable, "the run can be survived on Average");
+                CheckEq(a.Chain.Count, Runs.Length, "an HP value after every level");
+                Check(a.Levels.TrueForAll(l => l.Report.Passed), "every level passes its own checks");
+                Check(a.Levels[1].StartStats[a.Stat] == a.Chain[0], "level 2 starts with level 1's HP");
+                Console.WriteLine("  run 7: try " + a.Tries + ", HP chain " + string.Join(",", a.Chain));
+            }
+        }
+
         // ── Setup ───────────────────────────────────────────────────────────
 
         // The repo folder: the argument, or the first folder upwards that has
@@ -680,8 +868,8 @@ namespace Playtester.Tests
         {
             Console.WriteLine("designer values are kept and put back, inside their limits");
             GameDefinition changed = MiniDungeons.Create();
-            changed.FindParam("monster", "count").Value = 11;
-            changed.FindParam("potion", "count").Value = 2;
+            changed.CheckSetting("survival", "random").Value = 1;
+            changed.CheckSetting("threats_on_way", "max").Value = 2;
             Param walls = changed.FindParam("wall", "count");
             walls.Random = false; walls.Value = 60;
             changed.CheckSetting("distance", "min").Value = 18;
@@ -693,7 +881,8 @@ namespace Playtester.Tests
             Check(entries.TrueForAll(e => e.Path != "object/hero/moves"), "fixed values are not kept");
             // MiniDungeons' core rules are fixed, so they are not designer values.
             foreach (string rule in new[] { "object/map/width", "object/map/height", "object/hero/hp", "object/hero/max_hp",
-                                            "object/monster/damage", "object/potion/heal", "object/treasure/value" })
+                                            "object/monster/damage", "object/potion/heal", "object/treasure/value",
+                                            "object/monster/count", "object/treasure/count", "object/potion/count" })
                 Check(entries.TrueForAll(e => e.Path != rule), "the rule " + rule + " is not a designer value");
             Check(entries.TrueForAll(e => e.Path != "check/connectivity/enabled"), "fixed check settings are not kept");
 
@@ -707,8 +896,8 @@ namespace Playtester.Tests
                 Check(a.Path == b.Path && a.Value == b.Value && a.Random == b.Random && a.Lo == b.Lo && a.Hi == b.Hi,
                       "value " + a.Path + " comes back the same");
             }
-            CheckEq(fresh.FindParam("monster", "count").Value, 11, "monster count");
-            CheckEq(fresh.FindParam("potion", "count").Value, 2, "potion count");
+            CheckEq(fresh.CheckSetting("survival", "random").Value, 1, "survival counts the worst case");
+            CheckEq(fresh.CheckSetting("threats_on_way", "max").Value, 2, "threats setting");
             CheckEq(fresh.FindParam("wall", "count").Random, false, "walls switched to a fixed number");
             CheckEq(fresh.CheckSetting("distance", "min").Value, 18, "distance setting");
             CheckEq(fresh.Generator.TryLimit.Value, 80, "try limit");
@@ -732,8 +921,10 @@ namespace Playtester.Tests
                 new ValueEntry { Path = "object/entrance/count", Value = 3 },
                 new ValueEntry { Path = "object/hero/hp", Value = 25 },
                 new ValueEntry { Path = "object/monster/damage", Random = true, Lo = 3, Hi = 20 },
+                new ValueEntry { Path = "object/monster/count", Value = 11 },
             };
             CheckEq(DesignerValues.Apply(other, fixedOnes), 0, "fixed values cannot be set");
+            CheckEq(other.FindParam("monster", "count").Value, 8, "monster count stays 8");
             CheckEq(other.FindParam("entrance", "count").Value, 1, "entrance count stays 1");
             CheckEq(other.FindParam("hero", "hp").Value, 40, "start HP stays 40");
             Check(other.FindParam("monster", "damage").Lo == 5 && other.FindParam("monster", "damage").Hi == 14,
@@ -742,16 +933,18 @@ namespace Playtester.Tests
             // Values outside the limits are pulled back inside them.
             var wild = new List<ValueEntry>
             {
-                new ValueEntry { Path = "object/monster/count", Value = 999 },
-                new ValueEntry { Path = "object/potion/count", Value = -5 },
+                new ValueEntry { Path = "check/distance/min", Value = 999 },
+                new ValueEntry { Path = "check/threats_on_way/max", Value = -5 },
                 new ValueEntry { Path = "object/wall/count", Random = true, Lo = 900, Hi = -10 },
                 new ValueEntry { Path = "check/distance/enabled", Value = 7 },
+                new ValueEntry { Path = "check/survival/random", Value = 9 },
             };
-            CheckEq(DesignerValues.Apply(other, wild), 4, "all four are used");
-            Param count = other.FindParam("monster", "count");
-            CheckEq(count.Value, count.Max, "too many monsters is cut to the maximum");
-            Param potions = other.FindParam("potion", "count");
-            CheckEq(potions.Value, potions.Min, "a negative count is raised to the minimum");
+            CheckEq(DesignerValues.Apply(other, wild), 5, "all five are used");
+            Param minSteps = other.CheckSetting("distance", "min");
+            CheckEq(minSteps.Value, minSteps.Max, "too many steps is cut to the maximum");
+            Param maxThreats = other.CheckSetting("threats_on_way", "max");
+            CheckEq(maxThreats.Value, maxThreats.Min, "a negative value is raised to the minimum");
+            CheckEq(other.CheckSetting("survival", "random").Value, 1, "a choice stays one of its options");
             Param wallRange = other.FindParam("wall", "count");
             Check(wallRange.Lo == wallRange.Min && wallRange.Hi == wallRange.Max,
                   "a swapped, too wide range is put in order and cut to the limits");
@@ -797,6 +990,11 @@ namespace Playtester.Tests
             TestGenerationLoop();
             TestOtherDefinition();
             TestDesignerValues();
+            TestSolverOnPaperLevels();
+            TestSolverWhenSurvivalIsImpossible();
+            TestRunChainOnPaperLevels();
+            TestGenerationLoopRejectsUnsurvivable();
+            TestRunIsRepeatable();
 
             if (failures == 0)
             {

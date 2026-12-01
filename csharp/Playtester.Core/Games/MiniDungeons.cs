@@ -9,9 +9,9 @@
 //
 // The game's core rules are fixed here: the designer sees them but cannot
 // change them, because changing them would make a different game. The map
-// size, the hero's HP, the damage, the healing and the treasure value are such
-// rules. The designer changes the level's content (walls and how many of each
-// thing) and the goals (the checks). The C++ definition in
+// size, the hero's HP, the damage, the healing, the treasure value and how many
+// monsters, treasures and potions a level has are such rules. The designer
+// changes the walls and the goals (the checks). The C++ definition in
 // src/games/minidungeons.cpp is the frozen first version and still lets the
 // designer change the rules; the values themselves are the same.
 
@@ -158,8 +158,9 @@ namespace Playtester.Core.Games
                 Behaviors = { new Behavior(Trigger.OnEnter, ChangeStat("hp", "damage", -1), RemoveSelf()) },
                 Placement =
                 {
-                    Bound(Number("count", "Count", 8, 0, 20, "How many monsters the level has. The paper levels have 8."),
-                          "monsters"),
+                    Fixed(Bound(Number("count", "Count", 8, 0, 20,
+                                       "Every MiniDungeons level has 8 monsters (only map9 of the paper levels has 7). " +
+                                       "A rule of MiniDungeons."), "monsters")),
                 },
             };
 
@@ -178,8 +179,8 @@ namespace Playtester.Core.Games
                 Behaviors = { new Behavior(Trigger.OnEnter, ChangeStat("treasures", "value"), RemoveSelf()) },
                 Placement =
                 {
-                    Bound(Number("count", "Count", 7, 0, 20, "How many treasures the level has. The paper levels have 7."),
-                          "treasures"),
+                    Fixed(Bound(Number("count", "Count", 7, 0, 20,
+                                       "Every MiniDungeons level has 7 treasures. A rule of MiniDungeons."), "treasures")),
                 },
             };
 
@@ -201,8 +202,8 @@ namespace Playtester.Core.Games
                 Behaviors = { new Behavior(Trigger.OnEnter, ChangeStat("hp", "heal"), RemoveSelf()) },
                 Placement =
                 {
-                    Bound(Number("count", "Count", 4, 0, 20, "How many potions the level has. The paper levels have 4."),
-                          "potions"),
+                    Fixed(Bound(Number("count", "Count", 4, 0, 20,
+                                       "Every MiniDungeons level has 4 potions. A rule of MiniDungeons."), "potions")),
                 },
             };
 
@@ -250,7 +251,7 @@ namespace Playtester.Core.Games
                 Label = "Monsters on the way",
                 Help = "The fewest monsters the hero must fight to reach the exit. " +
                        "In the paper levels it is 0 to 4.",
-                Hint = "Change the number of monsters, or widen the allowed range.",
+                Hint = "Widen the allowed range, or change the number of walls.",
                 Kind = CheckKind.ThreatsOnWay,
                 Settings =
                 {
@@ -263,11 +264,20 @@ namespace Playtester.Core.Games
             var survival = new Check
             {
                 Id = "survival",
-                Label = "Survival",
-                Help = "A hero that only tries to reach the exit survives even when every monster " +
-                       "deals its highest damage. Comes with agents.",
+                Label = "Hero can survive to the exit",
+                Help = "There is a way from the entrance to the exit on which the hero stays alive. " +
+                       "The solver looks at every way, with potions, and counts monster damage as chosen below.",
+                Hint = "Change the number of walls, so the generator makes other layouts, or count monster " +
+                       "damage as Average.",
                 Kind = CheckKind.Survival,
-                NeedsAgents = true,
+                Settings =
+                {
+                    Toggle("enabled", "On", true),
+                    Choice("random", "Monster damage", new[] { "Average", "Worst case" }, 0,
+                           "Average counts each monster as 9 damage, the middle of 5 to 14. Worst case counts 14, " +
+                           "the most a monster can deal. With Worst case, one of the 11 paper levels (map8) cannot " +
+                           "be survived."),
+                },
             };
 
             var testGoals = new Check
