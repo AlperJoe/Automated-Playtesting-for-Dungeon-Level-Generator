@@ -2,7 +2,7 @@
 rem Builds the tool on Windows with the Visual Studio C++ tools.
 rem   build.cmd        build
 rem   build.cmd run    build, then open the tool
-rem   build.cmd test   build, then run the tests
+rem   build.cmd test   build, then run the tests (the tool and the Unity bridge)
 setlocal
 cd /d "%~dp0"
 
@@ -26,7 +26,11 @@ cmake --build build
 if errorlevel 1 goto failed
 
 if /i "%~1"=="run" build\playtester.exe
-if /i "%~1"=="test" build\tool_tests.exe
+if /i "%~1"=="test" (
+    build\tool_tests.exe
+    if errorlevel 1 exit /b 1
+    build\bridge_tests.exe
+)
 exit /b %errorlevel%
 
 :no_vs
