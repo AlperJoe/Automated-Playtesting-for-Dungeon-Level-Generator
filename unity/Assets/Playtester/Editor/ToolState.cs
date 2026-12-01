@@ -1,7 +1,11 @@
 // Part 5 in Unity, the tool's state without the screen: the games with the
-// designer's values, the current level, its check results, and the play
-// preview. It is the Unity version of `struct App` in src/ui/main.cpp. The
-// panels read it and call it; it never touches the screen itself.
+// designer's values, the level on screen, and its check results. It is the
+// Unity version of `struct App` in src/ui/main.cpp. The panels read it and
+// call it; it never touches the screen itself.
+//
+// The level on screen is either a generated level (made from the designer's
+// values and the level ID) or one of the game's original levels, which is
+// fixed. Playing a level happens in Unity's Game view, not here.
 
 using System;
 using System.Collections.Generic;
@@ -12,16 +16,9 @@ using UnityEngine;
 
 namespace Playtester.Editor
 {
+    // Where the level on screen comes from. The window keeps this across
+    // reloads as a number, so the order of the names must not change.
     public enum LevelSourceMode { Generator, File }
-
-    // A short text that rises from a tile and fades, for example "-11 HP".
-    public class Popup
-    {
-        public int Cell;
-        public string Text = "";
-        public Color Color;
-        public double Start;   // when it appeared, in editor seconds
-    }
 
     public class ToolState : IDisposable
     {
@@ -29,7 +26,7 @@ namespace Playtester.Editor
         public List<GameDefinition> Defaults = new List<GameDefinition>();   // as the programmer wrote them
         public int GameIndex;
         public LevelSourceMode Source = LevelSourceMode.Generator;
-        public int File;
+        public int File;                                              // the original level shown, when Source is File
         public long Seed = 42;
         public int Category = (int)Playtester.Core.Category.Threat;   // the most telling first view
         public HashSet<string> Open = new HashSet<string>();          // objects whose details are open
@@ -43,15 +40,16 @@ namespace Playtester.Editor
         public int HoverObject = -1;
         public string HoverCheck = "";
 
-        // The play preview: the designer plays the current level by hand.
-        public bool Playing;
-        public PlayState Play;
-        public List<PlayEvent> Log = new List<PlayEvent>();
-        public List<Popup> Popups = new List<Popup>();
-
         DateTime scriptTime;
+        Dictionary<string, Param> defaultsByPath;
+        int defaultsGame = -1;
 
         public GameDefinition Game => Games[GameIndex];
+        public GameDefinition Default => Defaults[GameIndex];
+
+        // True while one of the game's original levels is on screen. It is
+        // fixed, so the values that feed the generator do not change it.
+        public bool ShowingOriginal => Source == LevelSourceMode.File && Game.LevelFiles.Count > 0;
 
         // The repository folder: the Unity project is its "unity" subfolder.
         public static string RepoRoot => Path.GetFullPath(Path.Combine(Application.dataPath, "..", ".."));
@@ -72,16 +70,67 @@ namespace Playtester.Editor
 
         public void SelectGame(int index)
         {
-            GameIndex = index;
+            GameIndex = Mathf.Clamp(index, 0, Games.Count - 1);
             if (Game.LevelFiles.Count == 0) Source = LevelSourceMode.Generator;
-            File = 0;
+            File = Mathf.Clamp(File, 0, Math.Max(0, Game.LevelFiles.Count - 1));
             LoadScript();
             Generate();
         }
 
+        // Every value of the current game back to the programmer's.
         public void ResetValues()
         {
-            Games[GameIndex] = Defaults[GameIndex].Clone();
+            Games[GameIndex] = Default.Clone();
+        }
+
+        // Only this object's values back to the programmer's.
+        public void ResetObject(ObjectDef o)
+        {
+            ObjectDef d = Default.FindObject(o.Id);
+            if (d == null) return;
+            CopyValues(d.Properties, o.Properties);
+            CopyValues(d.Placement, o.Placement);
+        }
+
+        static void CopyValues(List<Param> from, List<Param> to)
+        {
+            for (int i = 0; i < from.Count && i < to.Count; ++i)
+            {
+                if (!to[i].Editable) continue;
+                to[i].Value = from[i].Value;
+                to[i].Random = from[i].Random;
+                to[i].Lo = from[i].Lo;
+                to[i].Hi = from[i].Hi;
+            }
+        }
+
+        // True when the designer changed this value from the programmer's.
+        public bool IsChanged(string path, Param p)
+        {
+            if (p == null || !p.Editable) return false;
+            if (defaultsByPath == null || defaultsGame != GameIndex)
+            {
+                defaultsByPath = DesignerValues.ByPath(Default);
+                defaultsGame = GameIndex;
+            }
+            return defaultsByPath.TryGetValue(path, out Param d) && !DesignerValues.SameValue(p, d);
+        }
+
+        // True when any of this object's values was changed.
+        public bool IsChanged(ObjectDef o)
+        {
+            foreach (List<Param> list in new[] { o.Properties, o.Placement })
+                foreach (Param p in list)
+                    if (IsChanged(DesignerValues.ObjectPath(o, p), p)) return true;
+            return false;
+        }
+
+        // True when this value only feeds the generator and an original level
+        // is on screen, so changing it does not change what the designer sees.
+        public bool IsFaded(Param p)
+        {
+            if (!ShowingOriginal || p == null) return false;
+            return !string.IsNullOrEmpty(p.GeneratorParam) || p == Game.Generator.TryLimit;
         }
 
         public void LoadScript()
@@ -92,14 +141,11 @@ namespace Playtester.Editor
             scriptTime = System.IO.File.Exists(ScriptPath) ? System.IO.File.GetLastWriteTimeUtc(ScriptPath) : default;
         }
 
-        // Makes the level again from the current values. It also stops play,
-        // because the level under the hero may have changed.
+        // Makes the level on screen again from the current values.
         public void Generate()
         {
-            Playing = false;
-            Popups.Clear();
             FileError = "";
-            if (Source == LevelSourceMode.Generator)
+            if (!ShowingOriginal)
             {
                 if (Generator == null || !Generator.Ready)
                 {
@@ -123,34 +169,6 @@ namespace Playtester.Editor
             if (t == scriptTime) return false;
             LoadScript();
             return true;
-        }
-
-        public void StartPlay()
-        {
-            Play = Rules.Start(Game, Report.Level, Report.Seed);
-            Log.Clear();
-            Popups.Clear();
-            Playing = true;
-        }
-
-        public void Move(Dir d, double now)
-        {
-            if (!Playing || Play == null) return;
-            foreach (PlayEvent e in Rules.Step(Game, Report.Level, Play, d))
-            {
-                if (e.Stat >= 0 && e.Change != 0)
-                {
-                    Popups.Add(new Popup
-                    {
-                        Cell = e.Cell,
-                        Text = (e.Change > 0 ? "+" : "") + e.Change + " " + Game.Stats[e.Stat].Label,
-                        Color = e.Change < 0 ? Palette.Bad : Palette.Good,
-                        Start = now,
-                    });
-                }
-                Log.Add(e);
-            }
-            if (Log.Count > 50) Log.RemoveRange(0, Log.Count - 50);
         }
 
         public CheckResult ResultOf(string checkId)

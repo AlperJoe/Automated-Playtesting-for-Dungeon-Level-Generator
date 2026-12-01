@@ -1,7 +1,9 @@
 /* The look of the Playtester window. Colours and sizes live here, so the
    design can change without touching the C# code. The colours are the same
    as in the C++ tool (src/ui/ui_style.hpp). Colours that change with the
-   state (passed, failed, HP) are set in Widgets.cs. */
+   state (passed, failed) are set in Widgets.cs. The font (Inter) is set in
+   PlaytesterWindow.cs, because the editor's theme wins over a USS font; the
+   bold rules here are the fallback when the font files are missing. */
 
 .pt-root {
     --pt-bg: #12161F;
@@ -17,9 +19,10 @@
     --pt-good-hi: #8FD487;
     --pt-warn: #F2B04A;
     --pt-bad: #E5534B;
+    --pt-changed: #8AB4F8;
 
     flex-grow: 1;
-    flex-direction: row;
+    flex-direction: column;
     background-color: var(--pt-bg);
     padding: 12px;
     color: var(--pt-text);
@@ -35,7 +38,18 @@
     white-space: normal;
 }
 
+/* A value that does not change what is on screen right now: it only feeds
+   the generator, and an original level is shown. */
+.pt-faded {
+    opacity: 0.45;
+}
+
 /* ── Columns ─────────────────────────────────────────────────────────── */
+
+.pt-tool {
+    flex-grow: 1;
+    flex-direction: row;
+}
 
 .pt-strip {
     width: 170px;
@@ -101,8 +115,36 @@
     color: var(--pt-text);
 }
 
-.pt-root .unity-button.pt-button--play {
-    min-width: 70px;
+.pt-root .unity-button.pt-button--play,
+.pt-root .unity-button.pt-button--stop {
+    min-width: 76px;
+}
+
+.pt-root .unity-button.pt-button--stop {
+    background-color: var(--pt-bad);
+    color: #1A0E0D;
+    -unity-font-style: bold;
+}
+
+.pt-root .unity-button.pt-button--stop:hover {
+    background-color: #EE6A62;
+}
+
+/* A quiet text button, like a link. */
+.pt-root .unity-button.pt-link {
+    align-self: flex-start;
+    height: 22px;
+    padding: 0 6px;
+    margin: 6px 0 0 -6px;
+    border-width: 0;
+    border-radius: 4px;
+    background-color: rgba(0, 0, 0, 0);
+    color: var(--pt-muted);
+}
+
+.pt-root .unity-button.pt-link:hover {
+    background-color: var(--pt-frame);
+    color: var(--pt-text);
 }
 
 .pt-root .unity-button:disabled {
@@ -179,6 +221,20 @@
     white-space: normal;
 }
 
+/* A game rule: the programmer fixed it, so it is quieter. */
+.pt-param__label--rule {
+    flex-grow: 1;
+    flex-shrink: 1;
+    color: var(--pt-faint);
+    white-space: normal;
+}
+
+/* The mark of a changed value, and the lock of a rule, before the name. */
+.pt-changed,
+.pt-lock {
+    margin-right: 7px;
+}
+
 .pt-param__control {
     width: 150px;
     flex-shrink: 0;
@@ -219,10 +275,6 @@
     color: var(--pt-text);
     white-space: normal;
     margin-bottom: 6px;
-    margin-right: 10px;
-}
-
-.pt-strip__source {
     margin-right: 10px;
 }
 
@@ -276,6 +328,15 @@
     margin-bottom: 10px;
 }
 
+.pt-panel__note {
+    color: var(--pt-muted);
+    white-space: normal;
+    background-color: rgba(35, 42, 60, 0.55);
+    border-radius: 6px;
+    padding: 6px 10px;
+    margin-bottom: 10px;
+}
+
 .pt-problem {
     color: var(--pt-bad);
     white-space: normal;
@@ -321,16 +382,63 @@
     overflow: hidden;
 }
 
+.pt-object__name-row {
+    flex-direction: row;
+    align-items: center;
+}
+
 .pt-object__name {
     -unity-font-style: bold;
     color: var(--pt-text);
+    margin-right: 7px;
+}
+
+.pt-object__summary-row {
+    flex-direction: row;
+    align-items: center;
+    overflow: hidden;
 }
 
 .pt-object__summary {
-    color: var(--pt-faint);
+    color: var(--pt-muted);
+    flex-shrink: 1;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
+    margin-right: 8px;
+}
+
+.pt-object__rules {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 1;
+    overflow: hidden;
+}
+
+.pt-object__rules .pt-lock {
+    margin-right: 5px;
+}
+
+.pt-object__summary--rules {
+    color: var(--pt-faint);
+    flex-shrink: 1;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* The small headings inside an open object: "Level settings", "Game rules". */
+.pt-group-title-row {
+    flex-direction: row;
+    align-items: center;
+}
+
+.pt-group-title {
+    font-size: 11px;
+    -unity-font-style: bold;
+    color: var(--pt-muted);
+    margin-top: 8px;
+    margin-bottom: 2px;
 }
 
 .pt-object__main {
@@ -405,6 +513,16 @@
     min-height: 24px;
 }
 
+.pt-check__dot {
+    width: 9px;
+    align-items: center;
+    justify-content: center;
+}
+
+.pt-check__header .pt-changed {
+    margin-right: 4px;
+}
+
 .pt-check__name {
     -unity-font-style: bold;
     color: var(--pt-text);
@@ -458,10 +576,15 @@
     margin-bottom: 8px;
 }
 
+.pt-actions__id-box {
+    flex-direction: row;
+    align-items: center;
+}
+
 .pt-actions__id {
     color: var(--pt-faint);
     margin-left: 14px;
-    margin-right: 4px;
+    margin-right: 6px;
 }
 
 .pt-actions__seed {
@@ -469,9 +592,9 @@
     margin: 0;
 }
 
-.pt-actions__file {
-    width: 170px;
-    margin: 0;
+.pt-actions__originals {
+    width: 200px;
+    margin: 0 0 0 14px;
 }
 
 .pt-status {
@@ -485,37 +608,16 @@
     color: var(--pt-faint);
 }
 
-.pt-hud__stat {
+.pt-status__playing {
+    flex-direction: row;
     align-items: center;
-    margin-right: 18px;
+    margin-right: 12px;
+    margin-bottom: 4px;
 }
 
-.pt-hud__label {
-    color: var(--pt-faint);
-    margin-right: 6px;
-}
-
-.pt-hud__bar {
-    width: 130px;
-    height: 10px;
-    border-radius: 5px;
-    background-color: var(--pt-frame);
-    overflow: hidden;
-    margin-right: 6px;
-}
-
-.pt-hud__fill {
-    height: 100%;
-    border-radius: 5px;
-}
-
-.pt-hud__value {
-    color: var(--pt-text);
-}
-
-.pt-hud__number {
-    -unity-font-style: bold;
-    color: var(--pt-text);
+.pt-status__playing-text {
+    color: var(--pt-good);
+    margin-left: 6px;
 }
 
 .pt-map {

@@ -3,8 +3,13 @@
 // versions of the widgets in src/ui/main.cpp and src/ui/ui_style.cpp.
 //
 // Static looks (sizes, spacing, fixed colours) live in Playtester.uss. Only
-// colours that change with the state (a passed or failed check, an HP bar)
-// are set here in code.
+// colours that change with the state (a passed or failed check) are set here
+// in code.
+//
+// A control does not hold a copy of its value. It reads the value from the
+// definition whenever the window asks it to (see Binder), so after a change
+// the window can update every control in place instead of building the panel
+// again. That keeps the keyboard focus where the designer left it.
 
 using System;
 using System.Collections.Generic;
@@ -28,8 +33,25 @@ namespace Playtester.Editor
         public static readonly Color Good = new Color32(0x7C, 0xC5, 0x76, 255);
         public static readonly Color Warn = new Color32(0xF2, 0xB0, 0x4A, 255);
         public static readonly Color Bad = new Color32(0xE5, 0x53, 0x4B, 255);
+        public static readonly Color Changed = new Color32(0x8A, 0xB4, 0xF8, 255);   // a value the designer changed
 
         public static Color WithAlpha(Color c, float a) => new Color(c.r, c.g, c.b, a);
+    }
+
+    // The list of "update yourself" actions of the controls on screen. After a
+    // value change the window runs them all; when it builds a part again it
+    // starts a fresh list for that part.
+    public class Binder
+    {
+        readonly List<Action> actions = new List<Action>();
+
+        public void Add(Action update) => actions.Add(update);
+        public void Clear() => actions.Clear();
+
+        public void Run()
+        {
+            foreach (Action a in actions) a();
+        }
     }
 
     // An object's icon, drawn with the same code as the map, so the panel and
@@ -55,8 +77,59 @@ namespace Playtester.Editor
         }
     }
 
+    // A small padlock: the mark of a game rule, a value the programmer fixed.
+    public class LockIcon : VisualElement
+    {
+        public LockIcon(float size = 10f)
+        {
+            AddToClassList("pt-lock");
+            style.width = size;
+            style.height = size;
+            style.flexShrink = 0;
+            pickingMode = PickingMode.Ignore;
+            generateVisualContent += Draw;
+        }
+
+        void Draw(MeshGenerationContext ctx)
+        {
+            Rect r = contentRect;
+            if (r.width <= 0 || r.height <= 0) return;
+            Painter2D p = ctx.painter2D;
+            Color c = Palette.Faint;
+            float w = r.width, h = r.height;
+            float bodyTop = r.y + h * 0.45f;
+
+            // The body.
+            p.fillColor = c;
+            p.BeginPath();
+            p.MoveTo(new Vector2(r.x + w * 0.12f, bodyTop));
+            p.LineTo(new Vector2(r.x + w * 0.88f, bodyTop));
+            p.LineTo(new Vector2(r.x + w * 0.88f, r.y + h));
+            p.LineTo(new Vector2(r.x + w * 0.12f, r.y + h));
+            p.ClosePath();
+            p.Fill();
+
+            // The shackle: half a circle on top of the body.
+            p.strokeColor = c;
+            p.lineWidth = Mathf.Max(1.2f, w * 0.13f);
+            float radius = w * 0.26f, cx = r.x + w * 0.5f, cy = bodyTop;
+            p.BeginPath();
+            const int steps = 10;
+            for (int i = 0; i <= steps; ++i)
+            {
+                float a = Mathf.PI * i / steps;   // from the right side over the top to the left side
+                var point = new Vector2(cx + Mathf.Cos(a) * radius, cy - Mathf.Sin(a) * radius * 1.25f);
+                if (i == 0) p.MoveTo(point);
+                else p.LineTo(point);
+            }
+            p.Stroke();
+        }
+    }
+
     public static class Widgets
     {
+        public const string RuleNote = "A rule of this game: the programmer fixed it, so it cannot be changed here.";
+
         public static VisualElement Row(string className = null)
         {
             var row = new VisualElement();
@@ -102,6 +175,19 @@ namespace Playtester.Editor
             return dot;
         }
 
+        // The mark of a value the designer changed from the game's default.
+        // It keeps its place when hidden, so lines do not jump.
+        public static VisualElement ChangedMarker(Func<bool> isChanged, Binder binder)
+        {
+            var marker = Dot(Palette.Changed, true, 6f);
+            marker.AddToClassList("pt-changed");
+            marker.tooltip = "Changed from the game's default.";
+            void Update() => marker.style.visibility = isChanged() ? Visibility.Visible : Visibility.Hidden;
+            Update();
+            binder.Add(Update);
+            return marker;
+        }
+
         // A small rounded label with a coloured dot, used for check results.
         public static VisualElement Chip(string text, Color color, bool filledDot, string tooltip = "")
         {
@@ -139,27 +225,29 @@ namespace Playtester.Editor
             return row;
         }
 
-        // A number box with − and + buttons, kept inside min..max. `onChange`
-        // runs only when the value really changes.
-        public static VisualElement NumberBox(int value, int min, int max, Action<int> onChange, string tooltip = "")
+        // A number box with − and + buttons, kept inside min..max. It reads
+        // the value with `get` and changes it with `set`; `set` runs only when
+        // the value really changes.
+        public static VisualElement NumberBox(Func<int> get, Action<int> set, int min, int max, Binder binder, string tooltip = "")
         {
             var box = Row("pt-number");
             box.tooltip = tooltip;
-            var field = new IntegerField { value = value, isDelayed = true };
+            var field = new IntegerField { value = get(), isDelayed = true };
             field.AddToClassList("pt-number__field");
             field.RegisterValueChangedCallback(e =>
             {
                 int v = Mathf.Clamp(e.newValue, min, max);
                 if (v != e.newValue) field.SetValueWithoutNotify(v);
-                if (v != value) onChange(v);
+                if (v != get()) set(v);
             });
             box.Add(field);
-            var minus = new Button(() => { if (value > min) onChange(value - 1); }) { text = "−" };
+            var minus = new Button(() => { if (get() > min) set(get() - 1); }) { text = "−" };
             minus.AddToClassList("pt-number__step");
             box.Add(minus);
-            var plus = new Button(() => { if (value < max) onChange(value + 1); }) { text = "+" };
+            var plus = new Button(() => { if (get() < max) set(get() + 1); }) { text = "+" };
             plus.AddToClassList("pt-number__step");
             box.Add(plus);
+            binder.Add(() => field.SetValueWithoutNotify(get()));
             return box;
         }
 
@@ -176,10 +264,11 @@ namespace Playtester.Editor
             return "";
         }
 
-        // One parameter as a line: its name on the left, its control on the
-        // right. A parameter the designer cannot change shows only its value.
-        // `changed` runs after the parameter was changed.
-        public static VisualElement ParamLine(Param p, Action changed)
+        // One parameter as a line: a changed marker, its name on the left, its
+        // control on the right. A game rule shows a lock and its value only.
+        // `path` is where the value lives (DesignerValues), `undoName` what
+        // Edit > Undo calls this change.
+        public static VisualElement ParamLine(PlaytesterWindow window, Param p, string path, string undoName)
         {
             var line = Row("pt-param");
             if (!p.Visible)
@@ -187,8 +276,21 @@ namespace Playtester.Editor
                 line.style.display = DisplayStyle.None;
                 return line;
             }
-            var label = Text(p.Label, "pt-param__label");
-            label.tooltip = p.Help;
+            ToolState state = window.State;
+            Binder binder = window.PanelBinder;
+            if (state.IsFaded(p))
+            {
+                line.AddToClassList("pt-faded");
+                line.tooltip = "An original level is on screen. It is fixed, so this value changes only generated levels.";
+            }
+
+            if (p.Editable)
+                line.Add(ChangedMarker(() => state.IsChanged(path, p), binder));
+            else
+                line.Add(new LockIcon());
+
+            var label = Text(p.Label, p.Editable ? "pt-param__label" : "pt-param__label--rule");
+            label.tooltip = p.Editable ? p.Help : JoinLines(p.Help, RuleNote);
             line.Add(label);
 
             var control = new VisualElement();
@@ -198,7 +300,7 @@ namespace Playtester.Editor
             if (!p.Editable)
             {
                 var value = Text(ValueText(p), "pt-param__fixed");
-                value.tooltip = p.Help;
+                value.tooltip = label.tooltip;
                 control.Add(value);
                 return line;
             }
@@ -206,10 +308,13 @@ namespace Playtester.Editor
             switch (p.Type)
             {
                 case ParamType.Number:
-                    control.Add(NumberBox(p.Value, p.Min, p.Max, v => { p.Value = v; changed(); }, p.Help));
+                    control.Add(NumberBox(() => p.Value, v => { p.Value = v; window.ValueChanged(undoName, false); },
+                                          p.Min, p.Max, binder, p.Help));
                     break;
 
                 case ParamType.Amount:
+                    // Switching between a fixed number and a range changes the
+                    // controls, so that change builds the panel again.
                     control.Add(Pills(new[] { "Fixed", "Random" }, p.Random ? 1 : 0, mode =>
                     {
                         if (mode == 1)   // start the range around the fixed value
@@ -222,11 +327,12 @@ namespace Playtester.Editor
                             p.Value = (p.Lo + p.Hi) / 2;
                         }
                         p.Random = mode == 1;
-                        changed();
+                        window.ValueChanged(undoName, true);
                     }));
                     if (!p.Random)
                     {
-                        control.Add(NumberBox(p.Value, p.Min, p.Max, v => { p.Value = v; changed(); }, p.Help));
+                        control.Add(NumberBox(() => p.Value, v => { p.Value = v; window.ValueChanged(undoName, false); },
+                                              p.Min, p.Max, binder, p.Help));
                     }
                     else
                     {
@@ -235,17 +341,26 @@ namespace Playtester.Editor
                         lo.AddToClassList("pt-range__field");
                         lo.RegisterValueChangedCallback(e =>
                         {
-                            p.Lo = Mathf.Clamp(e.newValue, p.Min, p.Max);
+                            int v = Mathf.Clamp(e.newValue, p.Min, p.Max);
+                            if (v == p.Lo) { lo.SetValueWithoutNotify(v); return; }
+                            p.Lo = v;
                             p.Hi = Math.Max(p.Hi, p.Lo);
-                            changed();
+                            window.ValueChanged(undoName, false);
                         });
                         var hi = new IntegerField { value = p.Hi, isDelayed = true };
                         hi.AddToClassList("pt-range__field");
                         hi.RegisterValueChangedCallback(e =>
                         {
-                            p.Hi = Mathf.Clamp(e.newValue, p.Min, p.Max);
+                            int v = Mathf.Clamp(e.newValue, p.Min, p.Max);
+                            if (v == p.Hi) { hi.SetValueWithoutNotify(v); return; }
+                            p.Hi = v;
                             p.Lo = Math.Min(p.Lo, p.Hi);
-                            changed();
+                            window.ValueChanged(undoName, false);
+                        });
+                        binder.Add(() =>
+                        {
+                            lo.SetValueWithoutNotify(p.Lo);
+                            hi.SetValueWithoutNotify(p.Hi);
                         });
                         range.Add(lo);
                         range.Add(Text("to", "pt-range__to"));
@@ -257,7 +372,7 @@ namespace Playtester.Editor
                 case ParamType.Choice:
                     if (p.Options.Count <= 3)
                     {
-                        control.Add(Pills(p.Options, p.Value, i => { p.Value = i; changed(); }));
+                        control.Add(Pills(p.Options, p.Value, i => { p.Value = i; window.ValueChanged(undoName, true); }));
                     }
                     else
                     {
@@ -266,7 +381,11 @@ namespace Playtester.Editor
                         dropdown.RegisterValueChangedCallback(e =>
                         {
                             int i = p.Options.IndexOf(e.newValue);
-                            if (i >= 0 && i != p.Value) { p.Value = i; changed(); }
+                            if (i >= 0 && i != p.Value) { p.Value = i; window.ValueChanged(undoName, false); }
+                        });
+                        binder.Add(() =>
+                        {
+                            if (p.Value >= 0 && p.Value < p.Options.Count) dropdown.SetValueWithoutNotify(p.Options[p.Value]);
                         });
                         control.Add(dropdown);
                     }
@@ -276,12 +395,20 @@ namespace Playtester.Editor
                 {
                     var toggle = new Toggle { value = p.Value != 0 };
                     toggle.AddToClassList("pt-toggle");
-                    toggle.RegisterValueChangedCallback(e => { p.Value = e.newValue ? 1 : 0; changed(); });
+                    toggle.RegisterValueChangedCallback(e => { p.Value = e.newValue ? 1 : 0; window.ValueChanged(undoName, false); });
+                    binder.Add(() => toggle.SetValueWithoutNotify(p.Value != 0));
                     control.Add(toggle);
                     break;
                 }
             }
             return line;
+        }
+
+        public static string JoinLines(string a, string b)
+        {
+            if (string.IsNullOrEmpty(a)) return b ?? "";
+            if (string.IsNullOrEmpty(b)) return a;
+            return a + "\n" + b;
         }
     }
 }

@@ -4,9 +4,10 @@
 //
 // On top of the level it can show marks: tiles a check found (red outlines),
 // a measured path (dots), an object the designer points at (its tiles light
-// up and pulse), the hero in the play preview, and short texts that rise from
-// a tile and fade ("-8 HP"). The map repaints itself only while something
-// moves, so the window is idle otherwise.
+// up and pulse), a hero, and short texts that rise from a tile and fade
+// ("-8 HP"). The window uses the first three; playing happens in the Game
+// view. The map repaints itself only while something moves, so the window is
+// idle otherwise.
 
 using System.Collections.Generic;
 using Playtester.Core;
@@ -16,14 +17,25 @@ using UnityEngine.UIElements;
 
 namespace Playtester.Editor
 {
+    // A short text that rises from a tile and fades, for example "-11 HP".
+    // The window does not use it now (play happens in the Game view), but the
+    // map keeps the ability.
+    public class Popup
+    {
+        public int Cell;
+        public string Text = "";
+        public Color Color;
+        public double Start;   // when it appeared, in editor seconds
+    }
+
     // Extra things drawn on top of the map.
     public class MapMarks
     {
         public List<int> Bad = new List<int>();    // tiles of a failed check, outlined in red
         public List<int> Path = new List<int>();   // a measured path, drawn as small dots
         public int Highlight = -1;                 // an object whose tiles light up, or -1
-        public int Hero = -1;                      // the hero's tile in the play preview, or -1
-        public bool[] Removed;                     // things already removed in the play preview
+        public int Hero = -1;                      // a hero drawn on this tile, or -1
+        public bool[] Removed;                     // things that are gone and not drawn
     }
 
     public class MapView : VisualElement
@@ -72,7 +84,7 @@ namespace Playtester.Editor
             animation.Pause();
         }
 
-        // Shows a level with its marks. `popups` is the play preview's list;
+        // Shows a level with its marks. `popups` is a list of rising texts;
         // the map reads it and leaves it alone.
         public void Show(GameDefinition game, Level level, MapMarks marks, List<Popup> popups)
         {
