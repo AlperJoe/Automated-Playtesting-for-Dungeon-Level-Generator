@@ -66,10 +66,7 @@ add_library(tool_core STATIC
     src/core/level/generator_source.cpp
     src/core/checks/checks.cpp
     src/core/checks/generation_loop.cpp
-    # The playtester before the tool work; removed when the new UI replaces it.
-    src/core/checks/level_check.cpp
-    src/core/level/level_source.cpp
-    src/core/level/map.cpp
+    src/core/rules/rules.cpp
 )
 target_include_directories(tool_core PUBLIC src)
 target_link_libraries(tool_core PUBLIC ls_lib)
@@ -91,7 +88,6 @@ add_executable(playtester
 )
 target_link_libraries(playtester PRIVATE tool_games imgui_lib)
 target_compile_definitions(playtester PRIVATE
-    DEFAULT_SCRIPT="${CMAKE_SOURCE_DIR}/scripts/roguelike.lvs"
     SCRIPT_DIR="${CMAKE_SOURCE_DIR}/scripts"
     LEVEL_DIR="${CMAKE_SOURCE_DIR}/levels"
     ASSET_DIR="${CMAKE_SOURCE_DIR}/assets")

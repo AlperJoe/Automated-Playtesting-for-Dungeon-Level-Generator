@@ -41,9 +41,21 @@ cmake --build build
 
 ## Code layout
 
-- `src/core` has everything except the UI. It is built as the `tool_core` library, which does not link ImGui or SDL, so core code cannot use them.
-  - `src/core/level`: the map format and the LevelScript generator.
-  - `src/core/checks`: the playability check.
-- `src/ui` is the tool's window, built as `playtester`.
-- `tests` has `tool_tests`, which tests `tool_core` without a window. `tests/golden/seed42_default.txt` is the expected seed 42 map. Run `tool_tests --write-golden` only when a change to the map is intended.
-- `levels/minidungeons` has the 11 MiniDungeons levels.
+The tool follows five parts. Parts 1 to 4 are in `src/core` and have no screen code; only part 5 changes when the tool moves to Unity.
+
+- `src/core/definition` (part 1): a game as pure data. Objects, parameters, behaviors, stats, the goal and the generator settings.
+- `src/core/level` (part 2): the shared map format (`Level`), the level file reader and the LevelScript generator source.
+- `src/core/rules` (part 3): plays a game step by step, with the tool's own random number generator.
+- `src/core/checks` (part 4): the checks on a level and the generation loop (generate, check, generate again).
+- `src/ui` (part 5): the designer's window, built as `playtester`. It is drawn from the definition and has no game-specific code.
+- `src/games`: the game definitions the tool offers. Everything specific to one game is here and in its generator script in `scripts`.
+- `tests`: `tool_tests` tests the core without a window. `tests/golden/seed42_default.txt` is the expected map of the BSP test definition for seed 42. Run `tool_tests --write-golden` only when a change to that map is intended. `tool_tests --sample N [first seed]` prints generated MiniDungeons levels and their numbers.
+- `levels/minidungeons`: the 11 MiniDungeons levels.
+
+`src/core` is built as the library `tool_core`, which does not link ImGui or SDL, so core code cannot use them.
+
+## Adding a game
+
+1. Write its definition in `src/games`, following `minidungeons.cpp`, and add it to `all_games()`.
+2. Write its generator script in `scripts`. Name its tags so the definition's `generator_tags` can refer to them, and declare a param for every value the definition binds.
+3. Run `tool_tests`. It checks every definition for repeated ids and broken references.
