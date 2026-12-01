@@ -7,13 +7,16 @@
 // Only use --write-golden when a change to the map is intended.
 
 #include "core/checks/checks.hpp"
+#include "core/checks/generation_loop.hpp"
 #include "core/definition/definition.hpp"
 #include "core/level/generator_source.hpp"
 #include "core/level/level_file.hpp"
 #include "games/games.hpp"
 #include "test_games.hpp"
 
+#include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -172,6 +175,46 @@ void test_level_file_errors() {
     CHECK(!parse_level(game, "").ok());
 }
 
+void test_minidungeons_generator() {
+    std::printf("the MiniDungeons generator follows the definition's limits\n");
+    def::GameDefinition game = minidungeons();
+    GeneratorSource source;
+    CHECK(source.load(std::string(SCRIPT_DIR) + "/" + game.generator.script));
+    CHECK(source.unknown_params(game).empty());
+
+    int pass = 0;
+    const int n = 200;
+    for (int seed = 1; seed <= n; ++seed) {
+        const Level level = source.generate(game, (uint64_t)seed);
+        CHECK_EQ(level.width, 12);
+        CHECK_EQ(level.height, 12);
+        const int walls = level.count(game.object_index("wall"));
+        CHECK(walls >= 54 && walls <= 76);
+        CHECK_EQ(level.count(game.object_index("entrance")), 1);
+        CHECK_EQ(level.count(game.object_index("exit")), 1);
+        CHECK_EQ(level.count(game.object_index("monster")), 8);
+        CHECK_EQ(level.count(game.object_index("treasure")), 7);
+        CHECK_EQ(level.count(game.object_index("potion")), 4);
+        const auto results = run_checks(game, level);
+        CHECK(find_result(results, "connectivity")->passed);   // carving keeps the floor connected
+        pass += all_passed(results);
+    }
+    CHECK(pass >= n * 9 / 10);   // most levels pass the default checks at the first try
+
+    // The designer's values reach the generator.
+    game.object("monster")->placement[0].value = 5;
+    game.object("map")->properties[0].value = 16;    // width
+    game.object("map")->properties[1].value = 10;    // height
+    def::Param& walls = game.object("wall")->placement[0];
+    walls.random = false;
+    walls.value = 60;
+    const Level changed = source.generate(game, 7);
+    CHECK_EQ(changed.width, 16);
+    CHECK_EQ(changed.height, 10);
+    CHECK_EQ(changed.count(game.object_index("monster")), 5);
+    CHECK_EQ(changed.count(game.object_index("wall")), 60);
+}
+
 // ── Part 4 ────────────────────────────────────────────────────────────────────
 
 void test_checks_on_paper_levels() {
@@ -215,6 +258,45 @@ void test_checks_fail_with_reasons() {
     CHECK(!all_passed(results));
 }
 
+void test_generation_loop() {
+    std::printf("the generation loop retries, is repeatable, and reports failures\n");
+    def::GameDefinition game = minidungeons();
+    GeneratorSource source;
+    CHECK(source.load(std::string(SCRIPT_DIR) + "/" + game.generator.script));
+
+    const GenerationReport a = generate_until_pass(game, source, 42);
+    const GenerationReport b = generate_until_pass(game, source, 42);
+    CHECK(a.passed);
+    CHECK_EQ(a.seed, b.seed);
+    CHECK(to_text(game, a.level) == to_text(game, b.level));
+    CHECK(a.seed >= 42 && a.seed < 42 + (uint64_t)a.try_limit);
+    CHECK(all_passed(a.results));
+
+    // A seed whose first level fails: the loop moves on to the next seed.
+    uint64_t failing = 0;
+    for (uint64_t s = 1; s < 200 && failing == 0; ++s)
+        if (!all_passed(run_checks(game, source.generate(game, s)))) failing = s;
+    CHECK(failing != 0);
+    const GenerationReport retry = generate_until_pass(game, source, failing);
+    CHECK(retry.passed);
+    CHECK(retry.tries >= 2);
+    CHECK(retry.seed > failing);
+    CHECK(!retry.failures.empty());
+
+    // An impossible limit: every try fails, the first seed's map is shown,
+    // and the report names the check with its hint.
+    game.check_setting("distance", "min")->value = 60;
+    game.generator.try_limit.value = 10;
+    const GenerationReport none = generate_until_pass(game, source, 5);
+    CHECK(!none.passed);
+    CHECK_EQ(none.tries, 10);
+    CHECK_EQ(none.seed, (uint64_t)5);
+    CHECK(!none.failures.empty());
+    CHECK(none.failures[0].id == "distance");
+    CHECK_EQ(none.failures[0].count, 10);
+    CHECK(!none.failures[0].hint.empty());
+}
+
 // The same parts work with a definition that is not MiniDungeons.
 void test_other_definition() {
     std::printf("the code works with a definition other than MiniDungeons\n");
@@ -232,9 +314,60 @@ void test_other_definition() {
     CHECK(all_passed(run_checks(game, load.level)));
 }
 
+// For the programmer: prints sample MiniDungeons levels and their numbers, to
+// compare the generator with the paper levels.
+int sample_minidungeons(int n, uint64_t first_seed, bool print_maps) {
+    const def::GameDefinition game = minidungeons();
+    GeneratorSource source;
+    if (!source.load(std::string(SCRIPT_DIR) + "/" + game.generator.script)) {
+        std::printf("%s\n", source.error().c_str());
+        return 1;
+    }
+    for (const auto& name : source.unknown_params(game))
+        std::printf("warning: the script has no param '%s'\n", name.c_str());
+    int pass = 0, wall_lo = 1 << 30, wall_hi = 0, dist_lo = 1 << 30, dist_hi = 0, dist_sum = 0;
+    int counts_wrong = 0;
+    for (int i = 0; i < n; ++i) {
+        const Level level = source.generate(game, first_seed + i);
+        const auto results = run_checks(game, level);
+        pass += all_passed(results);
+        const int walls = level.count(game.object_index("wall"));
+        wall_lo = std::min(wall_lo, walls);
+        wall_hi = std::max(wall_hi, walls);
+        if (level.count(game.object_index("monster")) != 8 ||
+            level.count(game.object_index("treasure")) != 7 ||
+            level.count(game.object_index("potion")) != 4 ||
+            level.count(game.object_index("entrance")) != 1 ||
+            level.count(game.object_index("exit")) != 1)
+            ++counts_wrong;
+        const CheckResult* d = find_result(results, "distance");
+        if (d && d->value >= 0) {
+            dist_lo = std::min(dist_lo, d->value);
+            dist_hi = std::max(dist_hi, d->value);
+            dist_sum += d->value;
+        }
+        if (print_maps) {
+            std::printf("seed %llu: walls %d, distance %d, %s\n%s\n",
+                        (unsigned long long)(first_seed + i), walls, d ? d->value : -1,
+                        all_passed(results) ? "passes" : "fails", to_text(game, level).c_str());
+        }
+    }
+    std::printf("%d levels: %d pass all checks, walls %d to %d, distance %d to %d (mean %.1f), "
+                "%d with wrong counts\n",
+                n, pass, wall_lo, wall_hi, dist_lo, dist_hi, n ? (double)dist_sum / n : 0.0,
+                counts_wrong);
+    const std::string w = source.warnings();
+    if (!w.empty()) std::printf("script warnings:\n%s", w.c_str());
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
+    if (argc > 1 && std::string(argv[1]) == "--sample") {
+        const int n = argc > 2 ? std::atoi(argv[2]) : 5;
+        return sample_minidungeons(n, 1, n <= 10);
+    }
     if (argc > 1 && std::string(argv[1]) == "--write-golden") {
         std::string error;
         const Level level = bsp_seed42(&error);
@@ -253,8 +386,10 @@ int main(int argc, char** argv) {
     test_seed42_matches_golden();
     test_paper_levels_load();
     test_level_file_errors();
+    test_minidungeons_generator();
     test_checks_on_paper_levels();
     test_checks_fail_with_reasons();
+    test_generation_loop();
     test_other_definition();
 
     if (g_failures == 0) {

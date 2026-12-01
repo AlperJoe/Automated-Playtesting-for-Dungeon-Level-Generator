@@ -65,6 +65,7 @@ add_library(tool_core STATIC
     src/core/level/level_file.cpp
     src/core/level/generator_source.cpp
     src/core/checks/checks.cpp
+    src/core/checks/generation_loop.cpp
     # The playtester before the tool work; removed when the new UI replaces it.
     src/core/checks/level_check.cpp
     src/core/level/level_source.cpp
