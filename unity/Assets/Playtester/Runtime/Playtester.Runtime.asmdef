@@ -1,0 +1,16 @@
+{
+    "name": "Playtester.Runtime",
+    "rootNamespace": "Playtester.Runtime",
+    "references": [
+        "Playtester.Core"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
