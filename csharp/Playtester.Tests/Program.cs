@@ -886,6 +886,38 @@ namespace Playtester.Tests
             Console.WriteLine("  seed 42: " + LevelNames.For(42) + ", seed 7: " + LevelNames.For(7));
         }
 
+        static void TestIcons()
+        {
+            Console.WriteLine("things have picture names; a game without pictures still works");
+            GameDefinition game = MiniDungeons.Create();
+            foreach (ObjectDef o in game.Objects)
+            {
+                bool drawnAsThing = o.Layer == Layer.Thing || o.Category == Category.MainCharacter;
+                if (drawnAsThing)
+                    Check(o.Look.HasIcon && Look.IsValidIconName(o.Look.Icon), o.Id + " has a valid picture name");
+                else
+                    Check(!o.Look.HasIcon, o.Id + " is a tile and has no picture");
+            }
+            Check(new Look(0x123456, Shape.Circle).Icon == "" && !new Look(0x123456, Shape.Circle).HasIcon,
+                  "a look without a picture name has none");
+            Check(!default(Look).HasIcon, "an empty look has no picture");
+
+            // Without any picture names the game is the same game.
+            GameDefinition plain = MiniDungeons.Create();
+            for (int i = 0; i < plain.Objects.Count; ++i)
+                plain.Objects[i].Look = new Look(plain.Objects[i].Look.Color, plain.Objects[i].Look.Shape);
+            CheckEq(Def.Validate(plain).Count, 0, "valid without pictures");
+            Level map0 = LevelFile.Load(plain, PaperLevel(0)).Level;
+            CheckResult distance = FindResult(Checks.RunChecks(plain, map0), "distance");
+            CheckEq(distance.Value, 20, "map0 distance without pictures");
+
+            // A picture name is a file name, so only safe characters are allowed.
+            GameDefinition bad = MiniDungeons.Create();
+            ObjectDef monster = bad.FindObject("monster");
+            monster.Look = new Look(monster.Look.Color, monster.Look.Shape, "../Monster");
+            Check(Def.Validate(bad).Count == 1, "an unsafe picture name is a problem");
+        }
+
         static void TestRunIsRepeatable()
         {
             Console.WriteLine("a Roguelite run is the same for the same run seed");
@@ -1086,6 +1118,7 @@ namespace Playtester.Tests
             TestRunIsRepeatable();
             TestSolverFateIsTheRealGame();
             TestLevelNames();
+            TestIcons();
 
             if (failures == 0)
             {

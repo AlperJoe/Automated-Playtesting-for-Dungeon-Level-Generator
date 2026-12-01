@@ -117,6 +117,9 @@ namespace Playtester.Core
             {
                 if (string.IsNullOrEmpty(o.Id)) Problem("an object has no id");
                 if (!ids.Add(o.Id)) Problem("object id '" + o.Id + "' is used twice");
+                if (o.Look.HasIcon && !Look.IsValidIconName(o.Look.Icon))
+                    Problem("object '" + o.Id + "' has the icon name '" + o.Look.Icon +
+                            "'; use only lower-case letters, digits, '-' and '_'");
                 if (o.Symbol != '\0')
                 {
                     if (o.Layer == Layer.None)

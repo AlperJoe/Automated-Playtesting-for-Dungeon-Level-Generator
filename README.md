@@ -59,7 +59,9 @@ Where the Unity version lives:
 
 The C++ core in `src/core` is kept as the reference: the C# tests compare their results with numbers measured on it. Three things exist only in the C# core: Fate (damage rolled once per level), Fortune (the best case) and the level names. Fair fight and Doom are the C++ tool's Average and Worst case and give the same numbers.
 
-Credits for the Unity version: the fonts Big Shoulders and Big Shoulders Stencil come from Google Fonts under the SIL Open Font License (see `unity/Assets/Playtester/Resources/VanguardFonts/OFL.txt`). The Scout's portrait, the five emblems, the poster pictures and the halftone tiles were drawn for this project.
+Credits for the Unity version: the fonts Big Shoulders and Big Shoulders Stencil come from Google Fonts under the SIL Open Font License (see `unity/Assets/Playtester/Resources/VanguardFonts/OFL.txt`). The Scout's portrait, the five emblems, the poster pictures, the halftone tiles and the pictures of the MiniDungeons things (sources in `art/icons`) were drawn for this project.
+
+A game's things can have pictures: an object's `Look.Icon` names one (for example `"monster"`), and the tool loads `unity/Assets/Playtester/Resources/GameIcons/<game id>/<icon>.png` on the map, in the panel and in the game. A thing without a picture is drawn as its shape and colour.
 
 ## Build on other platforms
 

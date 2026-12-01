@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <path id="chest" d="M36 110 C36 66 76 46 128 46 C180 46 220 66 220 110 L220 214 L36 214 Z"/>
+  </defs>
+  <use href="#chest" transform="translate(12 12)" fill="#EDE3CF" opacity="0.35"/>
+  <use href="#chest" fill="#F2C14E" stroke="#0A090C" stroke-width="11" stroke-linejoin="round"/>
+  <!-- the base is darker than the lid -->
+  <path d="M41 122 L215 122 L215 209 L41 209 Z" fill="#D9A23A"/>
+  <path d="M41 180 L215 180 L215 209 L41 209 Z" fill="#B8842A"/>
+  <path d="M60 70 C80 56 104 52 128 52" stroke="#FBE29A" stroke-width="12" stroke-linecap="round" fill="none"/>
+  <!-- lid seam and straps -->
+  <path d="M36 118 L220 118" stroke="#0A090C" stroke-width="11"/>
+  <path d="M78 54 L78 214 M178 54 L178 214" stroke="#0A090C" stroke-width="10"/>
+  <path d="M70 58 L70 210 M186 58 L186 210" stroke="#7A4B12" stroke-width="7" opacity="0.7"/>
+  <!-- lock plate with keyhole -->
+  <rect x="106" y="100" width="44" height="52" rx="6" fill="#EDE3CF" stroke="#0A090C" stroke-width="9"/>
+  <circle cx="128" cy="120" r="7" fill="#0A090C"/>
+  <path d="M124 124 L132 124 L134 140 L122 140 Z" fill="#0A090C"/>
+</svg>

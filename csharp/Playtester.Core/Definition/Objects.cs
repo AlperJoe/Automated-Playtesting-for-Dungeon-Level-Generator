@@ -25,11 +25,35 @@ namespace Playtester.Core
     {
         public uint Color;    // 0xRRGGBB
         public Shape Shape;
+        // An optional picture of the thing, by name (for example "monster").
+        // The screen looks for it among the game's pictures; with no name, or
+        // no picture of that name, it draws the shape in the colour as before.
+        // A name holds only lower-case letters, digits, '-' and '_', so it is
+        // always a safe file name.
+        public string Icon;
 
         public Look(uint color, Shape shape)
         {
             Color = color;
             Shape = shape;
+            Icon = "";
+        }
+
+        public Look(uint color, Shape shape, string icon)
+        {
+            Color = color;
+            Shape = shape;
+            Icon = icon ?? "";
+        }
+
+        public bool HasIcon => !string.IsNullOrEmpty(Icon);
+
+        public static bool IsValidIconName(string name)
+        {
+            if (string.IsNullOrEmpty(name) || name.Length > 64) return false;
+            foreach (char c in name)
+                if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_')) return false;
+            return true;
         }
 
         public static Look Default => new Look(0x808080, Shape.Fill);

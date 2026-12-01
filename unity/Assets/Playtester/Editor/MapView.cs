@@ -4,10 +4,17 @@
 //
 // It is drawn like a printed poster (the Vanguard look): a thick ink frame
 // with a red shadow beside it, walls hatched with diagonal lines, floor with
-// halftone dots, and every thing in its own colour with an ink outline and a
-// pale copy a little to the side, like two print plates that do not quite
-// line up. Only the style is the tool's; the colours and shapes come from
-// the game definition.
+// halftone dots. A thing whose Look names a picture (Look.Icon) is drawn
+// with that picture from the game's pictures (see GameIcons); any other thing
+// is drawn as its shape in its own colour with an ink outline and a pale copy
+// a little to the side, like two print plates that do not quite line up.
+// Only the style is the tool's; colours, shapes and pictures come from the
+// game definition.
+//
+// It is three layers, so the marks always sit on top of the pictures: this
+// element draws the board (ground, path dots, shapes), a layer of picture
+// elements sits above it, and a marks layer above that draws the outlines of
+// a pointed-at object and of tiles a check found.
 //
 // On top of the level it can show marks: tiles a check found (red outlines),
 // a measured path (dots), an object the designer points at (its tiles light
@@ -62,6 +69,9 @@ namespace Playtester.Editor
         MapMarks marks = new MapMarks();
         List<Popup> popups = new List<Popup>();
 
+        readonly VisualElement iconLayer;     // the things' pictures
+        readonly List<VisualElement> iconPool = new List<VisualElement>();
+        readonly VisualElement marksLayer;    // outlines on top of the pictures
         readonly VisualElement popupLayer;
         readonly List<Label> popupLabels = new List<Label>();
         readonly Label emptyLabel;
@@ -74,6 +84,8 @@ namespace Playtester.Editor
 
         // The frame's thickness and its shadow's offset, as parts of a tile.
         const float FrameShare = 0.14f, ShadowShare = 0.24f;
+        // A picture covers this part of its tile.
+        const float IconShare = 0.9f;
 
         public MapView()
         {
@@ -86,14 +98,28 @@ namespace Playtester.Editor
             emptyLabel.pickingMode = PickingMode.Ignore;
             Add(emptyLabel);
 
-            popupLayer = new VisualElement { pickingMode = PickingMode.Ignore };
-            popupLayer.style.position = Position.Absolute;
-            popupLayer.style.left = popupLayer.style.top = 0;
-            popupLayer.style.right = popupLayer.style.bottom = 0;
+            iconLayer = NewLayer();
+            Add(iconLayer);
+            marksLayer = NewLayer();
+            marksLayer.generateVisualContent += DrawMarks;
+            Add(marksLayer);
+            popupLayer = NewLayer();
             Add(popupLayer);
+
+            // The pictures are elements, so they move when the map's size changes.
+            RegisterCallback<GeometryChangedEvent>(e => LayoutIcons());
 
             animation = schedule.Execute(Tick).Every(16);
             animation.Pause();
+        }
+
+        static VisualElement NewLayer()
+        {
+            var layer = new VisualElement { pickingMode = PickingMode.Ignore };
+            layer.style.position = Position.Absolute;
+            layer.style.left = layer.style.top = 0;
+            layer.style.right = layer.style.bottom = 0;
+            return layer;
         }
 
         // Shows a level with its marks. `popups` is a list of rising texts;
@@ -106,6 +132,8 @@ namespace Playtester.Editor
             this.popups = popups ?? new List<Popup>();
             emptyLabel.style.display = level == null || level.Empty ? DisplayStyle.Flex : DisplayStyle.None;
             MarkDirtyRepaint();
+            marksLayer.MarkDirtyRepaint();
+            LayoutIcons();
             UpdatePopups();
             if (Animating()) animation.Resume();
         }
@@ -123,6 +151,7 @@ namespace Playtester.Editor
         void Tick()
         {
             MarkDirtyRepaint();
+            marksLayer.MarkDirtyRepaint();
             UpdatePopups();
             if (!Animating()) animation.Pause();
         }
@@ -196,7 +225,6 @@ namespace Playtester.Editor
             // While an object is highlighted, everything else steps back.
             if (highlighting)
                 FillRect(p, origin, origin + new Vector2(cell * cols, cell * rows), Dim);
-            float pulse = 0.65f + 0.35f * Mathf.Sin((float)Now * 5f);
             for (int y = y0; y <= y1; ++y)
                 for (int x = x0; x <= x1; ++x)
                 {
@@ -207,31 +235,109 @@ namespace Playtester.Editor
                     Vector2 a = TileMin(i);
                     if (litGround)   // redraw the tile on top of the dimming
                         FillRect(p, a, a + new Vector2(cell, cell), ColorOf(game.Objects[level.Ground[i]].Look.Color));
-                    if (t >= 0 && !IsRemoved(i))
+                    // A thing with a picture is drawn by the picture layer.
+                    if (t >= 0 && !IsRemoved(i) && Picture(game.Objects[t].Look) == null)
                     {
                         float alpha = highlighting && !litThing ? 110f / 255f : 1f;
                         DrawPrintedIcon(p, game.Objects[t].Look, TileMid(i), cell * 0.32f, alpha);
                     }
-                    if (litGround || litThing)
-                        StrokeRect(p, a + new Vector2(1.5f, 1.5f), a + new Vector2(cell - 1.5f, cell - 1.5f),
-                                   Palette.WithAlpha(HeroRing, pulse), Mathf.Max(1.5f, cell * 0.06f));
                 }
 
+            if (marks.Hero >= 0)
+            {
+                Vector2 c = TileMid(marks.Hero);
+                Look look = HeroLook();
+                Circle(p, c, cell * 0.42f, HeroRing);
+                if (Picture(look) == null) DrawPrintedIcon(p, look, c, cell * 0.3f, 1f);
+            }
+        }
+
+        // The marks layer: the pulsing outline of the object the designer
+        // points at, and the red outline of tiles a check found. It sits above
+        // the pictures.
+        void DrawMarks(MeshGenerationContext ctx)
+        {
+            if (!ComputeLayout()) return;
+            Painter2D p = ctx.painter2D;
+            if (marks.Highlight >= 0)
+            {
+                float pulse = 0.65f + 0.35f * Mathf.Sin((float)Now * 5f);
+                for (int y = y0; y <= y1; ++y)
+                    for (int x = x0; x <= x1; ++x)
+                    {
+                        int i = level.Cell(x, y);
+                        bool lit = level.Ground[i] == marks.Highlight ||
+                                   (level.Thing[i] == marks.Highlight && !IsRemoved(i));
+                        if (!lit) continue;
+                        Vector2 a = TileMin(i);
+                        StrokeRect(p, a + new Vector2(1.5f, 1.5f), a + new Vector2(cell - 1.5f, cell - 1.5f),
+                                   Palette.WithAlpha(HeroRing, pulse), Mathf.Max(1.5f, cell * 0.06f));
+                    }
+            }
             foreach (int i in marks.Bad)
             {
                 if (i < 0 || i >= level.Width * level.Height) continue;
                 Vector2 a = TileMin(i);
                 StrokeRect(p, a + Vector2.one, a + new Vector2(cell - 1, cell - 1), Bad, Mathf.Max(2f, cell * 0.08f));
             }
-            if (marks.Hero >= 0)
+        }
+
+        Texture2D Picture(Look look) => game == null ? null : Playtester.Runtime.GameIcons.Texture(game.Id, look);
+
+        Look HeroLook()
+        {
+            foreach (ObjectDef o in game.Objects)
+                if (o.Category == Category.MainCharacter && o.Layer == Layer.None) return o.Look;
+            return new Look(0xA8F0A0, Shape.Circle);
+        }
+
+        // Places one picture element on every thing that has a picture, and
+        // fades the others while an object is pointed at. Runs when the level,
+        // the marks or the map's size change.
+        void LayoutIcons()
+        {
+            int used = 0;
+            if (ComputeLayout())
             {
-                Vector2 c = TileMid(marks.Hero);
-                Look look = new Look(0xA8F0A0, Shape.Circle);
-                foreach (ObjectDef o in game.Objects)
-                    if (o.Category == Category.MainCharacter && o.Layer == Layer.None) { look = o.Look; break; }
-                Circle(p, c, cell * 0.38f, HeroRing);
-                DrawPrintedIcon(p, look, c, cell * 0.3f, 1f);
+                bool highlighting = marks.Highlight >= 0;
+                float size = Mathf.Floor(cell * IconShare);
+                void Place(int tile, Texture2D tex, float opacity)
+                {
+                    if (used == iconPool.Count)
+                    {
+                        var made = new VisualElement { pickingMode = PickingMode.Ignore };
+                        made.style.position = Position.Absolute;
+                        iconPool.Add(made);
+                        iconLayer.Add(made);
+                    }
+                    VisualElement e = iconPool[used++];
+                    Vector2 a = TileMid(tile) - new Vector2(size * 0.5f, size * 0.5f);
+                    e.style.display = DisplayStyle.Flex;
+                    e.style.left = a.x;
+                    e.style.top = a.y;
+                    e.style.width = size;
+                    e.style.height = size;
+                    e.style.backgroundImage = new StyleBackground(tex);
+                    e.style.opacity = opacity;
+                }
+                for (int y = y0; y <= y1; ++y)
+                    for (int x = x0; x <= x1; ++x)
+                    {
+                        int i = level.Cell(x, y);
+                        int t = level.Thing[i];
+                        if (t < 0 || IsRemoved(i)) continue;
+                        Texture2D tex = Picture(game.Objects[t].Look);
+                        if (tex == null) continue;
+                        bool lit = t == marks.Highlight;
+                        Place(i, tex, highlighting && !lit ? 0.43f : 1f);
+                    }
+                if (marks.Hero >= 0)
+                {
+                    Texture2D tex = Picture(HeroLook());
+                    if (tex != null) Place(marks.Hero, tex, 1f);
+                }
             }
+            for (int k = used; k < iconPool.Count; ++k) iconPool[k].style.display = DisplayStyle.None;
         }
 
         // The rising texts are labels on top of the map, moved and faded each frame.

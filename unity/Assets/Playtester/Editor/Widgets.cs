@@ -55,14 +55,15 @@ namespace Playtester.Editor
         }
     }
 
-    // An object's icon, drawn with the same code as the map (in the printed
-    // style), so the panel and the map read as one language.
+    // An object's icon, the same as on the map, so the panel and the map read
+    // as one language: the game's picture when its Look names one, else the
+    // shape drawn in the printed style.
     public class IconElement : VisualElement
     {
         readonly Look look;
         readonly float alpha;
 
-        public IconElement(Look look, float size, float alpha = 1f)
+        public IconElement(string gameId, Look look, float size, float alpha = 1f)
         {
             this.look = look;
             this.alpha = alpha;
@@ -70,6 +71,13 @@ namespace Playtester.Editor
             style.height = size;
             style.flexShrink = 0;
             pickingMode = PickingMode.Ignore;
+            Texture2D picture = Playtester.Runtime.GameIcons.Texture(gameId, look);
+            if (picture != null)
+            {
+                style.backgroundImage = new StyleBackground(picture);
+                style.opacity = alpha;
+                return;
+            }
             generateVisualContent += ctx =>
             {
                 Rect r = contentRect;

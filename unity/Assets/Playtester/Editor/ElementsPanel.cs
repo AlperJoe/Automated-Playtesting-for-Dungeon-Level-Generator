@@ -263,9 +263,9 @@ namespace Playtester.Editor
                 });
             header.Add(hit);
             if (o.Layer != Layer.None || o.Category == Category.MainCharacter)
-                hit.Add(new IconElement(o.Look, 26f));
+                hit.Add(new IconElement(state.Game.Id, o.Look, 30f));
             else
-                hit.Add(new VisualElement { style = { width = 26, flexShrink = 0 } });
+                hit.Add(new VisualElement { style = { width = 30, flexShrink = 0 } });
 
             var texts = new VisualElement();
             texts.AddToClassList("vg-object__texts");

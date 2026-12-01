@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <path id="body" d="M128 64 C186 64 220 104 222 152 C224 198 192 226 128 226 C64 226 32 198 34 152 C36 104 70 64 128 64 Z"/>
+    <path id="hornL" d="M72 92 L40 26 L104 70 Z"/>
+    <path id="hornR" d="M184 92 L216 26 L152 70 Z"/>
+  </defs>
+  <g transform="translate(12 12)" fill="#EDE3CF" opacity="0.35">
+    <use href="#body"/><use href="#hornL"/><use href="#hornR"/>
+  </g>
+  <g stroke="#0A090C" stroke-width="11" stroke-linejoin="round">
+    <use href="#hornL" fill="#EDE3CF"/><use href="#hornR" fill="#EDE3CF"/>
+    <use href="#body" fill="#E5534B"/>
+  </g>
+  <!-- shade on the lower right, highlight on the upper left -->
+  <path d="M206 140 C210 190 182 214 128 216 C176 204 198 176 206 140 Z" fill="#B23A33"/>
+  <ellipse cx="84" cy="102" rx="20" ry="11" transform="rotate(-25 84 102)" fill="#F4A39C"/>
+  <!-- eyes and angry brows -->
+  <g stroke="#0A090C" stroke-width="8" stroke-linejoin="round">
+    <ellipse cx="96" cy="138" rx="22" ry="20" fill="#EDE3CF"/>
+    <ellipse cx="160" cy="138" rx="22" ry="20" fill="#EDE3CF"/>
+  </g>
+  <circle cx="102" cy="142" r="9" fill="#0A090C"/>
+  <circle cx="154" cy="142" r="9" fill="#0A090C"/>
+  <path d="M68 108 L120 124 M188 108 L136 124" stroke="#0A090C" stroke-width="12" stroke-linecap="round"/>
+  <!-- mouth with teeth -->
+  <path d="M84 180 Q128 214 172 180 Z" fill="#0A090C" stroke="#0A090C" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M96 184 L106 198 L116 186 Z M140 186 L150 198 L160 184 Z" fill="#EDE3CF"/>
+</svg>

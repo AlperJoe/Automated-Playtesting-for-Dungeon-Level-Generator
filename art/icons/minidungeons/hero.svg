@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <path id="sil" d="M128 40 C176 40 204 74 204 116 L204 150 C226 160 236 184 236 228 L20 228 C20 184 30 160 52 150 L52 116 C52 74 80 40 128 40 Z"/>
+  </defs>
+  <use href="#sil" transform="translate(12 12)" fill="#EDE3CF" opacity="0.35"/>
+  <!-- shoulders and cape -->
+  <path d="M52 150 C30 160 20 184 20 228 L236 228 C236 184 226 160 204 150 Z" fill="#C8352B" stroke="#0A090C" stroke-width="11" stroke-linejoin="round"/>
+  <path d="M84 156 L172 156 L180 228 L76 228 Z" fill="#6FBF67" stroke="#0A090C" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M128 160 L128 228" stroke="#0A090C" stroke-width="7"/>
+  <!-- the helmet -->
+  <path d="M128 40 C176 40 204 74 204 116 L204 168 L52 168 L52 116 C52 74 80 40 128 40 Z" fill="#A8F0A0" stroke="#0A090C" stroke-width="11" stroke-linejoin="round"/>
+  <path d="M190 100 C196 120 196 146 196 162 L172 162 C176 140 176 118 168 96 Z" fill="#6FBF67"/>
+  <path d="M76 94 C82 72 98 58 120 54" stroke="#E2FBDD" stroke-width="10" stroke-linecap="round" fill="none"/>
+  <!-- T-shaped visor -->
+  <path d="M74 112 L182 112 L182 130 L140 130 L140 162 L116 162 L116 130 L74 130 Z" fill="#0A090C" stroke="#0A090C" stroke-width="4" stroke-linejoin="round"/>
+  <!-- a red plume on top -->
+  <path d="M128 42 C120 22 134 6 156 6 C146 18 150 30 140 44 Z" fill="#C8352B" stroke="#0A090C" stroke-width="8" stroke-linejoin="round"/>
+</svg>
