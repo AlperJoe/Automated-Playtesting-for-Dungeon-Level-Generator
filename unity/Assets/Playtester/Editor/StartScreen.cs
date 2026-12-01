@@ -1,11 +1,13 @@
-// Part 5 in Unity, the start screen: the first thing the window shows.
+// Part 5 in Unity, the start screen: the first thing Vanguard shows.
 //
-// Each game a programmer has adapted to the tool is one large card, with a
-// small level made by that game's own generator, its name and one line about
-// it. Clicking a card opens the tool for that game. A faint last card, "Add a
-// game", opens the README section that tells a programmer how to adapt a new
-// game. Like the rest of the window, everything here comes from the game
-// definitions, so a new game appears here without any change to this file.
+// At the top, the name VANGUARD with its brass ribbon ("Every dungeon needs
+// someone to go first.") and three numbered stamps that say how the tool is
+// used. Under "CHOOSE A GAME", each game is a poster card: a red header with
+// the game's name, a small level made by that game's own generator, the
+// game's one line about itself, and ENTER. A dashed last card, BRING A NEW
+// GAME, opens the README section on adding a game. A red band runs across
+// the back, like paint on a wall. Everything here comes from the game
+// definitions, so a new game appears without any change to this file.
 
 using System.Collections.Generic;
 using System.IO;
@@ -31,28 +33,43 @@ namespace Playtester.Editor
         {
             ToolState state = window.State;
             screen.Clear();
+            screen.Add(Theme.Halftone("halftone-bone", 8));
+            var band = new VisualElement { pickingMode = PickingMode.Ignore };
+            band.AddToClassList("vg-start__band");
+            screen.Add(band);
 
-            var title = Widgets.Text("Alper's Playtester", "pt-start__title");
-            screen.Add(title);
-            screen.Add(Widgets.Text("Choose a game", "pt-start__subtitle"));
+            var header = Widgets.Row("vg-start__header");
+            var titles = new VisualElement();
+            titles.AddToClassList("vg-start__titles");
+            titles.Add(Theme.Text("VANGUARD", "vg-stencil", "vg-start__title"));
+            titles.Add(Theme.Text("Every dungeon needs someone to go first.", "vg-heavy", "vg-ribbon"));
+            header.Add(titles);
+            header.Add(Widgets.Spacer());
 
             // How the tool is used, in three steps. They are a real order, so
             // they are numbered.
-            var steps = Widgets.Row("pt-steps");
-            string[] stepTexts = { "Change the values", "Generate a level", "Play it" };
+            var steps = Widgets.Row("vg-steps");
+            string[] stepTexts = { "SET THE VALUES", "GENERATE A LEVEL", "PLAY IT" };
             for (int i = 0; i < stepTexts.Length; ++i)
             {
-                var step = Widgets.Row("pt-step");
-                step.Add(Widgets.Text((i + 1).ToString(), "pt-step__number"));
-                step.Add(Widgets.Text(stepTexts[i], "pt-step__text"));
+                var step = Widgets.Row("vg-step");
+                step.AddToClassList("vg-step--" + i);
+                var number = new VisualElement();
+                number.AddToClassList("vg-step__ring");
+                number.Add(Theme.Text((i + 1).ToString(), "vg-stencil", "vg-step__number"));
+                step.Add(number);
+                step.Add(Theme.Text(stepTexts[i], "vg-heavy", "vg-step__text"));
                 steps.Add(step);
             }
-            screen.Add(steps);
+            header.Add(steps);
+            screen.Add(header);
 
-            var cards = Widgets.Row("pt-cards");
+            screen.Add(Pages.Heading("CHOOSE A GAME", "vg-start__heading"));
+
+            var cards = Widgets.Row("vg-cards");
             for (int i = 0; i < state.Games.Count; ++i)
                 cards.Add(GameCard(window, i));
-            cards.Add(AddGameCard());
+            cards.Add(NewGameCard());
             screen.Add(cards);
         }
 
@@ -60,12 +77,25 @@ namespace Playtester.Editor
         {
             GameDefinition game = window.State.Defaults[index];
 
-            var card = new VisualElement { tooltip = "Open " + game.Name + "." };
-            card.AddToClassList("pt-card");
-            card.RegisterCallback<ClickEvent>(e => window.OpenGame(index));
+            var wrap = new VisualElement { tooltip = "Open " + game.Name + "." };
+            wrap.AddToClassList("vg-game-wrap");
+            var shadow = new VisualElement { pickingMode = PickingMode.Ignore };
+            shadow.AddToClassList("vg-shadow");
+            wrap.Add(shadow);
+            wrap.RegisterCallback<ClickEvent>(e => window.OpenGame(index));
 
-            var preview = new VisualElement();
-            preview.AddToClassList("pt-card__preview");
+            var card = new VisualElement { pickingMode = PickingMode.Ignore };
+            card.AddToClassList("vg-game");
+            var head = new VisualElement { pickingMode = PickingMode.Ignore };
+            head.AddToClassList("vg-game__head");
+            head.Add(Theme.Halftone("halftone-ink", 7));
+            head.Add(Theme.Text(game.Name.ToUpperInvariant(), "vg-stencil", "vg-game__name"));
+            card.Add(head);
+
+            var body = new VisualElement { pickingMode = PickingMode.Ignore };
+            body.AddToClassList("vg-game__body");
+            var preview = new VisualElement { pickingMode = PickingMode.Ignore };
+            preview.AddToClassList("vg-game__preview");
             Level level = Preview(game, out string problem);
             if (level != null)
             {
@@ -75,28 +105,55 @@ namespace Playtester.Editor
             }
             else
             {
-                preview.Add(Widgets.Text(problem, "pt-card__placeholder"));
+                preview.Add(Theme.Text(problem, null, "vg-game__placeholder"));
             }
-            card.Add(preview);
+            body.Add(preview);
+            body.Add(Theme.Text(game.Description, null, "vg-game__line"));
+            body.Add(Theme.Text("ENTER", "vg-stencil", "vg-game__enter"));
+            card.Add(body);
+            wrap.Add(card);
+            return wrap;
+        }
 
-            card.Add(Widgets.Text(game.Name, "pt-card__name"));
-            card.Add(Widgets.Text(game.Description, "pt-card__description"));
-            card.Add(Widgets.Spacer());
-            card.Add(Widgets.Text("Open this game", "pt-card__open"));
+        static VisualElement NewGameCard()
+        {
+            var card = new VisualElement { tooltip = "Opens the README section on adding a game, in your browser." };
+            card.AddToClassList("vg-new-game");
+            card.RegisterCallback<ClickEvent>(e => Application.OpenURL(AddGameUrl));
+            card.generateVisualContent += DrawDashes;   // USS borders are solid only
+            card.Add(Theme.Text("+", "vg-stencil", "vg-new-game__plus"));
+            card.Add(Theme.Text("BRING A", "vg-stencil-bold", "vg-new-game__text"));
+            card.Add(Theme.Text("NEW GAME", "vg-stencil-bold", "vg-new-game__text"));
             return card;
         }
 
-        static VisualElement AddGameCard()
+        // A dashed frame around the card: an empty place on the wall.
+        static void DrawDashes(MeshGenerationContext ctx)
         {
-            var card = new VisualElement { tooltip = "Opens the README section on adding a game, in your browser." };
-            card.AddToClassList("pt-card");
-            card.AddToClassList("pt-card--add");
-            card.RegisterCallback<ClickEvent>(e => Application.OpenURL(AddGameUrl));
-            card.Add(Widgets.Text("+", "pt-card__plus"));
-            card.Add(Widgets.Text("Add a game", "pt-card__name"));
-            card.Add(Widgets.Text("A programmer adapts a game by writing its definition and its generator " +
-                                  "script. Then it appears here.", "pt-card__description--add"));
-            return card;
+            Rect r = ctx.visualElement.contentRect;
+            if (r.width <= 0 || r.height <= 0) return;
+            Painter2D p = ctx.painter2D;
+            p.strokeColor = Theme.Line;
+            p.lineWidth = 3f;
+            const float dash = 12f, gap = 8f;
+            var corners = new[]
+            {
+                new Vector2(r.xMin + 1.5f, r.yMin + 1.5f), new Vector2(r.xMax - 1.5f, r.yMin + 1.5f),
+                new Vector2(r.xMax - 1.5f, r.yMax - 1.5f), new Vector2(r.xMin + 1.5f, r.yMax - 1.5f),
+            };
+            for (int side = 0; side < 4; ++side)
+            {
+                Vector2 a = corners[side], b = corners[(side + 1) % 4];
+                float length = Vector2.Distance(a, b);
+                Vector2 step = (b - a) / length;
+                for (float t = 0; t < length; t += dash + gap)
+                {
+                    p.BeginPath();
+                    p.MoveTo(a + step * t);
+                    p.LineTo(a + step * Mathf.Min(length, t + dash));
+                    p.Stroke();
+                }
+            }
         }
 
         // A level for the card: made by the game's generator with the

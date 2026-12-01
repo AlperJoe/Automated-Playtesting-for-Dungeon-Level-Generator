@@ -1,32 +1,36 @@
-// Part 5 in Unity, the screen: a window inside the Unity editor.
-// Open it with Tools > Alper's Playtester.
+// Part 5 in Unity, the screen: Vanguard, a window inside the Unity editor.
+// Open it with Tools > Vanguard.
 //
-// The window has two screens. It opens on the start screen (StartScreen),
-// where the designer picks a game. The tool screen then shows that game;
-// clicking the game's name at the top of its strip goes back.
+// The window opens on the start screen (StartScreen), where the designer
+// picks a game. The tool screen then shows that game in two halves.
 //
-// Tool screen layout: a strip on the left with the five elements and the
-// Solver, the chosen element (or the Solver's results) in the middle, and the
-// level on the right with the mode, two big buttons and one status line above
-// it. The panel and the map are linked: pointing at an object lights up its
-// tiles on the map. Everything is drawn from the game definition, so a new
-// game needs no change here.
+// The left panel (LeftPanel) has two big tabs. GAME ELEMENTS (ElementsPanel)
+// holds the game's five parts and the values the designer can change. THE
+// SCOUT (ScoutPanel) reports on the level: the Scout goes in first and comes
+// back with the truth (alive or dead, HP at the exit, steps, which orders
+// the level meets).
 //
-// This file owns the window, its layout, the keys and undo. The state is in
-// ToolState, the parts of the screen are in StripView, ObjectPanel,
-// GoalPanel, SolverPanel, CanvasArea and MapView, and the look is in
-// Playtester.uss.
+// The right side (Pages) has two pages. The first asks for the expedition:
+// One level or Roguelite, as two posters. A click on a poster makes the
+// level; the poster rises and becomes the banner of the second page, which
+// shows the level's name and number, the map, a big PLAY and a way back.
+// Everything is drawn from the game definition, so a new game needs no
+// change here.
 //
-// The window's Play button starts Unity's Play mode. Just before Play mode
-// starts, the window writes the level (or run) on screen and the designer's
-// values into a play session file, and the game (Playtester.Runtime.LevelGame)
-// reads it. While the game runs, the window shrinks to a small window at the
-// side with one big red Stop button; Stop brings it back at its old size.
+// This file owns the window, its layout, the page flow, the keys and undo.
+// The state is in ToolState, the parts of the screen are in the files named
+// above and in MapView, the look is in Theme and Vanguard.uss.
+//
+// PLAY starts Unity's Play mode. Just before Play mode starts, the window
+// writes the level (or run) on screen and the designer's values into a play
+// session file, and the game (Playtester.Runtime.LevelGame) reads it. While
+// the game runs, the window shrinks to a small window at the side with one
+// big red STOP; STOP brings it back at its old size.
 //
 // Two kinds of redraw. After a value change, only what depends on the values
-// is updated in place (the map, the check results, the markers), so a number
-// box keeps the keyboard focus. The whole screen is built again only when its
-// shape changes: another category, a row opened or closed, Reset, Undo.
+// is updated in place (the map, the Scout, the markers), so a number box
+// keeps the keyboard focus. The whole screen is built again only when its
+// shape changes: another tab or page, a card opened or closed, Reset, Undo.
 
 using System.Collections.Generic;
 using System.IO;
@@ -40,25 +44,22 @@ namespace Playtester.Editor
 {
     public class PlaytesterWindow : EditorWindow
     {
-        const string StylePath = "Assets/Playtester/Editor/Playtester.uss";
-        const string FontFolder = "Assets/Playtester/Editor/Fonts/";
+        const string StylePath = "Assets/Playtester/Editor/Vanguard.uss";
 
-        // Text in these classes uses the semi-bold font.
-        static readonly string[] BoldClasses =
-        {
-            "pt-strip__game", "pt-panel__title", "pt-object__name", "pt-goal__checks", "pt-check__name",
-            "pt-check__name--agents", "pt-button--primary", "pt-button--stop", "pt-group-title", "pt-chip__text",
-            "pt-start__title", "pt-card__name", "pt-step__number", "pt-button--big", "pt-button--huge",
-            "pt-solver__headline", "pt-solver__level", "pt-solver__check-name", "pt-run__number",
-        };
+        static readonly Vector2 FullMinSize = new Vector2(1180, 740);
+        static readonly Vector2 PlayingSize = new Vector2(380, 260);
 
-        static readonly Vector2 FullMinSize = new Vector2(1000, 560);
-        static readonly Vector2 PlayingSize = new Vector2(200, 110);
+        // How long a poster takes to rise before the level page appears, in
+        // milliseconds. Vanguard.uss uses the same time for the rise, and the
+        // banner then takes 0.12 s to land: under 0.3 s in all.
+        const long RiseMs = 150;
 
         // Kept when Unity reloads scripts, which it also does when Play mode
         // starts. The designer's values are kept as JSON (see ValueSet).
         [SerializeField] long seed = 42;
-        [SerializeField] int category = (int)Category.Threat;
+        [SerializeField] int tab = (int)LeftTab.Elements;
+        [SerializeField] int page = (int)ToolPage.Expedition;
+        [SerializeField] int openCategory = -1;
         [SerializeField] List<string> openObjects = new List<string>();
         [SerializeField] string designerValues = "";
         [SerializeField] int mode = (int)ToolMode.Solo;
@@ -70,21 +71,21 @@ namespace Playtester.Editor
         [SerializeField] PlaytesterUndoState undoState;
 
         public ToolState State { get; private set; }
-        public Binder PanelBinder { get; } = new Binder();    // the controls in the middle panel
-        public Binder ActionBinder { get; } = new Binder();   // the controls in the action row
+        public Binder PanelBinder { get; } = new Binder();   // the controls in the left panel
+        public Binder PageBinder { get; } = new Binder();    // the controls on the right page
 
-        VisualElement start, tool, playing, strip, actions, status;
-        ScrollView panel;
-        MapView map;
+        VisualElement start, tool, playing, left, right;
+        MapView map;                // on the level page, else null
         bool refreshQueued;
-        bool generateKeyDown;   // G is held; one press makes one level
-        Font regularFont, boldFont;
+        bool rising;                // a poster is on its way up; clicks wait
+        bool bannerEnters;          // the next build of the level page lets the banner land
+        bool generateKeyDown;       // G is held; one press makes one level
 
-        [MenuItem("Tools/Alper's Playtester")]
+        [MenuItem("Tools/Vanguard")]
         public static void Open()
         {
             var window = GetWindow<PlaytesterWindow>();
-            window.titleContent = new GUIContent("Playtester");
+            window.titleContent = new GUIContent("Vanguard");
             window.minSize = FullMinSize;
         }
 
@@ -94,9 +95,18 @@ namespace Playtester.Editor
             // before an update keeps its old, smaller minimum size otherwise.
             // While it is shrunk for Play, it keeps the small size.
             minSize = EditorApplication.isPlaying && shrunkForPlay ? PlayingSize : FullMinSize;
+            titleContent = new GUIContent("Vanguard");
 
             State?.Dispose();
-            State = new ToolState { Seed = seed, Category = category, Mode = (ToolMode)mode, RunLevel = runLevel };
+            State = new ToolState
+            {
+                Seed = seed,
+                Mode = (ToolMode)mode,
+                RunLevel = runLevel,
+                Tab = (LeftTab)tab,
+                Page = (ToolPage)page,
+                OpenCategory = openCategory,
+            };
             if (openObjects.Count > 0) State.Open.Add(openObjects[0]);   // one open row at a time
             // The designer's values from before the reload; each game takes only its own.
             foreach (GameDefinition g in State.Games) ValueSet.Apply(g, designerValues);
@@ -104,51 +114,31 @@ namespace Playtester.Editor
             VisualElement root = rootVisualElement;
             var sheet = AssetDatabase.LoadAssetAtPath<StyleSheet>(StylePath);
             if (sheet != null) root.styleSheets.Add(sheet);
-            else Debug.LogWarning("Playtester: cannot find " + StylePath + ", the window has no styles.");
-            root.AddToClassList("pt-root");
+            else Debug.LogWarning("Vanguard: cannot find " + StylePath + ", the window has no styles.");
+            root.AddToClassList("vg-root");
             root.focusable = true;
             root.RegisterCallback<KeyDownEvent>(OnKeyDown, TrickleDown.TrickleDown);
             root.RegisterCallback<KeyUpEvent>(OnKeyUp, TrickleDown.TrickleDown);
-            regularFont = AssetDatabase.LoadAssetAtPath<Font>(FontFolder + "Inter-Regular.otf");
-            boldFont = AssetDatabase.LoadAssetAtPath<Font>(FontFolder + "Inter-SemiBold.otf");
 
-            start = new ScrollView(ScrollViewMode.Vertical);
-            start.AddToClassList("pt-start");
+            start = new VisualElement();
+            start.AddToClassList("vg-start");
             root.Add(start);
 
             tool = new VisualElement();
-            tool.AddToClassList("pt-tool");
+            tool.AddToClassList("vg-tool");
             root.Add(tool);
+            left = new VisualElement();
+            left.AddToClassList("vg-left");
+            tool.Add(left);
+            right = new VisualElement();
+            right.AddToClassList("vg-right");
+            tool.Add(right);
 
-            // While the game runs: only a big red Stop.
-            playing = new VisualElement();
-            playing.AddToClassList("pt-playing");
-            var stop = Widgets.MakeButton("Stop", StopPlaying, "pt-button--stop", "Stops the game and brings the tool back.");
-            stop.AddToClassList("pt-button--huge");
-            playing.Add(stop);
+            playing = BuildPlaying();
             root.Add(playing);
 
-            strip = new VisualElement();
-            strip.AddToClassList("pt-strip");
-            tool.Add(strip);
-
-            panel = new ScrollView(ScrollViewMode.Vertical);
-            panel.AddToClassList("pt-panel");
-            panel.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
-            tool.Add(panel);
-
-            var canvas = new VisualElement();
-            canvas.AddToClassList("pt-canvas");
-            actions = Widgets.Row("pt-actions");
-            status = Widgets.Row("pt-status");
-            map = new MapView();
-            canvas.Add(actions);
-            canvas.Add(status);
-            canvas.Add(map);
-            tool.Add(canvas);
-
             // Reload the script when its file changes, so edits show up at once.
-            // A script error appears in the panel, so the panel is built again.
+            // A script error appears on the level page, so the screen is built again.
             root.schedule.Execute(() =>
             {
                 if (State != null && State.ScriptChanged()) Regenerate(true);
@@ -157,6 +147,30 @@ namespace Playtester.Editor
             State.SelectGame(gameIndex);
             KeepUndoStateInStep();
             ShowScreen();
+        }
+
+        // While the game runs: a small window with one huge red STOP.
+        VisualElement BuildPlaying()
+        {
+            var screen = new VisualElement();
+            screen.AddToClassList("vg-playing");
+            screen.Add(Theme.Text("PLAYING IN THE GAME VIEW", "vg-heavy", "vg-playing__title"));
+
+            var wrap = new VisualElement();
+            wrap.AddToClassList("vg-stop-wrap");
+            var shadow = new VisualElement { pickingMode = PickingMode.Ignore };
+            shadow.AddToClassList("vg-shadow");
+            wrap.Add(shadow);
+            var stop = new VisualElement { tooltip = "Stops the game and brings the tool back." };
+            stop.AddToClassList("vg-stop");
+            stop.Add(Theme.Halftone("halftone-ink", 7));
+            stop.Add(Theme.Text("STOP", "vg-stencil", "vg-stop__text"));
+            stop.RegisterCallback<ClickEvent>(e => StopPlaying());
+            wrap.Add(stop);
+            screen.Add(wrap);
+
+            screen.Add(Theme.Text("Stop brings the tool back at full size.", null, "vg-playing__note"));
+            return screen;
         }
 
         void OnEnable()
@@ -194,7 +208,7 @@ namespace Playtester.Editor
             if (change == PlayModeStateChange.ExitingEditMode)
             {
                 SaveViewState();
-                // A docked window cannot shrink; it only shows the Stop button.
+                // A docked window cannot shrink; it only shows STOP.
                 shrunkForPlay = !docked;
                 if (shrunkForPlay) positionBeforePlay = position;
                 WriteSession();
@@ -214,8 +228,8 @@ namespace Playtester.Editor
 
         void WriteSession()
         {
-            // On the start screen no game is chosen, so Play plays nothing of ours.
-            if (State == null || onStartScreen || State.Report.Level.Empty)
+            // Without a level on screen, Play plays nothing of ours.
+            if (State == null || onStartScreen || !State.HasLevel)
             {
                 PlaySession.Delete();
                 return;
@@ -230,7 +244,7 @@ namespace Playtester.Editor
             }
             catch (IOException e)
             {
-                Debug.LogWarning("Playtester: cannot write the play session: " + e.Message);
+                Debug.LogWarning("Vanguard: cannot write the play session: " + e.Message);
             }
         }
 
@@ -255,7 +269,9 @@ namespace Playtester.Editor
         {
             if (State == null) return;
             seed = State.Seed;
-            category = State.Category;
+            tab = (int)State.Tab;
+            page = (int)State.Page;
+            openCategory = State.OpenCategory;
             openObjects = new List<string>(State.Open);
             designerValues = ValueSet.ToJson(State.Game);
             mode = (int)State.Mode;
@@ -274,13 +290,13 @@ namespace Playtester.Editor
             tool.style.display = !gameRuns && !onStartScreen ? DisplayStyle.Flex : DisplayStyle.None;
             if (gameRuns)
             {
-                ApplyFonts(playing);
+                Theme.ApplyFonts(rootVisualElement, playing);
                 return;
             }
             if (onStartScreen)
             {
                 StartScreen.Build(this, start);
-                ApplyFonts(start);
+                Theme.ApplyFonts(rootVisualElement, start);
                 rootVisualElement.Focus();
             }
             else
@@ -295,11 +311,18 @@ namespace Playtester.Editor
             ShowScreen();
         }
 
-        // Opens the tool screen for one game.
+        // Opens the tool screen for one game. Another game starts on the
+        // expedition page with its elements in view.
         public void OpenGame(int index)
         {
             if (State.GameIndex != index)
             {
+                State.Page = ToolPage.Expedition;
+                State.Tab = LeftTab.Elements;
+                State.OpenCategory = -1;
+                State.Open.Clear();
+                State.HoverObject = -1;
+                State.HoverCheck = "";
                 State.SelectGame(index);
                 KeepUndoStateInStep();
                 SaveViewState();
@@ -362,9 +385,9 @@ namespace Playtester.Editor
         // ── What the panels call ────────────────────────────────────────────
 
         // The designer changed a value: record it for undo, make the level
-        // again and update the screen. `rebuild` is true when the change also
-        // changes the shape of the panel (a range switched on, a check turned
-        // on), so the panel is built again.
+        // again (on the level page) and update the screen. `rebuild` is true
+        // when the change also changes the shape of the panel (a range
+        // switched on, a check turned on), so the screen is built again.
         public void ValueChanged(string undoName, bool rebuild)
         {
             RecordUndo(undoName);
@@ -373,23 +396,33 @@ namespace Playtester.Editor
 
         void Regenerate(bool rebuild)
         {
-            State.Generate();
+            if (State.Page == ToolPage.Level) State.Generate();
             SaveViewState();   // at once, in case Play is pressed before the next redraw
-            // The Solver panel only shows results, so it is built again after every change.
-            if (rebuild || State.Category == ToolState.SolverView) QueueRefresh();
+            if (rebuild) QueueRefresh();
             else RefreshValues();
         }
 
-        // Only the view changed (another category, a row opened): build it again.
+        // Only the view changed (another tab, a row opened): build it again.
         public void ViewChanged()
         {
             QueueRefresh();
         }
 
-        public void ResetAll()
+        public void SetTab(LeftTab newTab)
         {
-            State.ResetValues();
-            ValueChanged("Reset all values", true);
+            if (State.Tab == newTab) return;
+            State.Tab = newTab;
+            State.HoverCheck = "";
+            QueueRefresh();
+        }
+
+        // Opens one element card, or folds it when it is open already.
+        public void ToggleCategory(int category)
+        {
+            State.OpenCategory = State.OpenCategory == category ? -1 : category;
+            State.Open.Clear();
+            State.HoverObject = -1;
+            QueueRefresh();
         }
 
         public void ResetObject(ObjectDef o)
@@ -398,32 +431,55 @@ namespace Playtester.Editor
             ValueChanged("Reset " + o.Name, true);
         }
 
-        // A new level (Solo) or run (Roguelite) with a new ID. The Solver
-        // panel shows what the new one got, so it is built again when open.
+        // A poster was clicked: it rises, and the level page takes its place
+        // with a new level (One level) or run (Roguelite).
+        public void ChooseExpedition(ToolMode newMode, VisualElement poster)
+        {
+            if (rising) return;
+            rising = true;
+            poster.AddToClassList("vg-poster-wrap--rising");
+            rootVisualElement.schedule.Execute(() =>
+            {
+                rising = false;
+                State.Mode = newMode;
+                State.Seed = Random.Range(0, 100000);   // short numbers are easier to read and type
+                State.RunLevel = 0;
+                State.Page = ToolPage.Level;
+                State.Tab = LeftTab.Scout;              // the report is what the designer wants next
+                State.HoverCheck = "";
+                State.Generate();
+                bannerEnters = true;
+                Refresh();
+            }).StartingIn(RiseMs);
+        }
+
+        public void BackToGenerate()
+        {
+            State.Page = ToolPage.Expedition;
+            State.Tab = LeftTab.Elements;
+            State.HoverCheck = "";
+            State.ClearLevel();
+            QueueRefresh();
+        }
+
+        // A new level (One level) or run (Roguelite) with a new number.
         public void NewLevel()
         {
-            State.Seed = Random.Range(0, 100000);   // short IDs are easier to read and type
-            State.RunLevel = 0;
-            Regenerate(State.Category == ToolState.SolverView);
-        }
-
-        // The designer typed an ID.
-        public void SeedChanged(long value)
-        {
-            State.Seed = System.Math.Max(0, value);
-            State.RunLevel = 0;
-            Regenerate(State.Category == ToolState.SolverView);
-        }
-
-        public void SetMode(ToolMode newMode)
-        {
-            if (State.Mode == newMode) return;
-            State.Mode = newMode;
+            if (State.Page != ToolPage.Level) return;
+            State.Seed = Random.Range(0, 100000);
             State.RunLevel = 0;
             Regenerate(true);
         }
 
-        // Roguelite: show another level of the run on the map.
+        // The designer typed a number.
+        public void SeedChanged(long value)
+        {
+            State.Seed = System.Math.Max(0, value);
+            State.RunLevel = 0;
+            Regenerate(true);
+        }
+
+        // Roguelite: show another floor of the run on the map.
         public void ShowRunLevel(int index)
         {
             State.ShowRunLevel(index);
@@ -431,16 +487,9 @@ namespace Playtester.Editor
             QueueRefresh();
         }
 
-        public void ShowSolver()
-        {
-            if (State.Category == ToolState.SolverView) return;
-            State.Category = ToolState.SolverView;
-            QueueRefresh();
-        }
-
         public void Play()
         {
-            if (EditorApplication.isPlaying || State.Report.Level.Empty) return;
+            if (EditorApplication.isPlaying || !State.HasLevel) return;
             EditorApplication.EnterPlaymode();
         }
 
@@ -479,24 +528,18 @@ namespace Playtester.Editor
             });
         }
 
-        // The whole screen, built again.
+        // The whole tool screen, built again.
         void Refresh()
         {
             if (State == null) return;
             SaveViewState();
-            if (onStartScreen) return;   // the start screen is built by ShowScreen
+            if (onStartScreen || EditorApplication.isPlaying) return;   // those screens are built by ShowScreen
 
-            Vector2 scroll = panel.scrollOffset;
-            StripView.Build(this, strip);
-            ObjectPanel.Build(this, panel);
-            // The new content is measured on the next update, so the scroll
-            // position is put back then too.
-            panel.scrollOffset = scroll;
-            panel.schedule.Execute(() => panel.scrollOffset = scroll);
-            CanvasArea.BuildActions(this, actions);
-            CanvasArea.BuildStatus(this, status);
+            LeftPanel.Build(this, left);
+            map = Pages.Build(this, right, bannerEnters);
+            bannerEnters = false;
             UpdateMap();
-            ApplyFonts(rootVisualElement);
+            Theme.ApplyFonts(rootVisualElement, tool);
 
             // A rebuild can remove the focused control. Give the keys back to
             // the window, so G still works.
@@ -505,57 +548,42 @@ namespace Playtester.Editor
         }
 
         // After a value change: update in place what depends on the values.
+        // The Scout's report is built again inside its binder (it has no text
+        // boxes), so its new texts get their faces here too.
         void RefreshValues()
         {
             if (State == null || onStartScreen) return;
             PanelBinder.Run();
-            ActionBinder.Run();
-            StripView.Build(this, strip);      // the goal dot; the strip has no text boxes
-            CanvasArea.BuildStatus(this, status);
+            PageBinder.Run();
             UpdateMap();
-            ApplyFonts(strip);
-            ApplyFonts(status);
+            Theme.ApplyFonts(rootVisualElement, tool);
         }
 
         void UpdateMap()
         {
+            if (map == null || State == null) return;
             var marks = new MapMarks { Highlight = State.HoverObject };
             foreach (CheckResult res in State.Report.Results)
             {
                 if (!res.Ran) continue;
                 CheckKind kind = State.KindOf(res.Id);
                 if (kind == CheckKind.Connectivity && !res.Passed) marks.Bad.AddRange(res.Cells);
-                // A path appears while its check is pointed at, in the Solver or Goal panel.
+                // A path appears while its check is pointed at, in the Scout or the Goal card.
                 if (kind != CheckKind.Connectivity && State.HoverCheck == res.Id) marks.Path = res.Cells;
             }
-            // Roguelite: the way through this level with the HP carried in.
+            // Roguelite: the way through this floor with the HP carried in.
             RunLevel level = State.CurrentRunLevel;
             if (State.HoverCheck == ToolState.RunPath && level != null && level.Solve != null)
                 marks.Path = level.Solve.Path;
             map.Show(State.Game, State.Report.Level, marks, null);
         }
 
-        // Inter, the same font as the C++ tool. Set here in code because the
-        // editor's own theme sets a font that wins over a font set in USS.
-        void ApplyFonts(VisualElement part)
-        {
-            if (regularFont == null) return;
-            rootVisualElement.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromFont(regularFont));
-            if (boldFont == null) return;
-            var bold = new StyleFontDefinition(FontDefinition.FromFont(boldFont));
-            foreach (string className in BoldClasses)
-                part.Query<VisualElement>(className: className).ForEach(e =>
-                {
-                    e.style.unityFontDefinition = bold;
-                    e.style.unityFontStyleAndWeight = FontStyle.Normal;   // the font is already semi-bold
-                });
-        }
-
         // ── Keys ────────────────────────────────────────────────────────────
 
         void OnKeyDown(KeyDownEvent e)
         {
-            if (State == null || onStartScreen || e.keyCode != KeyCode.G || InTextField(e.target as VisualElement)) return;
+            if (State == null || onStartScreen || State.Page != ToolPage.Level) return;
+            if (e.keyCode != KeyCode.G || InTextField(e.target as VisualElement)) return;
             e.StopPropagation();
             if (generateKeyDown) return;   // the key repeats while held; one press, one level
             generateKeyDown = true;

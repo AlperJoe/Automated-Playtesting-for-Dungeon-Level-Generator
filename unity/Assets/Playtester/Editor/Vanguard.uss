@@ -1,0 +1,1563 @@
+/* The look of Vanguard: a poster on a dungeon guild's wall. Ink black, bone
+   white, blood red and brass; big stencil letters; halftone dots; shadows
+   that sit a little below or beside things, like paper pinned on a wall.
+
+   Colours and sizes live here, so the design can change without touching
+   the C# code. The same colours are in Theme.cs, for the map and for colours
+   that change with the state. The fonts are set in Theme.cs, because the
+   editor's own theme wins over a font set here; a text's class picks its
+   face (vg-stencil, vg-stencil-bold, vg-heavy).
+
+   USS has no box shadow, no dashed border and no line height. So a shadow is
+   an element of its own (vg-shadow), the dashed card draws its frame in
+   code, and big stacked words pull together with negative margins.
+
+   The sizes are made for the window's minimum size (1180 by 740), so
+   nothing has to scroll there. */
+
+.vg-root {
+    --ink: #121016;
+    --ink-deep: #0A090C;
+    --soot: #1E1A20;
+    --raised: #2A242B;
+    --raised-hi: #352E36;
+    --line: #5A4E57;
+    --bone: #EDE3CF;
+    --muted: #B5AA9C;
+    --faint: #A39A8E;
+    --blood: #C8352B;
+    --blood-hi: #D8443A;
+    --blood-dark: #8E211B;
+    --brass: #D9A441;
+    --alive: #7CC576;
+
+    flex-grow: 1;
+    background-color: var(--ink);
+    color: var(--bone);
+    font-size: 15px;
+    -unity-font-style: normal;
+}
+
+/* Unity's own small margins around texts and buttons would add up; every
+   gap here is set on purpose. */
+.vg-root .unity-label {
+    margin: 0;
+    padding: 0;
+    white-space: normal;
+}
+
+.vg-row {
+    flex-direction: row;
+}
+
+.vg-muted {
+    color: var(--muted);
+    font-size: 14px;
+    margin: 2px 0 6px;
+}
+
+/* Halftone dots over a poster: a layer that fills its parent. */
+.vg-halftone {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+/* A poster's shadow: a dark block a little below it, a little narrower. */
+.vg-shadow {
+    position: absolute;
+    left: 6px;
+    right: 6px;
+    top: 12px;
+    bottom: -10px;
+    background-color: var(--ink-deep);
+}
+
+.vg-problem {
+    color: var(--bone);
+    background-color: var(--blood-dark);
+    font-size: 15px;
+    padding: 10px 14px;
+    margin-bottom: 14px;
+}
+
+.vg-warning {
+    color: var(--brass);
+    font-size: 14px;
+    margin-bottom: 10px;
+}
+
+/* ── Buttons and controls ────────────────────────────────────────────── */
+
+.vg-root .unity-button.vg-button {
+    margin: 0;
+    padding: 2px 8px;
+    border-width: 0;
+    border-radius: 0;
+    background-color: var(--raised);
+    color: var(--bone);
+    -unity-font-style: normal;
+}
+
+.vg-root .unity-button.vg-button:hover {
+    background-color: var(--raised-hi);
+}
+
+.vg-root .unity-button:disabled {
+    opacity: 0.4;
+}
+
+.vg-root .unity-base-text-field__input {
+    background-color: var(--ink);
+    border-color: var(--line);
+    border-radius: 0;
+    color: var(--bone);
+    font-size: 14px;
+}
+
+.vg-root .unity-base-popup-field__input {
+    background-color: var(--ink);
+    border-color: var(--line);
+    border-radius: 0;
+    color: var(--bone);
+}
+
+.vg-root .unity-toggle {
+    margin: 0;
+}
+
+.vg-pills {
+    align-self: stretch;
+}
+
+.vg-root .unity-button.vg-pill {
+    flex-grow: 1;
+    height: 22px;
+    margin: 0 1px;
+    padding: 0 6px;
+    border-width: 0;
+    border-radius: 0;
+    background-color: var(--ink);
+    color: var(--muted);
+    font-size: 14px;
+}
+
+.vg-root .unity-button.vg-pill:hover {
+    background-color: var(--raised);
+}
+
+.vg-root .unity-button.vg-pill--on,
+.vg-root .unity-button.vg-pill--on:hover {
+    background-color: var(--bone);
+    color: var(--ink);
+}
+
+.vg-number {
+    align-items: center;
+}
+
+.vg-number__field {
+    width: 52px;
+    margin: 0;
+}
+
+.vg-root .unity-button.vg-number__step {
+    width: 22px;
+    height: 20px;
+    margin: 0 0 0 2px;
+    padding: 0;
+    border-width: 0;
+    border-radius: 0;
+    background-color: var(--raised);
+    color: var(--bone);
+}
+
+.vg-root .unity-button.vg-number__step:hover {
+    background-color: var(--raised-hi);
+}
+
+.vg-param {
+    align-items: center;
+    justify-content: space-between;
+    min-height: 24px;
+    margin-top: 3px;
+}
+
+.vg-param__label {
+    flex-grow: 1;
+    flex-shrink: 1;
+    color: var(--bone);
+    font-size: 14px;
+}
+
+/* A game rule: the programmer fixed it, so it is quieter. */
+.vg-param__label--rule {
+    flex-grow: 1;
+    flex-shrink: 1;
+    color: var(--faint);
+    font-size: 14px;
+}
+
+/* The mark of a changed value, and the lock of a rule, before the name. */
+.vg-changed,
+.vg-lock {
+    margin-right: 7px;
+}
+
+.vg-param__control {
+    width: 150px;
+    flex-shrink: 0;
+    flex-direction: column;
+    align-items: flex-end;
+}
+
+.vg-param__fixed {
+    color: var(--faint);
+    font-size: 14px;
+    -unity-text-align: middle-right;
+}
+
+.vg-range {
+    align-items: center;
+    margin-top: 2px;
+}
+
+.vg-range__field {
+    width: 52px;
+    margin: 0;
+}
+
+.vg-range__to {
+    color: var(--faint);
+    margin: 0 4px;
+}
+
+.vg-dropdown {
+    width: 150px;
+    margin: 0;
+}
+
+.vg-chip {
+    flex-direction: row;
+    align-items: center;
+    padding: 1px 6px;
+}
+
+.vg-chip__text {
+    margin-left: 4px;
+    font-size: 13px;
+}
+
+/* ── Start screen ────────────────────────────────────────────────────── */
+
+.vg-start {
+    flex-grow: 1;
+    overflow: hidden;
+    padding: 30px 64px 20px;
+    background-color: var(--ink);
+}
+
+/* A red band across the wall, behind everything. */
+.vg-start__band {
+    position: absolute;
+    left: -160px;
+    right: -160px;
+    top: 66%;
+    height: 84px;
+    background-color: var(--blood);
+    opacity: 0.9;
+    rotate: -8deg;
+}
+
+.vg-start__header {
+    align-items: flex-end;
+}
+
+.vg-start__titles {
+    align-items: flex-start;
+}
+
+.vg-start__title {
+    font-size: 100px;
+    color: var(--bone);
+    letter-spacing: 2px;
+    margin: -18px 0 -16px;
+}
+
+.vg-ribbon {
+    margin: 0 0 0 6px;
+    padding: 4px 14px 3px;
+    background-color: var(--brass);
+    color: var(--ink);
+    font-size: 20px;
+    letter-spacing: 0.5px;
+    rotate: -2deg;
+}
+
+.vg-steps {
+    margin-bottom: 6px;
+}
+
+.vg-step {
+    align-items: center;
+    margin-left: 18px;
+}
+
+.vg-step--0 { rotate: -1.5deg; }
+.vg-step--1 { rotate: 1deg; }
+.vg-step--2 { rotate: -1deg; }
+
+.vg-step__ring {
+    width: 40px;
+    height: 40px;
+    border-width: 3px;
+    border-color: var(--blood);
+    border-radius: 50%;
+    align-items: center;
+    justify-content: center;
+    margin-right: 10px;
+}
+
+.vg-step__number {
+    font-size: 24px;
+    color: var(--blood);
+    -unity-text-align: middle-center;
+}
+
+.vg-step__text {
+    font-size: 15px;
+    letter-spacing: 1.5px;
+    color: var(--bone);
+}
+
+.vg-start__heading {
+    align-items: center;
+    margin: 22px 0 18px;
+}
+
+.vg-start__heading .vg-heading__text {
+    font-size: 30px;
+    letter-spacing: 2px;
+}
+
+.vg-cards {
+    align-items: flex-start;
+}
+
+.vg-game-wrap {
+    width: 360px;
+    margin-right: 40px;
+    rotate: -1.5deg;
+    cursor: link;
+    transition-property: translate;
+    transition-duration: 0.12s;
+}
+
+.vg-game-wrap:hover {
+    translate: 0 -4px;
+}
+
+.vg-game {
+    background-color: var(--soot);
+}
+
+.vg-game__head {
+    background-color: var(--blood);
+    padding: 12px 20px 8px;
+    overflow: hidden;
+}
+
+.vg-game__name {
+    font-size: 50px;
+    color: var(--ink);
+    margin: -8px 0 -10px;
+}
+
+.vg-game__body {
+    padding: 16px 20px;
+    align-items: center;
+}
+
+.vg-game__preview {
+    width: 184px;
+    height: 184px;
+    align-items: center;
+    justify-content: center;
+}
+
+.vg-game__placeholder {
+    color: var(--faint);
+    font-size: 14px;
+    -unity-text-align: middle-center;
+}
+
+.vg-game__line {
+    margin: 12px 0;
+    color: var(--brass);
+    font-size: 16px;
+    -unity-text-align: upper-center;
+    rotate: -1deg;
+}
+
+.vg-game__enter {
+    align-self: stretch;
+    padding: 9px 0 7px;
+    background-color: var(--bone);
+    color: var(--ink);
+    font-size: 24px;
+    letter-spacing: 2px;
+    -unity-text-align: middle-center;
+}
+
+.vg-game-wrap:hover .vg-game__enter {
+    background-color: #FFFFFF;
+}
+
+.vg-new-game {
+    width: 280px;
+    height: 400px;
+    margin-top: 24px;
+    align-items: center;
+    justify-content: center;
+    rotate: 1.5deg;
+    cursor: link;
+}
+
+.vg-new-game:hover {
+    background-color: rgba(237, 227, 207, 0.04);
+}
+
+.vg-new-game__plus {
+    font-size: 90px;
+    color: var(--line);
+    margin: -20px 0 -10px;
+}
+
+.vg-new-game__text {
+    font-size: 30px;
+    letter-spacing: 1px;
+    color: var(--bone);
+    -unity-text-align: middle-center;
+    margin-top: -6px;
+}
+
+/* ── Tool screen ─────────────────────────────────────────────────────── */
+
+.vg-tool {
+    flex-grow: 1;
+    flex-direction: row;
+}
+
+.vg-left {
+    width: 400px;
+    flex-shrink: 0;
+    background-color: var(--soot);
+    padding: 16px 16px 14px;
+}
+
+.vg-left__header {
+    align-items: center;
+    margin-bottom: 10px;
+}
+
+.vg-root .unity-button.vg-back {
+    background-color: rgba(0, 0, 0, 0);
+    color: var(--faint);
+    font-size: 14px;
+    letter-spacing: 1.5px;
+    padding: 0;
+}
+
+.vg-root .unity-button.vg-back:hover {
+    background-color: rgba(0, 0, 0, 0);
+    color: var(--bone);
+}
+
+.vg-left__game {
+    font-size: 22px;
+    color: var(--bone);
+    margin: -4px 0 -5px;
+}
+
+/* The two tabs. The open one sits on the ink with a red line under it. */
+.vg-tabs {
+    margin: 0 -4px 10px;
+}
+
+.vg-tab {
+    flex-grow: 1;
+    flex-basis: 0;
+    flex-direction: row;
+    align-items: center;
+    margin: 0 4px;
+    padding: 8px 12px 6px;
+    min-height: 66px;
+    background-color: var(--raised);
+    border-bottom-width: 5px;
+    border-bottom-color: var(--raised);
+    cursor: link;
+}
+
+.vg-tab:hover {
+    background-color: var(--raised-hi);
+    border-bottom-color: var(--raised-hi);
+}
+
+.vg-tab--on,
+.vg-tab--on:hover {
+    background-color: var(--ink);
+    border-bottom-color: var(--blood);
+}
+
+.vg-tab__avatar {
+    margin-right: 10px;
+}
+
+.vg-tab__texts {
+    flex-shrink: 1;
+}
+
+.vg-tab__title {
+    font-size: 22px;
+    color: var(--bone);
+    margin: -4px 0 -4px;
+    white-space: nowrap;
+}
+
+.vg-tab__sub {
+    font-size: 14px;
+    color: var(--muted);
+    margin-top: 2px;
+}
+
+.vg-tab--on .vg-tab__sub {
+    color: var(--brass);
+}
+
+.vg-tag {
+    align-self: flex-start;
+    margin-top: 4px;
+    padding: 1px 7px;
+    background-color: var(--brass);
+    color: var(--ink);
+    font-size: 13px;
+    letter-spacing: 0.5px;
+    rotate: -2deg;
+}
+
+.vg-tag--died {
+    background-color: var(--blood);
+    color: var(--bone);
+}
+
+.vg-tag--plain {
+    background-color: var(--line);
+    color: var(--bone);
+}
+
+.vg-left__content {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.vg-scout-scroll {
+    flex-grow: 1;
+}
+
+/* ── Game elements ───────────────────────────────────────────────────── */
+
+.vg-elements {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-height: 0;
+}
+
+.vg-card {
+    background-color: var(--ink);
+    margin-bottom: 8px;
+    flex-shrink: 0;
+}
+
+.vg-card--open {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-height: 0;
+}
+
+.vg-card__head {
+    align-items: center;
+    padding: 10px 14px;
+    min-height: 72px;
+    cursor: link;
+}
+
+.vg-card__head:hover {
+    background-color: #19161D;
+}
+
+.vg-card--open > .vg-card__head {
+    border-bottom-width: 3px;
+    border-bottom-color: var(--blood);
+}
+
+.vg-card--small > .vg-card__head {
+    min-height: 42px;
+    padding: 4px 14px;
+}
+
+/* The emblem on a small tilted plate; each card has its own angle. */
+.vg-emblem {
+    width: 52px;
+    height: 52px;
+    flex-shrink: 0;
+    margin-right: 14px;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--soot);
+    border-width: 2px;
+    border-color: #3A3238;
+}
+
+.vg-card--small .vg-emblem {
+    width: 34px;
+    height: 34px;
+}
+
+.vg-emblem--0 { rotate: -3deg; }
+.vg-emblem--1 { rotate: 2deg; }
+.vg-emblem--2 { rotate: -2deg; }
+.vg-emblem--3 { rotate: 3deg; }
+.vg-emblem--4 { rotate: -1deg; }
+
+.vg-card__texts {
+    flex-shrink: 1;
+}
+
+.vg-card__title {
+    font-size: 25px;
+    color: var(--bone);
+    margin: -4px 0 -3px;
+}
+
+.vg-card--small .vg-card__title {
+    font-size: 19px;
+}
+
+.vg-card__line {
+    font-size: 15px;
+    color: var(--muted);
+    margin-top: 2px;
+}
+
+.vg-card__sign {
+    font-size: 26px;
+    color: var(--faint);
+    margin-left: 10px;
+}
+
+.vg-card__body {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-height: 0;
+    padding: 4px 14px 8px;
+}
+
+.vg-object {
+    padding: 7px 0;
+    border-bottom-width: 1px;
+    border-bottom-color: var(--raised);
+}
+
+.vg-object__header {
+    align-items: center;
+}
+
+.vg-object__hit {
+    flex-grow: 1;
+    flex-shrink: 1;
+    align-items: center;
+    cursor: link;
+}
+
+.vg-object__texts {
+    flex-shrink: 1;
+    margin-left: 10px;
+}
+
+.vg-object__name-row {
+    align-items: center;
+}
+
+.vg-object__name {
+    font-size: 18px;
+    color: var(--bone);
+    margin-right: 6px;
+}
+
+.vg-object__summary {
+    margin-top: 1px;
+}
+
+.vg-object__settings {
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.vg-object__rules {
+    align-items: center;
+}
+
+.vg-object__rules .vg-lock {
+    margin-right: 5px;
+}
+
+.vg-object__rules-text {
+    font-size: 13px;
+    color: var(--faint);
+}
+
+.vg-object__main {
+    align-items: center;
+    flex-shrink: 0;
+    margin-left: 8px;
+}
+
+.vg-object__main-label {
+    font-size: 13px;
+    color: var(--muted);
+    margin-right: 6px;
+}
+
+.vg-object__main-range {
+    font-size: 18px;
+    color: var(--bone);
+}
+
+.vg-object__details {
+    padding: 4px 0 4px 36px;
+}
+
+.vg-object__description {
+    font-size: 14px;
+    color: var(--muted);
+    margin-bottom: 4px;
+}
+
+.vg-group-title {
+    font-size: 12px;
+    letter-spacing: 1.5px;
+    color: var(--faint);
+    margin: 8px 0 2px;
+}
+
+.vg-root .unity-button.vg-reset {
+    align-self: flex-start;
+    margin-top: 8px;
+    padding: 3px 12px 2px;
+    font-size: 15px;
+    letter-spacing: 1px;
+}
+
+/* The Goal card. */
+.vg-goal__condition {
+    align-items: center;
+    margin: 4px 0;
+}
+
+.vg-goal__win,
+.vg-goal__lose {
+    font-size: 16px;
+    width: 46px;
+    padding: 1px 0 0;
+    margin-right: 10px;
+    -unity-text-align: middle-center;
+}
+
+.vg-goal__win {
+    background-color: var(--alive);
+    color: var(--ink);
+}
+
+.vg-goal__lose {
+    background-color: var(--blood);
+    color: var(--bone);
+}
+
+.vg-goal__condition-text {
+    flex-shrink: 1;
+    font-size: 14px;
+    color: var(--bone);
+}
+
+.vg-check {
+    background-color: var(--soot);
+    padding: 6px 10px;
+    margin-bottom: 6px;
+}
+
+.vg-check--off {
+    opacity: 0.75;
+}
+
+.vg-check__header {
+    align-items: center;
+    min-height: 22px;
+}
+
+.vg-check__name {
+    flex-shrink: 1;
+    font-size: 15px;
+    color: var(--bone);
+}
+
+.vg-check__agents {
+    font-size: 13px;
+    color: var(--faint);
+}
+
+.vg-check__note {
+    font-size: 13px;
+    color: var(--brass);
+    margin-top: 3px;
+}
+
+.vg-goal__tries {
+    margin-top: 6px;
+}
+
+/* ── The Scout ───────────────────────────────────────────────────────── */
+
+.vg-scout {
+    padding-right: 2px;
+}
+
+.vg-scout__top {
+    align-items: stretch;
+    margin-bottom: 10px;
+}
+
+/* The portrait: ink frame, halftone, and a red shadow to the lower right. */
+.vg-portrait {
+    width: 118px;
+    height: 140px;
+    flex-shrink: 0;
+    margin-right: 16px;
+}
+
+.vg-portrait__shadow {
+    position: absolute;
+    left: 5px;
+    top: 5px;
+    width: 118px;
+    height: 140px;
+    background-color: var(--blood);
+}
+
+.vg-portrait__frame {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 118px;
+    height: 140px;
+    border-width: 3px;
+    border-color: var(--ink-deep);
+    -unity-background-scale-mode: scale-and-crop;
+    overflow: hidden;
+}
+
+.vg-scout__texts {
+    flex-grow: 1;
+    flex-shrink: 1;
+    justify-content: space-between;
+}
+
+.vg-scout__name {
+    font-size: 32px;
+    color: var(--bone);
+    margin: -6px 0 -4px;
+}
+
+.vg-scout__motto {
+    font-size: 16px;
+    color: var(--muted);
+}
+
+.vg-stamp {
+    align-self: flex-start;
+    margin: 4px 0 2px 4px;
+    padding: 0 10px;
+    border-width: 4px;
+    border-color: var(--brass);
+    color: var(--brass);
+    font-size: 30px;
+    letter-spacing: 2px;
+    rotate: -6deg;
+}
+
+.vg-stamp--died {
+    border-color: var(--blood);
+    color: var(--blood);
+}
+
+.vg-scout__note {
+    font-size: 14px;
+    color: var(--faint);
+    margin-bottom: 8px;
+}
+
+.vg-scout__warning {
+    font-size: 14px;
+    color: var(--brass);
+    margin-bottom: 8px;
+}
+
+.vg-scout__waiting {
+    font-size: 16px;
+    color: var(--brass);
+    background-color: var(--ink);
+    padding: 10px 12px;
+    margin-bottom: 10px;
+}
+
+.vg-section-title {
+    font-size: 13px;
+    letter-spacing: 1.5px;
+    color: var(--faint);
+    margin-bottom: 4px;
+}
+
+/* HP at the goal, and the steps. */
+.vg-numbers {
+    margin: 0 -4px 10px;
+}
+
+.vg-number {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin: 0 4px;
+    padding: 8px 12px;
+    background-color: var(--ink);
+}
+
+.vg-number--hover:hover {
+    background-color: #19161D;
+}
+
+.vg-number__title {
+    font-size: 13px;
+    letter-spacing: 1.2px;
+    color: var(--faint);
+}
+
+.vg-number__value {
+    font-size: 32px;
+    color: var(--bone);
+    margin: -3px 0 -3px;
+}
+
+.vg-bar {
+    height: 8px;
+    margin-top: 4px;
+    background-color: var(--raised);
+}
+
+.vg-bar__fill {
+    height: 100%;
+}
+
+.vg-number__sub {
+    font-size: 14px;
+    color: var(--muted);
+    margin-top: 3px;
+}
+
+.vg-number__sub--hint {
+    color: var(--brass);
+}
+
+/* The damage filter: four buttons with a word under each. */
+.vg-filter {
+    margin-bottom: 10px;
+}
+
+.vg-filter__row {
+    margin: 0 -2px;
+}
+
+.vg-mode {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin: 0 2px;
+    padding: 5px 0 4px;
+    align-items: center;
+    background-color: var(--ink);
+    cursor: link;
+}
+
+.vg-mode:hover {
+    background-color: var(--raised);
+}
+
+.vg-mode--on,
+.vg-mode--on:hover {
+    background-color: var(--bone);
+}
+
+.vg-mode__name {
+    font-size: 16px;
+    color: var(--bone);
+    margin: -2px 0 -3px;
+    white-space: nowrap;
+    -unity-text-align: middle-center;
+}
+
+.vg-mode__sub {
+    font-size: 13px;
+    color: var(--muted);
+    -unity-text-align: middle-center;
+}
+
+.vg-mode--on .vg-mode__name,
+.vg-mode--on .vg-mode__sub {
+    color: var(--ink);
+}
+
+.vg-filter__caption {
+    font-size: 14px;
+    color: var(--muted);
+    margin-top: 4px;
+}
+
+/* Orders: a diamond, the order, and what it measured. */
+.vg-orders {
+    margin-bottom: 10px;
+}
+
+.vg-order {
+    align-items: center;
+    min-height: 22px;
+}
+
+.vg-order__mark {
+    width: 10px;
+    height: 10px;
+    flex-shrink: 0;
+    margin: 0 10px 0 2px;
+    rotate: 45deg;
+}
+
+.vg-order__name {
+    flex-grow: 1;
+    flex-shrink: 1;
+    font-size: 16px;
+    color: var(--bone);
+}
+
+.vg-order__name--off {
+    color: var(--faint);
+}
+
+.vg-order__value {
+    font-size: 14px;
+    color: var(--faint);
+    margin-left: 8px;
+}
+
+/* Roguelite: HP after each floor. */
+.vg-chain {
+    margin-bottom: 10px;
+}
+
+.vg-chain__row {
+    margin: 0 -1.5px;
+}
+
+.vg-chain__cell {
+    flex-grow: 1;
+    flex-basis: 0;
+    height: 28px;
+    margin: 0 1.5px;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--ink);
+    border-width: 2px;
+    border-color: var(--ink);
+    cursor: link;
+}
+
+.vg-chain__cell--never {
+    background-color: var(--soot);
+    border-color: var(--raised);
+}
+
+.vg-chain__cell--died {
+    background-color: var(--blood);
+    border-color: var(--blood);
+}
+
+.vg-chain__cell--on {
+    border-color: var(--bone);
+}
+
+.vg-chain__value {
+    font-size: 16px;
+    color: var(--bone);
+    -unity-text-align: middle-center;
+}
+
+.vg-chain__cell--never .vg-chain__value {
+    color: var(--faint);
+}
+
+.vg-scout__compare {
+    font-size: 14px;
+    color: var(--faint);
+    margin-top: 2px;
+}
+
+/* ── Right side ──────────────────────────────────────────────────────── */
+
+.vg-right {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.vg-page {
+    flex-grow: 1;
+    padding: 28px 40px 24px;
+}
+
+.vg-heading {
+    align-items: center;
+    margin-bottom: 22px;
+}
+
+/* A short red slash before a heading. */
+.vg-slash {
+    width: 36px;
+    height: 13px;
+    margin-right: 14px;
+    background-color: var(--blood);
+    rotate: -16deg;
+}
+
+.vg-heading__text {
+    font-size: 40px;
+    letter-spacing: 1px;
+    color: var(--bone);
+    margin: -8px 0 -8px;
+}
+
+/* Page 1: the two posters. */
+.vg-posters {
+    flex-grow: 1;
+    align-items: stretch;
+    padding-bottom: 14px;
+}
+
+.vg-poster-wrap {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin: 0 18px;
+    cursor: link;
+    transition-property: translate, scale, opacity;
+    transition-duration: 0.15s, 0.15s, 0.15s;
+    transition-timing-function: ease-in-cubic, ease-in-cubic, ease-in-cubic;
+}
+
+.vg-poster-wrap--solo {
+    margin-left: 0;
+    rotate: -1.2deg;
+}
+
+.vg-poster-wrap--run {
+    margin-right: 0;
+    rotate: 1.2deg;
+}
+
+.vg-poster-wrap:hover {
+    translate: 0 -5px;
+}
+
+/* A chosen poster rises out of the page; the level page takes its place. */
+.vg-poster-wrap--rising,
+.vg-poster-wrap--rising:hover {
+    translate: 0 -70px;
+    scale: 0.86 0.86;
+    opacity: 0;
+}
+
+.vg-poster {
+    flex-grow: 1;
+    padding: 22px 24px;
+    justify-content: space-between;
+    overflow: hidden;
+}
+
+.vg-poster--solo {
+    background-color: var(--blood);
+}
+
+.vg-poster--run {
+    background-color: var(--bone);
+}
+
+.vg-poster__top {
+    align-items: flex-start;
+}
+
+.vg-poster__tag {
+    padding: 3px 10px 2px;
+    font-size: 15px;
+    letter-spacing: 2px;
+    margin-bottom: 4px;
+}
+
+.vg-poster--solo .vg-poster__tag {
+    background-color: var(--ink);
+    color: var(--bone);
+}
+
+.vg-poster--run .vg-poster__tag {
+    background-color: var(--blood);
+    color: var(--bone);
+}
+
+.vg-poster__title {
+    font-size: 84px;
+    margin: -16px 0 -22px;
+}
+
+.vg-poster--solo .vg-poster__title {
+    color: var(--ink);
+}
+
+.vg-poster--run .vg-poster__title {
+    color: var(--blood);
+}
+
+.vg-poster__line {
+    font-size: 20px;
+    margin-top: 14px;
+}
+
+.vg-poster--solo .vg-poster__line {
+    color: #2A0906;
+}
+
+.vg-poster--run .vg-poster__line {
+    color: var(--ink);
+}
+
+.vg-poster__picture {
+    flex-grow: 1;
+    flex-shrink: 1;
+    max-height: 150px;
+    min-height: 60px;
+    margin: 12px 0;
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.vg-poster__go {
+    padding: 12px 0 10px;
+    font-size: 28px;
+    letter-spacing: 2px;
+    -unity-text-align: middle-center;
+}
+
+.vg-poster--solo .vg-poster__go {
+    background-color: var(--ink);
+    color: var(--bone);
+}
+
+.vg-poster--run .vg-poster__go {
+    background-color: var(--blood);
+    color: var(--ink);
+}
+
+/* Page 2: the level. */
+.vg-level__top {
+    align-items: flex-end;
+    margin-bottom: 18px;
+}
+
+/* The poster that rose, now the banner; it lands from below. */
+.vg-banner {
+    padding: 8px 20px 4px;
+    margin-right: 22px;
+    flex-shrink: 0;
+    overflow: hidden;
+    rotate: -2deg;
+    transition-property: translate, opacity;
+    transition-duration: 0.12s, 0.12s;
+    transition-timing-function: ease-out-cubic, ease-out-cubic;
+}
+
+.vg-banner--solo {
+    background-color: var(--blood);
+}
+
+.vg-banner--run {
+    background-color: var(--bone);
+}
+
+.vg-banner--entering {
+    translate: 0 40px;
+    opacity: 0;
+}
+
+.vg-banner__text {
+    font-size: 52px;
+    margin: -10px 0 -12px;
+    white-space: nowrap;
+}
+
+.vg-banner--solo .vg-banner__text {
+    color: var(--ink);
+}
+
+.vg-banner--run .vg-banner__text {
+    color: var(--blood);
+}
+
+.vg-level__naming {
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
+.vg-level__name {
+    font-size: 36px;
+    color: var(--bone);
+    margin: -6px 0 -4px;
+}
+
+.vg-level__number-row {
+    align-items: center;
+    margin-top: 4px;
+}
+
+.vg-level__hash {
+    font-size: 16px;
+    color: var(--brass);
+}
+
+.vg-level__number {
+    width: 76px;
+    margin: 0 8px 0 0;
+}
+
+.vg-level__number .unity-base-text-field__input {
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0 0 1px 0;
+    border-color: var(--line);
+    color: var(--brass);
+    font-size: 16px;
+    padding: 0 2px;
+}
+
+.vg-level__keep {
+    flex-shrink: 1;
+    font-size: 15px;
+    color: var(--muted);
+}
+
+.vg-level__body {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-height: 0;
+    align-items: flex-start;
+}
+
+.vg-map-holder {
+    flex-grow: 1;
+    flex-shrink: 1;
+    align-self: stretch;
+    min-width: 0;
+    min-height: 0;
+    margin-right: 32px;
+}
+
+.vg-map {
+    flex-grow: 1;
+}
+
+.vg-map__empty {
+    color: var(--faint);
+}
+
+.vg-popup {
+    position: absolute;
+    -unity-text-align: middle-center;
+}
+
+.vg-level__side {
+    width: 240px;
+    flex-shrink: 0;
+}
+
+/* Roguelite: the floors of the run. */
+.vg-floors {
+    margin-bottom: 18px;
+}
+
+.vg-floors__title {
+    font-size: 20px;
+    letter-spacing: 1px;
+    color: var(--bone);
+    margin-bottom: 6px;
+}
+
+.vg-floors__grid {
+    flex-wrap: wrap;
+    margin: 0 -2px;
+}
+
+.vg-floor {
+    width: 44px;
+    height: 32px;
+    margin: 2px;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--soot);
+    border-width: 2px;
+    border-color: var(--alive);
+    cursor: link;
+}
+
+.vg-floor--never {
+    border-color: var(--raised);
+}
+
+.vg-floor--died {
+    background-color: var(--blood);
+    border-color: var(--blood);
+}
+
+.vg-floor--on {
+    background-color: var(--bone);
+    border-color: var(--bone);
+}
+
+.vg-floor__number {
+    font-size: 18px;
+    color: var(--bone);
+    -unity-text-align: middle-center;
+}
+
+.vg-floor--never .vg-floor__number {
+    color: var(--faint);
+}
+
+.vg-floor--on .vg-floor__number {
+    color: var(--ink);
+}
+
+/* PLAY: the biggest thing on the page. */
+.vg-play-wrap {
+    margin-bottom: 18px;
+    rotate: 1deg;
+}
+
+.vg-play {
+    padding: 22px 0 12px;
+    align-items: center;
+    background-color: var(--blood);
+    overflow: hidden;
+    cursor: link;
+}
+
+.vg-play:hover {
+    background-color: var(--blood-hi);
+}
+
+.vg-play:disabled {
+    opacity: 0.4;
+}
+
+.vg-play__text {
+    font-size: 84px;
+    letter-spacing: 4px;
+    color: var(--ink);
+    margin: -18px 0 -14px;
+}
+
+.vg-level__caption {
+    font-size: 16px;
+    color: var(--muted);
+    -unity-text-align: middle-center;
+    margin-bottom: 14px;
+}
+
+.vg-root .unity-button.vg-back-big {
+    padding: 8px 0 6px;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 3px;
+    border-color: var(--line);
+    color: var(--bone);
+    font-size: 22px;
+    letter-spacing: 1.5px;
+}
+
+.vg-root .unity-button.vg-back-big:hover {
+    background-color: rgba(0, 0, 0, 0);
+    border-color: var(--bone);
+}
+
+.vg-level__key {
+    font-size: 14px;
+    color: var(--faint);
+    -unity-text-align: middle-center;
+    margin-top: 8px;
+}
+
+/* ── While the game runs ─────────────────────────────────────────────── */
+
+.vg-playing {
+    flex-grow: 1;
+    padding: 20px;
+    background-color: var(--ink);
+}
+
+.vg-playing__title {
+    font-size: 15px;
+    letter-spacing: 1.2px;
+    color: var(--brass);
+    margin-bottom: 10px;
+}
+
+.vg-stop-wrap {
+    flex-grow: 1;
+    margin-bottom: 18px;
+}
+
+.vg-stop {
+    flex-grow: 1;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--blood);
+    overflow: hidden;
+    cursor: link;
+}
+
+.vg-stop:hover {
+    background-color: var(--blood-hi);
+}
+
+.vg-stop__text {
+    font-size: 84px;
+    letter-spacing: 6px;
+    color: var(--ink);
+    margin: -18px 0 -16px;
+}
+
+.vg-playing__note {
+    font-size: 15px;
+    color: var(--muted);
+    -unity-text-align: middle-center;
+}

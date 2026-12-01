@@ -2,7 +2,7 @@
 // option pills, number boxes and the parameter line. They are the Unity
 // versions of the widgets in src/ui/main.cpp and src/ui/ui_style.cpp.
 //
-// Static looks (sizes, spacing, fixed colours) live in Playtester.uss. Only
+// Static looks (sizes, spacing, fixed colours) live in Vanguard.uss. Only
 // colours that change with the state (a passed or failed check) are set here
 // in code.
 //
@@ -20,20 +20,21 @@ using UnityEngine.UIElements;
 
 namespace Playtester.Editor
 {
-    // The tool's colours, the same as in src/ui/ui_style.hpp and Playtester.uss.
+    // The colours the widgets use, by what they mean. They are the Vanguard
+    // colours of Theme and Vanguard.uss.
     public static class Palette
     {
-        public static readonly Color Bg = new Color32(0x12, 0x16, 0x1F, 255);
-        public static readonly Color Panel = new Color32(0x1A, 0x1F, 0x2C, 255);
-        public static readonly Color Canvas = new Color32(0x16, 0x1B, 0x27, 255);
-        public static readonly Color Frame = new Color32(0x23, 0x2A, 0x3C, 255);
-        public static readonly Color Text = new Color32(0xF1, 0xEB, 0xDD, 255);
-        public static readonly Color Muted = new Color32(0x9A, 0xA0, 0xAE, 255);
-        public static readonly Color Faint = new Color32(0x6B, 0x71, 0x84, 255);
-        public static readonly Color Good = new Color32(0x7C, 0xC5, 0x76, 255);
-        public static readonly Color Warn = new Color32(0xF2, 0xB0, 0x4A, 255);
-        public static readonly Color Bad = new Color32(0xE5, 0x53, 0x4B, 255);
-        public static readonly Color Changed = new Color32(0x8A, 0xB4, 0xF8, 255);   // a value the designer changed
+        public static readonly Color Bg = Theme.Ink;
+        public static readonly Color Panel = Theme.Soot;
+        public static readonly Color Canvas = Theme.Ink;
+        public static readonly Color Frame = Theme.Raised;
+        public static readonly Color Text = Theme.Bone;
+        public static readonly Color Muted = Theme.Muted;
+        public static readonly Color Faint = Theme.Faint;
+        public static readonly Color Good = Theme.Alive;
+        public static readonly Color Warn = Theme.Brass;
+        public static readonly Color Bad = Theme.Blood;
+        public static readonly Color Changed = Theme.Brass;   // a value the designer changed
 
         public static Color WithAlpha(Color c, float a) => new Color(c.r, c.g, c.b, a);
     }
@@ -54,8 +55,8 @@ namespace Playtester.Editor
         }
     }
 
-    // An object's icon, drawn with the same code as the map, so the panel and
-    // the map read as one language.
+    // An object's icon, drawn with the same code as the map (in the printed
+    // style), so the panel and the map read as one language.
     public class IconElement : VisualElement
     {
         readonly Look look;
@@ -72,7 +73,7 @@ namespace Playtester.Editor
             generateVisualContent += ctx =>
             {
                 Rect r = contentRect;
-                MapView.DrawIcon(ctx.painter2D, this.look, r.center, Mathf.Min(r.width, r.height) * 0.36f, this.alpha);
+                MapView.DrawPrintedIcon(ctx.painter2D, this.look, r.center, Mathf.Min(r.width, r.height) * 0.34f, this.alpha);
             };
         }
     }
@@ -82,7 +83,7 @@ namespace Playtester.Editor
     {
         public LockIcon(float size = 10f)
         {
-            AddToClassList("pt-lock");
+            AddToClassList("vg-lock");
             style.width = size;
             style.height = size;
             style.flexShrink = 0;
@@ -133,7 +134,7 @@ namespace Playtester.Editor
         public static VisualElement Row(string className = null)
         {
             var row = new VisualElement();
-            row.AddToClassList("pt-row");
+            row.AddToClassList("vg-row");
             if (className != null) row.AddToClassList(className);
             return row;
         }
@@ -156,7 +157,7 @@ namespace Playtester.Editor
         public static VisualElement Dot(Color color, bool filled, float size = 8f)
         {
             var dot = new VisualElement();
-            dot.AddToClassList("pt-dot");
+            dot.AddToClassList("vg-dot");
             dot.style.width = size;
             dot.style.height = size;
             dot.style.borderTopLeftRadius = dot.style.borderTopRightRadius = size * 0.5f;
@@ -180,7 +181,7 @@ namespace Playtester.Editor
         public static VisualElement ChangedMarker(Func<bool> isChanged, Binder binder)
         {
             var marker = Dot(Palette.Changed, true, 6f);
-            marker.AddToClassList("pt-changed");
+            marker.AddToClassList("vg-changed");
             marker.tooltip = "Changed from the game's default.";
             void Update() => marker.style.visibility = isChanged() ? Visibility.Visible : Visibility.Hidden;
             Update();
@@ -192,11 +193,11 @@ namespace Playtester.Editor
         public static VisualElement Chip(string text, Color color, bool filledDot, string tooltip = "")
         {
             var chip = new VisualElement { tooltip = tooltip };
-            chip.AddToClassList("pt-chip");
+            chip.AddToClassList("vg-chip");
             chip.style.backgroundColor = Palette.WithAlpha(color, 0.14f);
             chip.Add(Dot(color, filledDot));
             var label = new Label(text);
-            label.AddToClassList("pt-chip__text");
+            label.AddToClassList("vg-chip__text");
             label.style.color = color;
             chip.Add(label);
             return chip;
@@ -205,7 +206,7 @@ namespace Playtester.Editor
         public static Button MakeButton(string text, Action onClick, string className = null, string tooltip = "")
         {
             var button = new Button(onClick) { text = text, tooltip = tooltip };
-            button.AddToClassList("pt-button");
+            button.AddToClassList("vg-button");
             if (className != null) button.AddToClassList(className);
             return button;
         }
@@ -213,13 +214,14 @@ namespace Playtester.Editor
         // Two or three options side by side. `onPick` gets the chosen index.
         public static VisualElement Pills(IList<string> labels, int selected, Action<int> onPick)
         {
-            var row = Row("pt-pills");
+            var row = Row("vg-pills");
             for (int i = 0; i < labels.Count; ++i)
             {
                 int index = i;
-                var pill = new Button(() => { if (index != selected) onPick(index); }) { text = labels[i] };
-                pill.AddToClassList("pt-pill");
-                if (i == selected) pill.AddToClassList("pt-pill--on");
+                var pill = new Button(() => { if (index != selected) onPick(index); }) { text = labels[i].ToUpperInvariant() };
+                pill.AddToClassList("vg-pill");
+                pill.AddToClassList("vg-stencil-bold");
+                if (i == selected) pill.AddToClassList("vg-pill--on");
                 row.Add(pill);
             }
             return row;
@@ -230,10 +232,10 @@ namespace Playtester.Editor
         // the value really changes.
         public static VisualElement NumberBox(Func<int> get, Action<int> set, int min, int max, Binder binder, string tooltip = "")
         {
-            var box = Row("pt-number");
+            var box = Row("vg-number");
             box.tooltip = tooltip;
             var field = new IntegerField { value = get(), isDelayed = true };
-            field.AddToClassList("pt-number__field");
+            field.AddToClassList("vg-number__field");
             field.RegisterValueChangedCallback(e =>
             {
                 int v = Mathf.Clamp(e.newValue, min, max);
@@ -242,10 +244,10 @@ namespace Playtester.Editor
             });
             box.Add(field);
             var minus = new Button(() => { if (get() > min) set(get() - 1); }) { text = "−" };
-            minus.AddToClassList("pt-number__step");
+            minus.AddToClassList("vg-number__step");
             box.Add(minus);
             var plus = new Button(() => { if (get() < max) set(get() + 1); }) { text = "+" };
-            plus.AddToClassList("pt-number__step");
+            plus.AddToClassList("vg-number__step");
             box.Add(plus);
             binder.Add(() => field.SetValueWithoutNotify(get()));
             return box;
@@ -270,7 +272,7 @@ namespace Playtester.Editor
         // Edit > Undo calls this change.
         public static VisualElement ParamLine(PlaytesterWindow window, Param p, string path, string undoName)
         {
-            var line = Row("pt-param");
+            var line = Row("vg-param");
             if (!p.Visible)
             {
                 line.style.display = DisplayStyle.None;
@@ -284,17 +286,17 @@ namespace Playtester.Editor
             else
                 line.Add(new LockIcon());
 
-            var label = Text(p.Label, p.Editable ? "pt-param__label" : "pt-param__label--rule");
+            var label = Text(p.Label, p.Editable ? "vg-param__label" : "vg-param__label--rule");
             label.tooltip = p.Editable ? p.Help : JoinLines(p.Help, RuleNote);
             line.Add(label);
 
             var control = new VisualElement();
-            control.AddToClassList("pt-param__control");
+            control.AddToClassList("vg-param__control");
             line.Add(control);
 
             if (!p.Editable)
             {
-                var value = Text(ValueText(p), "pt-param__fixed");
+                var value = Text(ValueText(p), "vg-param__fixed");
                 value.tooltip = label.tooltip;
                 control.Add(value);
                 return line;
@@ -331,9 +333,9 @@ namespace Playtester.Editor
                     }
                     else
                     {
-                        var range = Row("pt-range");
+                        var range = Row("vg-range");
                         var lo = new IntegerField { value = p.Lo, isDelayed = true };
-                        lo.AddToClassList("pt-range__field");
+                        lo.AddToClassList("vg-range__field");
                         lo.RegisterValueChangedCallback(e =>
                         {
                             int v = Mathf.Clamp(e.newValue, p.Min, p.Max);
@@ -343,7 +345,7 @@ namespace Playtester.Editor
                             window.ValueChanged(undoName, false);
                         });
                         var hi = new IntegerField { value = p.Hi, isDelayed = true };
-                        hi.AddToClassList("pt-range__field");
+                        hi.AddToClassList("vg-range__field");
                         hi.RegisterValueChangedCallback(e =>
                         {
                             int v = Mathf.Clamp(e.newValue, p.Min, p.Max);
@@ -358,7 +360,7 @@ namespace Playtester.Editor
                             hi.SetValueWithoutNotify(p.Hi);
                         });
                         range.Add(lo);
-                        range.Add(Text("to", "pt-range__to"));
+                        range.Add(Text("to", "vg-range__to"));
                         range.Add(hi);
                         control.Add(range);
                     }
@@ -372,7 +374,7 @@ namespace Playtester.Editor
                     else
                     {
                         var dropdown = new DropdownField { choices = new List<string>(p.Options), index = p.Value };
-                        dropdown.AddToClassList("pt-dropdown");
+                        dropdown.AddToClassList("vg-dropdown");
                         dropdown.RegisterValueChangedCallback(e =>
                         {
                             int i = p.Options.IndexOf(e.newValue);
@@ -389,7 +391,7 @@ namespace Playtester.Editor
                 case ParamType.Toggle:
                 {
                     var toggle = new Toggle { value = p.Value != 0 };
-                    toggle.AddToClassList("pt-toggle");
+                    toggle.AddToClassList("vg-toggle");
                     toggle.RegisterValueChangedCallback(e => { p.Value = e.newValue ? 1 : 0; window.ValueChanged(undoName, false); });
                     binder.Add(() => toggle.SetValueWithoutNotify(p.Value != 0));
                     control.Add(toggle);
