@@ -86,6 +86,8 @@ namespace Playtester.Editor
             if (problems.Length > 0) page.Add(Theme.Text(problems, null, "vg-problem"));
 
             var posters = Widgets.Row("vg-posters");
+            // With the rules unfolded the posters are shorter, so both fit.
+            if (state.RulesOpen) posters.AddToClassList("vg-posters--compact");
             posters.Add(Poster(window, ToolMode.Solo));
             posters.Add(Poster(window, ToolMode.Roguelite));
             page.Add(posters);
@@ -227,14 +229,19 @@ namespace Playtester.Editor
             // rules, the last try is shown, with a line that says so.
             if (!state.Report.Level.Empty && !state.Report.Passed && !state.Roguelite)
             {
+                var row = Widgets.Row("vg-rules-warning");
                 var broke = Theme.Text("No level kept every rule in " + state.Report.TryLimit +
-                                       " tries, so this one breaks one. Loosen the rules under BACK.",
-                                       "vg-body", "vg-rules-warning");
+                                       " tries, so this one breaks one. Try again with new numbers, or loosen the rules under BACK.",
+                                       "vg-body", "vg-rules-warning__text");
                 string why = "";
                 foreach (CheckFailures f in state.Report.Failures)
                     why = Widgets.JoinLines(why, f.Label + " failed " + f.Count + " times. " + f.Hint);
                 broke.tooltip = why;
-                page.Add(broke);
+                row.Add(broke);
+                var again = Widgets.MakeButton("TRY AGAIN", window.NewLevel, "vg-reset", "Looks again, from a new number.");
+                again.AddToClassList("vg-stencil-bold");
+                row.Add(again);
+                page.Add(row);
             }
 
             // Roguelite: the floors of the run in one row.

@@ -97,9 +97,9 @@ namespace Playtester.Core.Games
                 GeneratorTags = { "level.wall" },
                 Placement =
                 {
-                    Bound(AmountRange("count", "Walls", 54, 76, 0, 200,
+                    Fixed(Bound(AmountRange("count", "Walls", 54, 76, 0, 200,
                                       "How many walls a new level has. The paper levels have 54 to 76."),
-                          "walls"),
+                          "walls")),
                 },
             };
 
@@ -285,7 +285,8 @@ namespace Playtester.Core.Games
                 Kind = CheckKind.Survival,
                 Settings =
                 {
-                    Toggle("enabled", "On", true),
+                    // Always on: every level the tool makes can be left alive.
+                    Fixed(Toggle("enabled", "On", true, "Always on.")),
                     // The order counts monster damage like the real game: each
                     // monster's damage is rolled once when the level starts.
                     // So it is fixed. The tool's Scout can look at the same level
@@ -303,6 +304,26 @@ namespace Playtester.Core.Games
                 },
             };
 
+            // How a new level goes with weaker or stronger monsters: the
+            // hero lives or dies as the designer asks with the best case (every
+            // monster hits 5), the average case (9) and the worst case (14).
+            // For example best case lives and worst case dies gives levels that
+            // are hard but fair. Any leaves a case out.
+            var cases = new Check
+            {
+                Id = "cases",
+                Label = "Monster cases",
+                Help = "Whether the hero lives or dies when every monster hits its lowest, its average or its highest. Any leaves a case out.",
+                Hint = "Set a case to Any, or try again.",
+                Kind = CheckKind.Cases,
+                Settings =
+                {
+                    Choice("best", "Best case", new[] { "Any", "Lives", "Dies" }, 0, "Every monster hits its lowest, 5."),
+                    Choice("average", "Average case", new[] { "Any", "Lives", "Dies" }, 0, "Every monster hits its average, 9."),
+                    Choice("worst", "Worst case", new[] { "Any", "Lives", "Dies" }, 0, "Every monster hits its highest, 14."),
+                },
+            };
+
             var testGoals = new Check
             {
                 Id = "test_goals",
@@ -312,7 +333,7 @@ namespace Playtester.Core.Games
                 NeedsAgents = true,
             };
 
-            g.Goal.Checks = new List<Check> { connectivity, distance, threats, survival, testGoals };
+            g.Goal.Checks = new List<Check> { connectivity, distance, threats, survival, cases, testGoals };
 
             // ── Generator and level files ───────────────────────────────────
             g.Generator.Script = "minidungeons.lvs";

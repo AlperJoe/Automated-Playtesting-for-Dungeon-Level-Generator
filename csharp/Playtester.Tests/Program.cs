@@ -1064,10 +1064,47 @@ namespace Playtester.Tests
                 });
         }
 
+        // MiniDungeons with its wall count open to the designer. The game
+        // fixes the walls, but the values code must still handle an amount
+        // (a fixed number or a range), so these tests open it.
+        static GameDefinition WallsEditable()
+        {
+            GameDefinition g = MiniDungeons.Create();
+            g.FindParam("wall", "count").Editable = true;
+            return g;
+        }
+
+        // The Monster cases rule: the hero lives or dies as asked with the
+        // best, average and worst case. Paper map8 can be survived with the
+        // average case but not with the worst case.
+        static void TestMonsterCases()
+        {
+            Console.WriteLine("the monster cases rule asks how the hero does with weak and strong monsters");
+            GameDefinition game = MiniDungeons.Create();
+            Level map8 = LevelFile.Load(game, PaperLevel(8)).Level;
+            Check cases = null;
+            foreach (Check c in game.Goal.Checks)
+                if (c.Kind == CheckKind.Cases) cases = c;
+            Check(cases != null, "MiniDungeons has the rule");
+
+            CheckResult any = Checks.Measure(game, map8, cases);
+            Check(!any.Ran, "with every case on Any it does not run");
+
+            game.CheckSetting("cases", "average").Value = 1;   // lives
+            game.CheckSetting("cases", "worst").Value = 2;     // dies
+            CheckResult fair = Checks.Measure(game, map8, cases);
+            Check(fair.Ran && fair.Passed, "map8: lives with the average case and dies with the worst case");
+            CheckEq(fair.Value, 2, "two cases were asked about");
+
+            game.CheckSetting("cases", "worst").Value = 1;     // lives
+            CheckResult strong = Checks.Measure(game, map8, cases);
+            Check(strong.Ran && !strong.Passed, "map8 does not keep 'lives with the worst case'");
+        }
+
         static void TestDesignerValues()
         {
             Console.WriteLine("designer values are kept and put back, inside their limits");
-            GameDefinition changed = MiniDungeons.Create();
+            GameDefinition changed = WallsEditable();
             changed.CheckSetting("threats_on_way", "max").Value = 2;
             Param walls = changed.FindParam("wall", "count");
             walls.Random = false; walls.Value = 60;
@@ -1087,7 +1124,7 @@ namespace Playtester.Tests
             Check(entries.TrueForAll(e => e.Path != "check/survival/random"),
                   "the survival order counts damage like the game, so it is not a designer value");
 
-            GameDefinition fresh = MiniDungeons.Create();
+            GameDefinition fresh = WallsEditable();
             CheckEq(DesignerValues.Apply(fresh, entries), entries.Count, "every entry is used");
             List<ValueEntry> back = DesignerValues.Capture(fresh);
             CheckEq(back.Count, entries.Count, "same number of values");
@@ -1103,7 +1140,7 @@ namespace Playtester.Tests
             CheckEq(fresh.Generator.TryLimit.Value, 80, "try limit");
 
             // Values that no longer exist are skipped.
-            GameDefinition other = MiniDungeons.Create();
+            GameDefinition other = WallsEditable();
             var unknown = new List<ValueEntry>
             {
                 new ValueEntry { Path = "object/dragon/count", Value = 3 },
@@ -1153,7 +1190,7 @@ namespace Playtester.Tests
             CheckEq(other.CheckSetting("distance", "enabled").Value, 1, "a toggle becomes 0 or 1");
 
             // Finding a value's default by its path, and comparing values.
-            GameDefinition mine = MiniDungeons.Create(), theirs = MiniDungeons.Create();
+            GameDefinition mine = WallsEditable(), theirs = WallsEditable();
             Dictionary<string, Param> defaults = DesignerValues.ByPath(theirs);
             CheckEq(defaults.Count, DesignerValues.Capture(theirs).Count, "one path per designer value");
             Param aWalls = mine.FindParam("wall", "count");
@@ -1198,6 +1235,7 @@ namespace Playtester.Tests
             TestGenerationLoopRejectsUnsurvivable();
             TestRunIsRepeatable();
             TestSolverFateIsTheRealGame();
+            TestMonsterCases();
             TestLevelNames();
             TestIcons();
             TestFlavorLines();

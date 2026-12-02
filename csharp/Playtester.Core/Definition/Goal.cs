@@ -43,6 +43,8 @@ namespace Playtester.Core
         ThreatsOnWay,   // Threat objects that must be stepped on to win, in min..max
         Survival,       // the hero can reach a win alive (the solver); setting "random": see Checks.SurvivalModes
         TestGoals,      // needs agents
+        Cases,          // the hero lives or dies as asked with the best, average and worst case
+                        // (settings "best", "average", "worst": 0 any, 1 lives, 2 dies)
     }
 
     [Serializable]

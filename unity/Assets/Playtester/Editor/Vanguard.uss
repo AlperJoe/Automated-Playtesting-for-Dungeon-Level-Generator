@@ -2150,6 +2150,28 @@
 
 .vg-rules__head {
     align-items: center;
+    cursor: link;
+}
+
+.vg-rules__texts {
+    flex-shrink: 1;
+}
+
+.vg-rules__summary {
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 2px;
+    white-space: normal;
+}
+
+.vg-rules__sign {
+    margin-left: 16px;
+    font-size: 30px;
+    color: var(--bone);
+}
+
+.vg-rules--open .vg-rules__head {
+    margin-bottom: 6px;
 }
 
 .vg-rules__title {
@@ -2208,12 +2230,54 @@
     white-space: normal;
 }
 
-/* On the level page, when no level kept the rules. */
+/* Monster cases: a case's name and its pills on one line. */
+.vg-rule__choice {
+    align-items: center;
+    margin-top: 6px;
+}
+
+.vg-rule__choice-name {
+    font-size: 15px;
+    color: var(--bone);
+}
+
+/* On the level page, when no level kept the rules: a line and TRY AGAIN. */
 .vg-rules-warning {
+    align-items: center;
+    margin: -6px 0 12px;
+}
+
+.vg-rules-warning__text {
+    flex-shrink: 1;
     font-size: 13px;
     color: var(--brass);
-    margin: -8px 0 12px;
+    margin-right: 14px;
     white-space: normal;
+}
+
+.vg-rules-warning .unity-button.vg-reset {
+    margin-top: 0;
+}
+
+/* With the rules unfolded the posters are shorter, so both fit. */
+.vg-posters--compact .vg-poster {
+    padding: 14px 18px;
+}
+
+.vg-posters--compact .vg-poster__title {
+    font-size: 54px;
+    margin: -10px 0 -14px;
+}
+
+.vg-posters--compact .vg-poster__line,
+.vg-posters--compact .vg-poster__picture {
+    display: none;
+}
+
+.vg-posters--compact .vg-poster__go {
+    margin-top: 12px;
+    padding: 8px 0 6px;
+    font-size: 24px;
 }
 
 /* ── The level page's top row: PLAY, PLAY IN UNITY and BACK ───────────── */

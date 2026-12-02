@@ -49,10 +49,14 @@ namespace Playtester.Core
         // Makes a run from `runSeed`, or from the next run seeds when the hero
         // cannot survive it. When no run within the try limit can be survived,
         // the run of the first seed is returned, with where it fails.
+        // Each try makes a whole run of levels (each one with its own tries),
+        // so a run gets at most this many tries and the window stays quick.
+        public const int RunTryLimit = 10;
+
         public static RunReport Make(GameDefinition game, ILevelSource source, ulong runSeed, int length = Length)
         {
             RandomMode mode = Checks.SurvivalMode(game);
-            int limit = Math.Max(1, game.Generator.TryLimit.Value);
+            int limit = Math.Max(1, Math.Min(game.Generator.TryLimit.Value, RunTryLimit));
             RunReport first = null;
             for (int t = 0; t < limit; ++t)
             {
