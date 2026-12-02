@@ -1,17 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- The heal potion is drawn as a glass of water: it heals too. -->
   <defs>
-    <path id="flask" d="M104 30 L152 30 L152 92 C196 106 222 138 222 172 C222 212 180 232 128 232 C76 232 34 212 34 172 C34 138 60 106 104 92 Z"/>
+    <path id="glass" d="M50 34 L206 34 L186 214 C185 222 179 228 170 228 L86 228 C77 228 71 222 70 214 Z"/>
   </defs>
-  <use href="#flask" transform="translate(12 12)" fill="#EDE3CF" opacity="0.35"/>
-  <use href="#flask" fill="#2A3446" stroke="#0A090C" stroke-width="11" stroke-linejoin="round"/>
-  <!-- the liquid fills the round part -->
-  <path d="M42 160 C70 148 96 170 128 160 C160 150 186 170 214 160 C218 200 182 224 128 224 C74 224 38 200 42 160 Z" fill="#5CC8E6"/>
-  <path d="M60 196 C80 214 104 220 128 220 C152 220 176 214 196 196 C188 212 160 224 128 224 C96 224 68 212 60 196 Z" fill="#2E95B3"/>
-  <circle cx="92" cy="186" r="9" fill="#B5ECF8"/><circle cx="116" cy="200" r="5" fill="#B5ECF8"/>
-  <!-- glass shine -->
-  <path d="M66 140 C72 124 86 112 104 106" stroke="#EDE3CF" stroke-width="10" stroke-linecap="round" fill="none" opacity="0.85"/>
-  <!-- cork -->
-  <rect x="96" y="14" width="64" height="30" rx="6" fill="#B07A3E" stroke="#0A090C" stroke-width="10"/>
-  <path d="M104 24 L148 24" stroke="#D9A66A" stroke-width="6" stroke-linecap="round"/>
-  <use href="#flask" fill="none" stroke="#0A090C" stroke-width="11" stroke-linejoin="round"/>
+  <use href="#glass" transform="translate(12 12)" fill="#EDE3CF" opacity="0.35"/>
+  <use href="#glass" fill="#2A3446" stroke="#0A090C" stroke-width="11" stroke-linejoin="round"/>
+  <!-- the water fills two thirds, with a small wave on top -->
+  <path d="M57 100 C84 88 106 112 128 100 C150 88 172 112 199 100 L186 213 C185 219 180 223 172 223 L84 223 C76 223 71 219 70 213 Z" fill="#5CC8E6"/>
+  <path d="M67 190 L189 190 L186 213 C185 219 180 223 172 223 L84 223 C76 223 71 219 70 213 Z" fill="#2E95B3"/>
+  <circle cx="106" cy="158" r="9" fill="#B5ECF8"/><circle cx="142" cy="182" r="6" fill="#B5ECF8"/><circle cx="158" cy="138" r="5" fill="#B5ECF8"/>
+  <!-- glass shine and rim -->
+  <path d="M76 54 L88 168" stroke="#EDE3CF" stroke-width="10" stroke-linecap="round" fill="none" opacity="0.85"/>
+  <path d="M62 46 L194 46" stroke="#EDE3CF" stroke-width="6" stroke-linecap="round" opacity="0.35"/>
+  <use href="#glass" fill="none" stroke="#0A090C" stroke-width="11" stroke-linejoin="round"/>
 </svg>

@@ -27,3 +27,18 @@ the folder where the C++ build put the library:
     LS_BRIDGE_DIR=build dotnet run --project csharp/Playtester.Tests
 
 On Windows PowerShell: `$env:LS_BRIDGE_DIR="build"; dotnet run --project csharp/Playtester.Tests`.
+
+## Measuring the limits of the rules
+
+The sliders of the designer's rules (RULES FOR EVERY NEW LEVEL) only offer
+values that still find a level. The limits come from a measurement:
+
+    LS_BRIDGE_DIR=build dotnet run --project csharp/Playtester.Tests -- --calibrate
+
+For each rule with an "at least" and an "at most" end, it tries one end at a
+time from 100 level numbers, with every other rule at its default, and keeps
+a value when the tool finds a level for at least 70 of them within the try
+limit. It also gives the find rate of each option of a choice (Monster
+cases). Check ids after `--calibrate` (for example `distance`) measure only
+those rules. The numbers are copied into the game definition by hand, so run
+it again after a change to the generator script.

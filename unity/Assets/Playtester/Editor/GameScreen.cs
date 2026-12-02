@@ -10,10 +10,12 @@
 // The board is square, so the HUD is one column on its left: the game, the
 // level's name and, large, which level it is (in Roguelite "3 OF 10"), then
 // the hero's stats with HP as a bar, the turn, and QUIT at the bottom. A
-// line of keys is at the bottom of the screen. When the play-through ends, a big stamp says how it went (WON,
-// DIED, RUN COMPLETE, RUN OVER) and two buttons follow: DONE, green after a
-// win and red after a loss, and PLAY AGAIN. Esc or QUIT goes back to the
-// level page at any time.
+// line of keys is at the bottom of the screen. The board has no red shadow
+// here, so nothing but the board draws the eye. When the play-through ends, a
+// big stamp says how it went (WON, DIED, RUN COMPLETE, RUN OVER) and two
+// buttons of the same kind follow: BACK (to the level page) and PLAY AGAIN in
+// green. QUIT goes away then, so only one button leads back. Esc goes back to
+// the level page at any time.
 //
 // Nothing here knows a particular game: the names, the stats and the
 // pictures come from the game definition.
@@ -40,9 +42,9 @@ namespace Playtester.Editor
         readonly List<Popup> popups = new List<Popup>();
         readonly HashSet<KeyCode> held = new HashSet<KeyCode>();   // one press, one step
 
-        VisualElement holder, boardHolder, stats, endLayer, buttons, mainWrap;
-        Label levelName, levelTag, stamp, endLine, mainText;
-        Button again;
+        VisualElement holder, boardHolder, stats, endLayer, buttons;
+        Label levelName, levelTag, stamp, endLine;
+        Button quit;
         MapView board;
         bool waitingForNext;   // a run level was cleared; the next one comes soon
         bool closed;
@@ -79,7 +81,7 @@ namespace Playtester.Editor
             stats.AddToClassList("vg-ingame__stats");
             leftSide.Add(stats);
             leftSide.Add(Widgets.Spacer());
-            Button quit = Widgets.MakeButton("QUIT", window.LeaveGame, "vg-ingame__leave", "Back to the level page.");
+            quit = Widgets.MakeButton("QUIT", window.LeaveGame, "vg-ingame__leave", "Back to the level page.");
             quit.AddToClassList("vg-stencil-bold");
             quit.focusable = false;   // the arrow keys stay with the game
             leftSide.Add(quit);
@@ -88,7 +90,7 @@ namespace Playtester.Editor
             // The board, with the end of the game on top of it.
             boardHolder = new VisualElement();
             boardHolder.AddToClassList("vg-ingame__board");
-            board = new MapView();
+            board = new MapView { Shadow = false };   // only the board, no red shadow
             boardHolder.Add(board);
             boardHolder.Add(BuildEnd());
             middle.Add(boardHolder);
@@ -110,30 +112,33 @@ namespace Playtester.Editor
             endLayer.Add(endLine);
 
             buttons = Widgets.Row("vg-ingame__buttons");
-            mainWrap = new VisualElement();
-            mainWrap.AddToClassList("vg-ingame__main-wrap");
-            var shadow = new VisualElement { pickingMode = PickingMode.Ignore };
-            shadow.AddToClassList("vg-shadow");
-            mainWrap.Add(shadow);
-            var main = new VisualElement { tooltip = "Back to the level page." };
-            main.AddToClassList("vg-ingame__main");
-            main.Add(Theme.Halftone("halftone-ink", 7));
-            mainText = Theme.Text("DONE", "vg-stencil", "vg-ingame__main-text");
-            main.Add(mainText);
-            main.RegisterCallback<ClickEvent>(e => window.LeaveGame());
-            Widgets.Pressable(main, main, mainWrap);
-            mainWrap.Add(main);
-            buttons.Add(mainWrap);
-
-            again = Widgets.MakeButton("PLAY AGAIN", Restart, "vg-ingame__again",
-                                       play.Roguelite ? "Starts the run again." : "Plays the level again.");
-            again.AddToClassList("vg-stencil-bold");
-            again.focusable = false;
-            buttons.Add(again);
+            buttons.Add(EndButton("BACK", "Back to the level page.", window.LeaveGame, "vg-ingame__main--back"));
+            buttons.Add(EndButton("PLAY AGAIN", play.Roguelite ? "Starts the run again." : "Plays the level again.",
+                                  Restart, "vg-ingame__main--again"));
             endLayer.Add(buttons);
 
             endLayer.style.display = DisplayStyle.None;
             return endLayer;
+        }
+
+        // A big button at the end: a printed block with a shadow, like the
+        // posters. BACK and PLAY AGAIN are the same kind, in their own colours.
+        VisualElement EndButton(string text, string tooltip, System.Action action, string className)
+        {
+            var wrap = new VisualElement();
+            wrap.AddToClassList("vg-ingame__main-wrap");
+            var shadow = new VisualElement { pickingMode = PickingMode.Ignore };
+            shadow.AddToClassList("vg-shadow");
+            wrap.Add(shadow);
+            var face = new VisualElement { tooltip = tooltip };
+            face.AddToClassList("vg-ingame__main");
+            face.AddToClassList(className);
+            face.Add(Theme.Halftone("halftone-ink", 7));
+            face.Add(Theme.Text(text, "vg-stencil", "vg-ingame__main-text"));
+            face.RegisterCallback<ClickEvent>(e => action());
+            Widgets.Pressable(face, face, wrap);
+            wrap.Add(face);
+            return wrap;
         }
 
         // The window is leaving the game: a level waiting to come does not.
@@ -203,6 +208,7 @@ namespace Playtester.Editor
             popups.Clear();
             board.Show(play.Game, play.Level, marks, popups);
             endLayer.style.display = DisplayStyle.None;
+            quit.style.display = DisplayStyle.Flex;
             UpdateHud();
             if (play.Over) ShowEnd();   // a level without a start tile ends at once
         }
@@ -330,8 +336,8 @@ namespace Playtester.Editor
             }
             stamp.EnableInClassList("vg-ingame__stamp--lost", !won);
             buttons.style.display = cleared ? DisplayStyle.None : DisplayStyle.Flex;
-            mainWrap.EnableInClassList("vg-ingame__main-wrap--won", won);
-            mainWrap.EnableInClassList("vg-ingame__main-wrap--lost", !won);
+            // At the end BACK is the way back, so QUIT goes away.
+            quit.style.display = cleared ? DisplayStyle.Flex : DisplayStyle.None;
 
             endLayer.style.display = DisplayStyle.Flex;
             Widgets.EnterSoftly(endLayer);

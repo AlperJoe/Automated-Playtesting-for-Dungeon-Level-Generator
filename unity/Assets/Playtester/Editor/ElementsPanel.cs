@@ -13,8 +13,7 @@
 // Pointing at an object lights it up on the map (its tiles, an arrow at the
 // tile the hero must reach, the frame for the map, the start tile for the
 // main character); its tooltip has its flavour line and its description. The
-// Goal block shows how a level is won and lost and the rules that are always
-// on.
+// Goal block shows how a level is won and how it is lost.
 //
 // Everything here is fixed by the game's programmer. What the designer
 // changes is under the posters (RulesPanel).
@@ -170,22 +169,21 @@ namespace Playtester.Editor
 
         // ── Goal ────────────────────────────────────────────────────────────
 
-        // How a level is won and lost, then the orders that are always on and
-        // belong to no object (for MiniDungeons: the hero can survive).
+        // How a level is won and how it is lost, written like the object
+        // names. The orders that are always on are not listed here: the map
+        // carries "everything reachable", and the Scout's report shows that
+        // a level can be left alive.
         static void GoalLines(GameDefinition game, VisualElement items)
         {
             foreach (Condition c in game.Goal.Win) items.Add(ConditionLine("WIN", c.Label, "vg-goal__win"));
             foreach (Condition c in game.Goal.Lose) items.Add(ConditionLine("LOSE", c.Label, "vg-goal__lose"));
-            foreach (Check c in game.Goal.Checks)
-                if (c.RuleOf.Length == 0 && !c.NeedsAgents && !RulesPanel.Switchable(c))
-                    items.Add(ConditionLine("ALWAYS", c.Help, "vg-goal__always"));
         }
 
         static VisualElement ConditionLine(string title, string text, string className)
         {
             var line = Widgets.Row("vg-goal__condition");
             line.Add(Theme.Text(title, "vg-stencil", className));
-            line.Add(Theme.Text(text, "vg-body", "vg-goal__condition-text"));
+            line.Add(Theme.Text(text.TrimEnd('.').ToUpperInvariant(), "vg-stencil-bold", "vg-goal__condition-text"));
             return line;
         }
     }

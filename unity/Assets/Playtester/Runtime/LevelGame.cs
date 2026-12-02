@@ -9,7 +9,8 @@
 // designer tested is what is played here.
 //
 // The look is the window's (Vanguard): ink, bone, blood and brass, the board
-// in a thick ink frame with a red shadow beside it, and the same two fonts
+// in a thick ink frame (no red shadow, so the board alone draws the eye while
+// playing), and the same two fonts
 // (Big Shoulders Stencil and Big Shoulders, loaded from Resources). Every
 // object is drawn from its Look, so there is no game-specific code.
 //
@@ -46,8 +47,8 @@ namespace Playtester.Runtime
         static readonly Color Brass = new Color32(0xD9, 0xA4, 0x41, 255);
         static readonly Color Blood = new Color32(0xC8, 0x35, 0x2B, 255);
 
-        // The board's frame and its red shadow, in tiles.
-        const float FrameTiles = 0.14f, ShadowTiles = 0.24f;
+        // The board's frame, in tiles.
+        const float FrameTiles = 0.14f;
 
         // Sizes in tiles, as in the window's map.
         const float ThingRadius = 0.32f, HeroRadius = 0.3f;
@@ -185,11 +186,10 @@ namespace Playtester.Runtime
             board.SetParent(transform, false);
             things = new SpriteRenderer[level.Width * level.Height];
 
-            // The red shadow and the ink frame behind the tiles, like a poster on a wall.
+            // The ink frame behind the tiles.
             int cols = x1 - x0 + 1, rows = y1 - y0 + 1;
             var middle = new Vector3((cols - 1) / 2f, -(rows - 1) / 2f, 0f);
             var size = new Vector3(cols + 2f * FrameTiles, rows + 2f * FrameTiles, 1f);
-            AddSprite("Shadow", Shape.Fill, Blood, middle + new Vector3(ShadowTiles, -ShadowTiles, 0f), 1f, -2).transform.localScale = size;
             AddSprite("Frame", Shape.Fill, InkDeep, middle, 1f, -1).transform.localScale = size;
 
             for (int y = y0; y <= y1; ++y)
@@ -341,7 +341,7 @@ namespace Playtester.Runtime
                 if (things[i] != null && i < state.Removed.Length) things[i].enabled = !state.Removed[i];
         }
 
-        // The camera fits the board, with its frame and shadow, into the space
+        // The camera fits the board, with its frame, into the space
         // right of the HUD panel and above the help band, as large as it fits.
         // It is set every frame, so resizing the Game view just works.
         void LateUpdate()
@@ -359,10 +359,10 @@ namespace Playtester.Runtime
             float areaHeight = Mathf.Max(1f, Screen.height - bottom - 2f * pad);
 
             // The board's edges in the world (one unit per tile, rows going
-            // down): the frame on every side, the shadow right and below.
+            // down), with the frame on every side.
             int cols = x1 - x0 + 1, rows = y1 - y0 + 1;
-            float left = -0.5f - FrameTiles, right = cols - 0.5f + FrameTiles + ShadowTiles;
-            float upper = 0.5f + FrameTiles, lower = -(rows - 0.5f) - FrameTiles - ShadowTiles;
+            float left = -0.5f - FrameTiles, right = cols - 0.5f + FrameTiles;
+            float upper = 0.5f + FrameTiles, lower = -(rows - 0.5f) - FrameTiles;
             float unitsPerPixel = Mathf.Max((right - left) / areaWidth, (upper - lower) / areaHeight);
 
             cam.orthographic = true;

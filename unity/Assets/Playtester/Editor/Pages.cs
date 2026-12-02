@@ -208,10 +208,12 @@ namespace Playtester.Editor
 
             var playWrap = new VisualElement();
             playWrap.AddToClassList("vg-play-wrap");
-            playWrap.Add(Shadow());
-            // A thin brass frame that grows out of PLAY and fades, every few
-            // seconds, so the next step is easy to see.
+            // Soft fog drifts out from behind PLAY, and a thin red frame grows
+            // out of it and fades, every few seconds, so the next step is easy
+            // to see.
             bool found = hasLevel && (state.Roguelite || state.Report.Passed);
+            if (found) playWrap.Add(Fog());
+            playWrap.Add(Shadow());
             if (found) playWrap.Add(Halo());
             var play = new VisualElement
             {
@@ -284,6 +286,73 @@ namespace Playtester.Editor
                 }).StartingIn(40);
             }).Every(2200);
             return halo;
+        }
+
+        // Fog behind PLAY: a few soft puffs that rise from its edges, drift
+        // aside and fade, one after another. Each puff only moves, grows and
+        // fades (USS transitions on translate, scale and opacity), so nothing
+        // is drawn again while it plays.
+        const int FogPuffs = 4;
+        const long FogCycleMs = 5200;
+
+        static VisualElement Fog()
+        {
+            var fog = new VisualElement { pickingMode = PickingMode.Ignore };
+            fog.AddToClassList("vg-fog");
+            Texture2D soft = SoftPuff();
+            for (int i = 0; i < FogPuffs; ++i)
+            {
+                var puff = new VisualElement { pickingMode = PickingMode.Ignore };
+                puff.AddToClassList("vg-fog__puff");
+                puff.AddToClassList("vg-fog__puff--" + i);
+                puff.AddToClassList(i % 2 == 0 ? "vg-fog__puff--left" : "vg-fog__puff--right");
+                puff.style.backgroundImage = new StyleBackground(soft);
+                fog.Add(puff);
+                long offset = i * FogCycleMs / FogPuffs;
+                puff.schedule.Execute(() =>
+                {
+                    puff.RemoveFromClassList("vg-fog__puff--out");
+                    puff.AddToClassList("vg-fog__puff--start");
+                    puff.schedule.Execute(() =>
+                    {
+                        puff.RemoveFromClassList("vg-fog__puff--start");
+                        puff.AddToClassList("vg-fog__puff--rise");
+                    }).StartingIn(40);
+                    puff.schedule.Execute(() =>
+                    {
+                        puff.RemoveFromClassList("vg-fog__puff--rise");
+                        puff.AddToClassList("vg-fog__puff--out");
+                    }).StartingIn(2440);
+                }).StartingIn(offset).Every(FogCycleMs);
+            }
+            return fog;
+        }
+
+        // A white disc that fades out to its edge, made once.
+        static Texture2D softPuff;
+
+        static Texture2D SoftPuff()
+        {
+            if (softPuff != null) return softPuff;
+            const int size = 64;
+            var pixels = new Color[size * size];
+            for (int y = 0; y < size; ++y)
+                for (int x = 0; x < size; ++x)
+                {
+                    float dx = (x + 0.5f) / size * 2f - 1f, dy = (y + 0.5f) / size * 2f - 1f;
+                    float d = Mathf.Clamp01(Mathf.Sqrt(dx * dx + dy * dy));
+                    float a = 1f - d;
+                    pixels[y * size + x] = new Color(1f, 1f, 1f, a * a * (3f - 2f * a));
+                }
+            softPuff = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp,
+                hideFlags = HideFlags.DontSave,
+            };
+            softPuff.SetPixels(pixels);
+            softPuff.Apply(false, true);
+            return softPuff;
         }
 
         // When no level kept every rule: a pop-up over the page with what

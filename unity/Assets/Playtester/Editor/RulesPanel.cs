@@ -6,11 +6,16 @@
 // level already on the map, so it is always clear what a change does:
 //   - the level settings of the game's objects (for MiniDungeons, how many
 //     walls a new level has);
-//   - the orders: a new level must pass each one that is on (its exit far
-//     enough, at most so many monsters the hero cannot walk around, and how
-//     the hero does with the best, average and worst case: lives, dies, or
-//     any). The tool tries level numbers one after another until a level
-//     passes them all, and the level page offers TRY AGAIN when none did.
+//   - the orders: a new level must pass each one that is on (how many steps
+//     the shortest way to the exit has, how many monsters the hero must
+//     fight, and whether the hero lives or dies, or either, when every
+//     monster hits its highest). The tool tries level numbers one after another until a
+//     level passes them all, and the level page offers TRY AGAIN when none
+//     did.
+// A rule with an "at least" and an "at most" is one range with two handles.
+// Its slider only offers values that were measured to still find a level
+// from at least 70 of 100 level numbers (Playtester.Tests --calibrate), so a
+// rule at either end of its slider still finds levels.
 // The panel is folded by default to its title, and a click unfolds the
 // cards (the posters get shorter to make room).
 // Each rule is one card: its name, one plain sentence on what it does, its
@@ -116,16 +121,31 @@ namespace Playtester.Editor
             }
             // How damage is counted is fixed for the order (like the game).
             Param random = check.Kind == CheckKind.Survival ? state.SurvivalSetting : null;
+            // An "at least" and an "at most" are one range with two handles.
+            Param low = Editable(check, "min"), high = Editable(check, "max");
+            bool range = low != null && high != null;
+            if (on && range)
+                card.Add(Widgets.RangePairLine(window, low, high, DesignerValues.CheckPath(check, low),
+                                               DesignerValues.CheckPath(check, high), "Change " + check.Label, binder));
             if (on)
                 foreach (Param p in check.Settings)
                 {
                     if (p.Id == "enabled" || p == random || !p.Visible || !p.Editable) continue;
+                    if (range && (p == low || p == high)) continue;
                     string undoName = "Change " + check.Label + " " + p.Label;
                     string path = DesignerValues.CheckPath(check, p);
                     if (p.Type == ParamType.Choice && p.Options.Count <= 3) card.Add(ChoiceRow(window, p, path, undoName));
                     else card.Add(Widgets.ParamLine(window, p, path, undoName, binder));
                 }
             return card;
+        }
+
+        // The check's number setting with this id, when the designer can change it.
+        static Param Editable(Check check, string id)
+        {
+            foreach (Param p in check.Settings)
+                if (p.Id == id && p.Type == ParamType.Number && p.Visible && p.Editable) return p;
+            return null;
         }
 
         // A small choice on one line: its name on the left, its options as
