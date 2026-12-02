@@ -166,8 +166,10 @@ namespace Playtester.Editor
             Binder binder = window.PanelBinder;
             ObjectDef o = state.Game.Objects[index];
             bool open = state.Open.Contains(o.Id);
-            List<VisualElement> lines = ValueLines(window, o);
-            bool hasDetails = lines.Count > 0 || !string.IsNullOrEmpty(o.Description);
+            // Only an open row builds its lines, so closed rows add nothing to
+            // the binder.
+            List<VisualElement> lines = open ? ValueLines(window, o) : null;
+            bool hasDetails = !string.IsNullOrEmpty(o.Description) || HasValues(state.Game, o);
 
             var row = new VisualElement();
             row.AddToClassList("vg-object");
@@ -219,6 +221,16 @@ namespace Playtester.Editor
                 row.Add(details);
             }
             return row;
+        }
+
+        static bool HasValues(GameDefinition game, ObjectDef o)
+        {
+            foreach (List<Param> list in new[] { o.Properties, o.Placement })
+                foreach (Param p in list)
+                    if (p.Visible) return true;
+            foreach (Check c in game.Goal.Checks)
+                if (c.RuleOf == o.Id) return true;
+            return false;
         }
 
         // The badge: the object's picture on a small tilted plate, like the
