@@ -5,11 +5,12 @@
 // hero, the level's seed rolls the dice, and a Roguelite run goes through
 // its levels with the stats carried from one to the next.
 //
-// The screen has three bands. The HUD at the top shows the game and the
-// level, the hero's stats, the turn, and in Roguelite "LEVEL 3 OF 10". The
-// map (MapView) is in the middle: the hero slides from tile to tile, a taken
-// thing pops away, and "-8 HP" rises from the tile. A line of keys is at the
-// bottom. When the play-through ends, a big stamp says how it went (WON,
+// The map (MapView) is in the middle: the hero slides from tile to tile, a
+// taken thing pops away, and "-8 HP" rises from the tile. The board is
+// square, so the HUD uses the space beside it: on the left the game, the
+// level's name and, large, which level it is (in Roguelite "3 OF 10"); on
+// the right the hero's stats with HP as a bar, the turn, and QUIT. A line of
+// keys is at the bottom. When the play-through ends, a big stamp says how it went (WON,
 // DIED, RUN COMPLETE, RUN OVER) and two buttons follow: DONE, green after a
 // win and red after a loss, and PLAY AGAIN. Esc or QUIT goes back to the
 // level page at any time.
@@ -58,23 +59,23 @@ namespace Playtester.Editor
             this.holder = holder;
             holder.Clear();
 
-            // The HUD band.
-            var hud = Widgets.Row("vg-ingame__hud");
-            var names = new VisualElement();
-            names.AddToClassList("vg-ingame__names");
-            names.Add(Theme.Text(play.Game.Name.ToUpperInvariant(), "vg-stencil-bold", "vg-ingame__game-name"));
+            // The board is square, so the space beside it holds the HUD: the
+            // game and the level on the left, the stats and QUIT on the right.
+            var middle = Widgets.Row("vg-ingame__middle");
+
+            var leftSide = new VisualElement();
+            leftSide.AddToClassList("vg-ingame__side");
+            leftSide.AddToClassList("vg-ingame__side--left");
+            leftSide.Add(Theme.Text(play.Game.Name.ToUpperInvariant(), "vg-stencil-bold", "vg-ingame__game-name"));
             levelName = Theme.Text("", "vg-stencil", "vg-ingame__level-name");
-            names.Add(levelName);
-            hud.Add(names);
-            levelTag = Theme.Text("", "vg-stencil-bold", "vg-ingame__tag");
-            hud.Add(levelTag);
-            stats = Widgets.Row("vg-ingame__stats");
-            hud.Add(stats);
-            Button quit = Widgets.MakeButton("QUIT", window.LeaveGame, "vg-ingame__leave", "Back to the level page.");
-            quit.AddToClassList("vg-stencil-bold");
-            quit.focusable = false;   // the arrow keys stay with the game
-            hud.Add(quit);
-            holder.Add(hud);
+            leftSide.Add(levelName);
+            var floor = new VisualElement();
+            floor.AddToClassList("vg-ingame__floor");
+            floor.Add(Theme.Text("LEVEL", "vg-heavy", "vg-ingame__floor-label"));
+            levelTag = Theme.Text("", "vg-stencil", "vg-ingame__floor-value");
+            floor.Add(levelTag);
+            leftSide.Add(floor);
+            middle.Add(leftSide);
 
             // The board, with the end of the game on top of it.
             boardHolder = new VisualElement();
@@ -82,7 +83,21 @@ namespace Playtester.Editor
             board = new MapView();
             boardHolder.Add(board);
             boardHolder.Add(BuildEnd());
-            holder.Add(boardHolder);
+            middle.Add(boardHolder);
+
+            var rightSide = new VisualElement();
+            rightSide.AddToClassList("vg-ingame__side");
+            rightSide.AddToClassList("vg-ingame__side--right");
+            stats = new VisualElement();
+            stats.AddToClassList("vg-ingame__stats");
+            rightSide.Add(stats);
+            rightSide.Add(Widgets.Spacer());
+            Button quit = Widgets.MakeButton("QUIT", window.LeaveGame, "vg-ingame__leave", "Back to the level page.");
+            quit.AddToClassList("vg-stencil-bold");
+            quit.focusable = false;   // the arrow keys stay with the game
+            rightSide.Add(quit);
+            middle.Add(rightSide);
+            holder.Add(middle);
 
             holder.Add(Theme.Text("Arrow keys or W, A, S, D move.   R restarts.   Esc quits.", null, "vg-ingame__help"));
 
@@ -239,8 +254,10 @@ namespace Playtester.Editor
         void UpdateHud()
         {
             levelName.text = LevelNames.For(play.Seed).ToUpperInvariant();
-            levelTag.text = "LEVEL " + (play.LevelIndex + 1) + " OF " + play.LevelCount;
-            levelTag.style.display = play.Roguelite ? DisplayStyle.Flex : DisplayStyle.None;
+            // In a run, which level of how many: the main thing to show. One
+            // level shows its number, the one that makes it again.
+            levelTag.text = play.Roguelite ? (play.LevelIndex + 1) + " OF " + play.LevelCount : "#" + play.Seed;
+            levelTag.EnableInClassList("vg-ingame__floor-value--small", !play.Roguelite);
 
             // The stats with a bar (HP and its maximum) first, then the
             // others, then the turn.
@@ -255,10 +272,12 @@ namespace Playtester.Editor
                     int max = game.StatIndex(stat.MaxStat);
                     bool hasBar = max >= 0 && max < state.Stats.Count;
                     if (hasBar != (pass == 0)) continue;
-                    var item = Widgets.Row("vg-ingame__stat");
+                    var item = new VisualElement();
+                    item.AddToClassList("vg-ingame__stat");
                     item.Add(Theme.Text(stat.Label.ToUpperInvariant(), "vg-heavy", "vg-ingame__stat-name"));
                     if (hasBar)
                     {
+                        item.Add(Theme.Text(state.Stats[i] + " / " + state.Stats[max], "vg-stencil", "vg-ingame__stat-value"));
                         float f = state.Stats[max] > 0 ? Mathf.Clamp01((float)state.Stats[i] / state.Stats[max]) : 0f;
                         var bar = new VisualElement();
                         bar.AddToClassList("vg-ingame__bar");
@@ -268,7 +287,6 @@ namespace Playtester.Editor
                         fill.style.backgroundColor = f > 0.5f ? Theme.Alive : f > 0.25f ? Theme.Brass : Theme.Blood;
                         bar.Add(fill);
                         item.Add(bar);
-                        item.Add(Theme.Text(state.Stats[i] + " / " + state.Stats[max], "vg-stencil", "vg-ingame__stat-value"));
                     }
                     else
                     {
@@ -276,7 +294,8 @@ namespace Playtester.Editor
                     }
                     stats.Add(item);
                 }
-            var turn = Widgets.Row("vg-ingame__stat");
+            var turn = new VisualElement();
+            turn.AddToClassList("vg-ingame__stat");
             turn.Add(Theme.Text("TURN", "vg-heavy", "vg-ingame__stat-name"));
             turn.Add(Theme.Text(state.Turn.ToString(), "vg-stencil", "vg-ingame__stat-value"));
             stats.Add(turn);
