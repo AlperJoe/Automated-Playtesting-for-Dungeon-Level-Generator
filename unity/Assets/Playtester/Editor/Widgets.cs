@@ -88,6 +88,71 @@ namespace Playtester.Editor
         }
     }
 
+    // A tiny picture of the level on the map, for an object that has no tiles
+    // of its own (the map itself). Each tile is one small square in its
+    // object's colour, inside the same ink frame and red shadow as the map.
+    // With no level yet it shows an empty grid. It draws the level it finds
+    // when it repaints, so MarkDirtyRepaint() is enough after a new level.
+    public class MiniMapIcon : VisualElement
+    {
+        readonly ToolState state;
+
+        public MiniMapIcon(ToolState state, float size)
+        {
+            this.state = state;
+            style.width = size;
+            style.height = size;
+            style.flexShrink = 0;
+            pickingMode = PickingMode.Ignore;
+            generateVisualContent += Draw;
+        }
+
+        void Draw(MeshGenerationContext ctx)
+        {
+            Rect r = contentRect;
+            if (r.width <= 0 || r.height <= 0) return;
+            Painter2D p = ctx.painter2D;
+            GameDefinition game = state.Game;
+            Level level = state.HasLevel ? state.Report.Level : null;
+            int cols = level != null ? level.Width : 6, rows = level != null ? level.Height : 6;
+            const float frame = 1.5f, shadow = 2.5f;
+            float cell = Mathf.Max(1f, Mathf.Floor(Mathf.Min((r.width - 2 * frame - shadow) / cols,
+                                                              (r.height - 2 * frame - shadow) / rows)));
+            float w = cell * cols, h = cell * rows;
+            var a = new Vector2(Mathf.Floor(r.x + (r.width - w - shadow) * 0.5f), Mathf.Floor(r.y + (r.height - h - shadow) * 0.5f));
+            Fill(p, a + new Vector2(shadow - frame, shadow - frame), a + new Vector2(w + shadow + frame, h + shadow + frame), Theme.Blood);
+            Fill(p, a - new Vector2(frame, frame), a + new Vector2(w + frame, h + frame), Theme.InkDeep);
+            for (int y = 0; y < rows; ++y)
+                for (int x = 0; x < cols; ++x)
+                {
+                    Color c = new Color32(0x36, 0x3E, 0x54, 255);   // an empty grid: floor-coloured tiles
+                    if (level != null)
+                    {
+                        int i = level.Cell(x, y);
+                        int t = level.Thing[i], g = level.Ground[i];
+                        if (t >= 0) c = MapView.ColorOf(game.Objects[t].Look.Color);
+                        else if (g >= 0) c = MapView.ColorOf(game.Objects[g].Look.Color);
+                        else continue;
+                    }
+                    else if ((x + y) % 2 == 0) continue;
+                    var tile = a + new Vector2(x * cell, y * cell);
+                    Fill(p, tile, tile + new Vector2(cell, cell), c);
+                }
+        }
+
+        static void Fill(Painter2D p, Vector2 a, Vector2 b, Color color)
+        {
+            p.fillColor = color;
+            p.BeginPath();
+            p.MoveTo(a);
+            p.LineTo(new Vector2(b.x, a.y));
+            p.LineTo(b);
+            p.LineTo(new Vector2(a.x, b.y));
+            p.ClosePath();
+            p.Fill();
+        }
+    }
+
     // A small padlock: the mark of a game rule, a value the programmer fixed.
     public class LockIcon : VisualElement
     {

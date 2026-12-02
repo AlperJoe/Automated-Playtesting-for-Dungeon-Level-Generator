@@ -1,13 +1,15 @@
 // Part 5 in Unity, the GAME ELEMENTS tab: the five parts the tool describes
 // every game with (environment, main character, threat, supplement, goal).
 //
-// Each part is a large card with its emblem and one line made from the game
-// definition ("Monster ×8 (damage 5 to 14)"). A click opens the card in
+// Each part is a large card with its emblem and one line in the game's own
+// voice ("Stone walls, a way in and a way out."). A click opens the card in
 // place, one at a time, and the other cards fold to slim rows, so the panel
-// fits without scrolling. An open card lists the part's objects. A row shows
+// fits without scrolling. An open card lists the part's objects, and the first
+// object's values are open at once. A row shows
 // the object's icon, its name and its flavour line (one short line in the
 // game's own voice); a click on the row opens its values, one setting to a
-// line. Pointing at a row lights the object up on the map.
+// line. Pointing at a row lights the object up on the map: its tiles, an
+// arrow at the tile the hero must reach, or the whole frame for the map.
 //
 // The values come in two kinds, and the card keeps them apart. Level
 // settings are what the designer changes (how many walls). Game rules are
@@ -112,12 +114,13 @@ namespace Playtester.Editor
             return card;
         }
 
-        // One line about a part, made from the definition, for example
-        // "Floor, Wall ×54 to 76, Entrance, Exit" or "Monster ×8 (damage 5 to 14)".
+        // One line about a part: the game's own line for it (PartLines), or
+        // else the names of the part's objects ("Floor, Wall, Entrance, Exit").
         // Objects that are not on the map (like the map itself) are left out,
         // except the main character.
         public static string CardLine(GameDefinition game, Category cat)
         {
+            if (game.PartLines.TryGetValue(cat, out string own) && !string.IsNullOrEmpty(own)) return own;
             if (cat == Category.Goal)
             {
                 string text = "";
@@ -129,32 +132,25 @@ namespace Playtester.Editor
             {
                 if (o.Category != cat) continue;
                 if (o.Layer == Layer.None && cat != Category.MainCharacter) continue;
-                string part = o.Name;
-                Param count = FirstNumber(o.Placement);
-                if (count != null)
-                {
-                    if (count.Type == ParamType.Amount && count.Random) part += " ×" + count.Lo + " to " + count.Hi;
-                    else if (count.Value != 1) part += " ×" + count.Value;
-                }
-                Param first = FirstNumber(o.Properties);
-                if (first != null) part += " (" + LowerFirst(first.Label) + " " + Widgets.ValueText(first) + ")";
-                parts.Add(part);
+                parts.Add(o.Name);
             }
             return parts.Count > 0 ? string.Join(", ", parts) : "Nothing in this game.";
         }
 
-        static Param FirstNumber(List<Param> list)
+        // The first object of a part that has something to open (values or a
+        // description), or null. The Goal part has no objects.
+        public static string FirstObjectId(GameDefinition game, Category cat)
         {
-            foreach (Param p in list)
-                if (p.Visible && (p.Type == ParamType.Number || p.Type == ParamType.Amount)) return p;
+            if (cat == Category.Goal) return null;
+            foreach (ObjectDef o in game.Objects)
+            {
+                if (o.Category != cat) continue;
+                if (!string.IsNullOrEmpty(o.Description)) return o.Id;
+                foreach (List<Param> list in new[] { o.Properties, o.Placement })
+                    foreach (Param p in list)
+                        if (p.Visible) return o.Id;
+            }
             return null;
-        }
-
-        // "Start HP" becomes "start HP": only the first letter, so short names stay right.
-        static string LowerFirst(string s)
-        {
-            if (string.IsNullOrEmpty(s)) return s;
-            return char.ToLowerInvariant(s[0]) + s.Substring(1);
         }
 
         // How many parts have at least one value the designer can change.
@@ -245,9 +241,16 @@ namespace Playtester.Editor
             }
             row.Add(hit);
             if (o.Layer != Layer.None || o.Category == Category.MainCharacter)
+            {
                 hit.Add(new IconElement(state.Game.Id, o.Look, 30f));
+            }
             else
-                hit.Add(new VisualElement { style = { width = 30, flexShrink = 0 } });
+            {
+                // An object with no tiles (the map itself) shows the level in small.
+                var mini = new MiniMapIcon(state, 30f);
+                binder.Add(mini.MarkDirtyRepaint);
+                hit.Add(mini);
+            }
 
             var texts = new VisualElement();
             texts.AddToClassList("vg-object__texts");

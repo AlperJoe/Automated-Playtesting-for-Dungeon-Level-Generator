@@ -17,6 +17,10 @@ namespace Playtester.Core
         public string Name = "";
         public string Description = "";
         public string Tagline = "";       // one short line for the game's card on the start screen; empty uses Description
+        // One short line in the game's own voice for each part (environment,
+        // main character, threat, supplement, goal), shown under the part's
+        // title. A part without a line shows the names of its objects.
+        public Dictionary<Category, string> PartLines = new Dictionary<Category, string>();
 
         public List<ObjectDef> Objects = new List<ObjectDef>();
         public List<Stat> Stats = new List<Stat>();

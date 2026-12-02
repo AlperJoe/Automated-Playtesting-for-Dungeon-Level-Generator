@@ -16,9 +16,14 @@
 // above it, and a marks layer above that draws the path dots and the outlines
 // of a pointed-at object and of tiles a check found.
 //
+// The walls, the floor and the hero's plate follow Runtime/TileStyle.cs, the
+// same rules the game in the Game view uses, so both look the same.
+//
 // On top of the level it can show marks: tiles a check found (red outlines),
-// a measured path (a ring on its first tile and one dot for each step), an object the designer points at (its tiles light
-// up and pulse), a hero that slides from tile to tile, things that pop away
+// a measured path (a ring on its first tile and one dot for each step), an
+// object the designer points at (its tiles light up and pulse; the tile the
+// hero must reach also gets an arrow with WAY OUT; the map itself lights the
+// whole frame), a hero on its plate that slides from tile to tile, things that pop away
 // when they are taken, and short texts that rise from a tile and fade
 // ("-8 HP"). The level page uses the first three; the game inside the window
 // (GameScreen) uses the rest. Pointing at a thing shows its name in a small
@@ -27,6 +32,7 @@
 
 using System.Collections.Generic;
 using Playtester.Core;
+using Playtester.Runtime;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -48,6 +54,8 @@ namespace Playtester.Editor
         public List<int> Bad = new List<int>();    // tiles of a failed check, outlined in red
         public List<int> Path = new List<int>();   // a measured path, drawn as small dots
         public int Highlight = -1;                 // an object whose tiles light up, or -1
+        public bool Arrow;                         // an arrow points at the lit tiles ("WAY OUT")
+        public bool FrameGlow;                     // the whole map's frame lights up
         public int Hero = -1;                      // a hero drawn on this tile, or -1
         public int HeroFrom = -1;                  // the tile the hero slides from, or -1
         public double HeroMoved;                   // when the slide started, in editor seconds
@@ -65,13 +73,13 @@ namespace Playtester.Editor
 
     public class MapView : VisualElement
     {
-        static readonly Color Grid = new Color32(42, 48, 66, 255);
+        static readonly Color Grid = TileStyle.GridLine;
         static readonly Color Bad = new Color32(229, 83, 75, 255);
         static readonly Color PathDot = new Color32(237, 227, 207, 255);
         static readonly Color PathInk = new Color32(18, 16, 22, 230);   // the dark edge that keeps a dot readable on a picture
-        static readonly Color HeroRing = new Color32(237, 227, 207, 255);
+        static readonly Color HeroRing = new Color32(237, 227, 207, 255);   // the outline of a pointed-at object
         static readonly Color Dim = new Color32(18, 16, 22, 150);
-        static readonly Color Dots = new Color32(18, 16, 22, 90);
+        static readonly Color Dots = TileStyle.Dots;
         static readonly Color Misprint = new Color32(237, 227, 207, 90);   // the pale copy beside each thing
         static readonly Color EdgeOfDarkTile = new Color32(107, 113, 132, 190);
         const double PopupSeconds = 1.1;
@@ -93,6 +101,7 @@ namespace Playtester.Editor
         readonly VisualElement nameTag;       // the name and the flavour line, beside the tile
         readonly Label nameLabel;
         readonly Label flavorLabel;
+        readonly Label arrowLabel;            // "WAY OUT" beside the arrow
         readonly IVisualElementScheduledItem animation;
 
         // The layout of the last frame: where tile (x0, y0) starts and how big a tile is.
@@ -138,10 +147,22 @@ namespace Playtester.Editor
             flavorLabel.AddToClassList("vg-thing-name__flavor");
             nameTag.Add(flavorLabel);
             nameLayer.Add(nameTag);
+            arrowLabel = new Label("WAY OUT") { pickingMode = PickingMode.Ignore };
+            arrowLabel.AddToClassList("vg-stencil-bold");
+            arrowLabel.AddToClassList("vg-map__arrow-label");
+            if (Theme.StencilBold != null)
+                arrowLabel.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromFont(Theme.StencilBold));
+            arrowLabel.style.position = Position.Absolute;
+            arrowLabel.style.display = DisplayStyle.None;
+            nameLayer.Add(arrowLabel);
             Add(nameLayer);
 
             // The pictures are elements, so they move when the map's size changes.
-            RegisterCallback<GeometryChangedEvent>(e => LayoutIcons());
+            RegisterCallback<GeometryChangedEvent>(e =>
+            {
+                LayoutIcons();
+                PlaceArrowLabel();
+            });
             RegisterCallback<PointerMoveEvent>(e => ShowNameAt(e.localPosition));
             RegisterCallback<PointerLeaveEvent>(e => nameTag.style.display = DisplayStyle.None);
 
@@ -172,6 +193,7 @@ namespace Playtester.Editor
             MarkDirtyRepaint();
             marksLayer.MarkDirtyRepaint();
             LayoutIcons();
+            PlaceArrowLabel();
             UpdatePopups();
             if (Animating()) animation.Resume();
         }
@@ -180,7 +202,7 @@ namespace Playtester.Editor
 
         bool Animating()
         {
-            if (marks.Highlight >= 0) return true;
+            if (marks.Highlight >= 0 || marks.FrameGlow) return true;
             if (Sliding) return true;
             foreach (Vanish v in marks.Vanishing)
                 if (Now - v.Start < VanishSeconds) return true;
@@ -196,6 +218,7 @@ namespace Playtester.Editor
             MarkDirtyRepaint();
             marksLayer.MarkDirtyRepaint();
             LayoutIcons();
+            PlaceArrowLabel();
             UpdatePopups();
             if (!Animating()) animation.Pause();
         }
@@ -360,7 +383,7 @@ namespace Playtester.Editor
             {
                 Vector2 c = HeroCentre();
                 Look look = HeroLook();
-                Circle(p, c, cell * 0.42f, HeroRing);
+                Badge(p, c, cell * TileStyle.BadgeShare);
                 if (Picture(look) == null) DrawPrintedIcon(p, look, c, cell * 0.3f, 1f);
             }
         }
@@ -373,9 +396,19 @@ namespace Playtester.Editor
             if (!ComputeLayout()) return;
             Painter2D p = ctx.painter2D;
             DrawPath(p);
+            float pulse = 0.65f + 0.35f * Mathf.Sin((float)Now * 5f);
+            if (marks.FrameGlow)
+            {
+                // Pointing at the map itself lights its whole frame.
+                int cols = x1 - x0 + 1, rows = y1 - y0 + 1;
+                float frame = Mathf.Max(3f, cell * FrameShare);
+                float width = Mathf.Max(2f, frame * 0.6f);
+                Vector2 a = origin - new Vector2(frame - width * 0.5f, frame - width * 0.5f);
+                Vector2 b = origin + new Vector2(cell * cols, cell * rows) + new Vector2(frame - width * 0.5f, frame - width * 0.5f);
+                StrokeRect(p, a, b, Palette.WithAlpha(Theme.Brass, pulse), width);
+            }
             if (marks.Highlight >= 0)
             {
-                float pulse = 0.65f + 0.35f * Mathf.Sin((float)Now * 5f);
                 for (int y = y0; y <= y1; ++y)
                     for (int x = x0; x <= x1; ++x)
                     {
@@ -387,6 +420,8 @@ namespace Playtester.Editor
                         StrokeRect(p, a + new Vector2(1.5f, 1.5f), a + new Vector2(cell - 1.5f, cell - 1.5f),
                                    Palette.WithAlpha(HeroRing, pulse), Mathf.Max(1.5f, cell * 0.06f));
                     }
+                int arrowTile = ArrowTile();
+                if (arrowTile >= 0) DrawArrow(p, arrowTile);
             }
             foreach (int i in marks.Bad)
             {
@@ -394,6 +429,83 @@ namespace Playtester.Editor
                 Vector2 a = TileMin(i);
                 StrokeRect(p, a + Vector2.one, a + new Vector2(cell - 1, cell - 1), Bad, Mathf.Max(2f, cell * 0.08f));
             }
+        }
+
+        // The tile the arrow points at: the first lit tile, when the marks ask
+        // for an arrow. -1 otherwise.
+        int ArrowTile()
+        {
+            if (!marks.Arrow || marks.Highlight < 0) return -1;
+            for (int y = y0; y <= y1; ++y)
+                for (int x = x0; x <= x1; ++x)
+                {
+                    int i = level.Cell(x, y);
+                    if (level.Ground[i] == marks.Highlight || (level.Thing[i] == marks.Highlight && !IsRemoved(i))) return i;
+                }
+            return -1;
+        }
+
+        // Where the arrow is: it comes from above, or from below when the
+        // tile is on the top rows, and it bobs a little. `dir` is -1 when its
+        // tail is above the tip.
+        void ArrowPlace(int tile, out float cx, out float tipY, out float dir, out float length)
+        {
+            Vector2 a = TileMin(tile);
+            cx = a.x + cell * 0.5f;
+            bool fromAbove = tile / level.Width - y0 >= 2;
+            dir = fromAbove ? -1f : 1f;
+            length = cell * 1.1f;
+            float bob = Mathf.Sin((float)Now * 5f) * cell * 0.08f;
+            tipY = (fromAbove ? a.y - cell * 0.08f : a.y + cell * 1.08f) + bob;
+        }
+
+        // A brass arrow pointing at a tile ("WAY OUT" sits at its tail).
+        void DrawArrow(Painter2D p, int tile)
+        {
+            ArrowPlace(tile, out float cx, out float tipY, out float dir, out float length);
+            float headLength = cell * 0.42f, headHalf = cell * 0.34f, shaftHalf = cell * 0.12f;
+            Vector2 P(float x, float along) => new Vector2(cx + x, tipY + dir * along);
+            Vector2[] points =
+            {
+                P(0f, 0f), P(-headHalf, headLength), P(-shaftHalf, headLength), P(-shaftHalf, length),
+                P(shaftHalf, length), P(shaftHalf, headLength), P(headHalf, headLength),
+            };
+            Polygon(p, Theme.Brass, points);
+            p.strokeColor = Theme.InkDeep;
+            p.lineWidth = Mathf.Max(2f, cell * 0.06f);
+            p.BeginPath();
+            p.MoveTo(points[0]);
+            for (int k = 1; k < points.Length; ++k) p.LineTo(points[k]);
+            p.ClosePath();
+            p.Stroke();
+        }
+
+        // Moves "WAY OUT" to the arrow's tail, or hides it.
+        void PlaceArrowLabel()
+        {
+            int tile = ComputeLayout() ? ArrowTile() : -1;
+            if (tile < 0)
+            {
+                arrowLabel.style.display = DisplayStyle.None;
+                return;
+            }
+            ArrowPlace(tile, out float cx, out float tipY, out float dir, out float length);
+            arrowLabel.style.display = DisplayStyle.Flex;
+            arrowLabel.style.left = cx;
+            arrowLabel.style.top = tipY + dir * (length + 2f);
+            arrowLabel.style.translate = new Translate(Length.Percent(-50), Length.Percent(dir < 0 ? -100 : 0));
+        }
+
+        // The plate the hero stands on: a tilted square like the emblem plates.
+        public static void Badge(Painter2D p, Vector2 c, float size)
+        {
+            float turn = TileStyle.BadgeTurn * Mathf.Deg2Rad, half = size * 0.5f;
+            float cos = Mathf.Cos(turn), sin = Mathf.Sin(turn);
+            Vector2 Corner(float x, float y) => c + new Vector2(x * cos - y * sin, x * sin + y * cos);
+            Vector2[] edge = { Corner(-half, -half), Corner(half, -half), Corner(half, half), Corner(-half, half) };
+            Polygon(p, TileStyle.BadgeEdge, edge);
+            float inner = half - Mathf.Max(1.5f, size * TileStyle.BadgeEdgeShare);
+            Polygon(p, TileStyle.BadgeFill, Corner(-inner, -inner), Corner(inner, -inner), Corner(inner, inner), Corner(-inner, inner));
         }
 
         // The path: a small ring on the tile it starts from, and one dot on
@@ -540,14 +652,12 @@ namespace Playtester.Editor
         // Diagonal lines across a wall tile: the drawing sign for solid matter.
         void HatchTile(Painter2D p, Vector2 a, Color tile)
         {
-            // The lines are a little lighter than a dark wall, or a little
-            // darker than a light one, so they work for any game's colours.
-            float light = tile.r * 0.3f + tile.g * 0.59f + tile.b * 0.11f;
-            Color hatch = light < 0.5f ? Color.Lerp(tile, Theme.Bone, 0.09f) : Color.Lerp(tile, Theme.Ink, 0.15f);
-            float w = Mathf.Max(1f, cell * 0.05f);
-            for (int k = 1; k <= 7; ++k)
+            // The same lines as the game's wall tiles (TileStyle).
+            Color hatch = TileStyle.HatchColor(tile);
+            float w = Mathf.Max(1f, cell * TileStyle.HatchWidth);
+            for (int k = 1; k <= TileStyle.HatchLines; ++k)
             {
-                float s = cell * k * 0.25f;   // the line x + y = s, in the tile
+                float s = cell * k * TileStyle.HatchStep;   // the line x + y = s, in the tile
                 Vector2 from = s <= cell ? new Vector2(a.x, a.y + s) : new Vector2(a.x + s - cell, a.y + cell);
                 Vector2 to = s <= cell ? new Vector2(a.x + s, a.y) : new Vector2(a.x + cell, a.y + s - cell);
                 Line(p, from, to, hatch, w);
@@ -557,10 +667,11 @@ namespace Playtester.Editor
         // Halftone dots on a floor tile.
         void DotTile(Painter2D p, Vector2 a)
         {
-            float r = Mathf.Max(0.7f, cell * 0.035f);
-            for (int dy = 0; dy < 3; ++dy)
-                for (int dx = 0; dx < 3; ++dx)
-                    SmallDot(p, new Vector2(a.x + cell * (dx + 0.5f) / 3f, a.y + cell * (dy + 0.5f) / 3f), r, Dots);
+            int n = TileStyle.DotsPerSide;
+            float r = Mathf.Max(0.7f, cell * TileStyle.DotRadius);
+            for (int dy = 0; dy < n; ++dy)
+                for (int dx = 0; dx < n; ++dx)
+                    SmallDot(p, new Vector2(a.x + cell * (dx + 0.5f) / n, a.y + cell * (dy + 0.5f) / n), r, Dots);
         }
 
         // A thing on the map: a pale copy a little to the side, then the

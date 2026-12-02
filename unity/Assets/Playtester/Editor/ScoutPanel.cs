@@ -100,7 +100,8 @@ namespace Playtester.Editor
 
             var texts = new VisualElement();
             texts.AddToClassList("vg-scout__texts");
-            texts.Add(Theme.Text("THE SCOUT", "vg-stencil", "vg-scout__name"));
+            // Two lines, so the name fits beside the portrait.
+            texts.Add(Theme.Text("ALBERT\nTHE SCOUT", "vg-stencil", "vg-scout__name"));
             texts.Add(Theme.Text("Goes in first.\nComes back with the truth.", null, "vg-scout__motto"));
             Verdict v = VerdictOf(state);
             if (v == Verdict.Survived || v == Verdict.Died)
