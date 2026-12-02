@@ -1,7 +1,7 @@
 // Part 5 in Unity, the GAME RULES tab: the five parts the tool describes
 // every game with (environment, main character, threat, supplement, goal).
-// It tells what the game is. What the designer changes is in LEVEL FILTERS,
-// beside the map (FiltersPanel).
+// It tells what the game is. What the designer changes, the rules for new
+// levels, is under the posters on the expedition page (RulesPanel).
 //
 // Each part is a large card with its emblem and one line in the game's own
 // voice ("Stone walls, a way in and a way out."). A click opens the card in
@@ -10,7 +10,7 @@
 // object is open at once. A row shows the object's badge (its picture on a
 // small tilted plate), its name and its flavour line; an open object shows
 // its badge and name larger in the middle, its description, its rules with a
-// lock, and its values that are set in LEVEL FILTERS. Pointing at a row lights
+// lock, and its values that are set as rules for new levels. Pointing at a row lights
 // the object up on the map: its tiles, an arrow at the tile the hero must
 // reach, or the whole frame for the map.
 //
@@ -210,7 +210,7 @@ namespace Playtester.Editor
             hit.Add(texts);
 
             // The values: the description, then the game's rules and the values
-            // that are set in LEVEL FILTERS.
+            // that are set as rules for new levels.
             if (open)
             {
                 var details = new VisualElement();
@@ -269,11 +269,11 @@ namespace Playtester.Editor
                 foreach (Param p in list)
                 {
                     if (!p.Visible) continue;
-                    if (p.Editable) filters.Add(Widgets.InfoLine(p, "Set in LEVEL FILTERS, beside the map.", window.PanelBinder));
+                    if (p.Editable) filters.Add(Widgets.InfoLine(p, "A rule for new levels, set under the posters (NEW EXPEDITION).", window.PanelBinder));
                     else rules.Add(Widgets.RuleLine(p));
                 }
             foreach (Check c in game.Goal.Checks)
-                if (c.RuleOf == o.Id && !FiltersPanel.Switchable(c)) rules.Add(CheckRuleLine(c));
+                if (c.RuleOf == o.Id && !RulesPanel.Switchable(c)) rules.Add(CheckRuleLine(c));
 
             var lines = new List<VisualElement>();
             if (rules.Count > 0)
@@ -285,7 +285,7 @@ namespace Playtester.Editor
             }
             if (filters.Count > 0)
             {
-                lines.Add(Theme.Text("IN LEVEL FILTERS", "vg-heavy", "vg-group-title"));
+                lines.Add(Theme.Text("RULE FOR NEW LEVELS", "vg-heavy", "vg-group-title"));
                 lines.AddRange(filters);
             }
             return lines;
@@ -313,9 +313,9 @@ namespace Playtester.Editor
             foreach (Condition c in game.Goal.Win) body.Add(ConditionLine("WIN", c, "vg-goal__win"));
             foreach (Condition c in game.Goal.Lose) body.Add(ConditionLine("LOSE", c, "vg-goal__lose"));
             foreach (Check c in game.Goal.Checks)
-                if (c.RuleOf.Length == 0 && !c.NeedsAgents && !FiltersPanel.Switchable(c)) body.Add(CheckRuleLine(c));
+                if (c.RuleOf.Length == 0 && !c.NeedsAgents && !RulesPanel.Switchable(c)) body.Add(CheckRuleLine(c));
 
-            body.Add(Theme.Text("What every new level must have is set in LEVEL FILTERS, beside the map.",
+            body.Add(Theme.Text("What every new level must have is set in RULES FOR EVERY NEW LEVEL, under the posters.",
                                 "vg-body", "vg-goal__note"));
         }
 

@@ -98,7 +98,7 @@ namespace Playtester.Core.Games
                 Placement =
                 {
                     Bound(AmountRange("count", "Walls", 54, 76, 0, 200,
-                                      "The paper levels have 54 to 76 walls."),
+                                      "How many walls a new level has. The paper levels have 54 to 76."),
                           "walls"),
                 },
             };
@@ -251,7 +251,7 @@ namespace Playtester.Core.Games
             {
                 Id = "distance",
                 Label = "Shortest way to exit",
-                Help = "The shortest way is at least this long.",   // 14 to 34 steps in the paper levels
+                Help = "A new level's exit is at least this many steps from the entrance.",   // 14 to 34 in the paper levels
                 Hint = "Lower the minimum, or change the walls.",
                 Kind = CheckKind.Distance,
                 Settings =
@@ -265,7 +265,7 @@ namespace Playtester.Core.Games
             {
                 Id = "threats_on_way",
                 Label = "Monsters on the way",
-                Help = "Monsters the hero cannot avoid on the way.",   // 0 to 4 in the paper levels
+                Help = "A new level has this many monsters the hero cannot walk around.",   // 0 to 4 in the paper levels
                 Hint = "Widen the range, or change the walls.",
                 Kind = CheckKind.ThreatsOnWay,
                 Settings =
@@ -280,7 +280,7 @@ namespace Playtester.Core.Games
             {
                 Id = "survival",
                 Label = "Hero can survive to the exit",
-                Help = "The hero can reach the exit alive.",   // the solver tries every way, with potions
+                Help = "A new level can be left alive, with damage rolled like the game.",   // the solver tries every way, with potions
                 Hint = "Change the walls.",
                 Kind = CheckKind.Survival,
                 Settings =

@@ -388,9 +388,10 @@ namespace Playtester.Editor
         // `path` is where the value lives (DesignerValues), `undoName` what
         // Edit > Undo calls this change.
         // `binder` is the one that keeps it up to date: the left panel's by
-        // default, the level page's for a line on that page.
+        // default, the page's for a line on a page. `hideName` leaves out the
+        // name, for a card whose title already says it.
         public static VisualElement ParamLine(PlaytesterWindow window, Param p, string path, string undoName,
-                                              Binder binder = null)
+                                              Binder binder = null, bool hideName = false)
         {
             if (!p.Visible)
             {
@@ -409,7 +410,7 @@ namespace Playtester.Editor
             top.Add(ChangedMarker(() => state.IsChanged(path, p), binder));
             var name = Text(p.Label, "vg-set__name");
             name.tooltip = p.Help;
-            top.Add(name);
+            if (!hideName) top.Add(name);
             Action settle = AfterSettling(window, undoName);
             void ChangeNow() => window.ValueChanged(undoName, false);
 

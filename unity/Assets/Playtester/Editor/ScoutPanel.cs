@@ -3,11 +3,12 @@
 //
 // The Scout is the one who goes in first. The solver walks every way through
 // the level and the Scout reports what it found: a stamp (SURVIVED or DIED),
-// the main stat at the goal with a bar ("HP AT EXIT"), and the steps of the
-// Scout's way (SCOUT'S WAY), the safest way it found; pointing at it shows
-// that way on the map.
+// the main stat at the goal with a bar ("HP AT EXIT"), and the steps of his
+// way (ALBERT'S WAY), the safest way he found; pointing at it shows that way
+// on the map. These numbers come right under the stamp and flash when they
+// change, so a change is seen at once.
 //
-// Above the numbers is how he counts random amounts, for MiniDungeons the
+// Under the numbers is how he counts random amounts, for MiniDungeons the
 // monster damage: RANDOM (each monster rolled once, like the game), BEST
 // CASE, AVERAGE CASE and WORST CASE, each with the number a monster hits.
 // It is a way of looking at the level on the map: picking one never makes a
@@ -80,9 +81,10 @@ namespace Playtester.Editor
                 report.Add(Theme.Text("Choose an expedition on the right.", null, "vg-scout__waiting"));
                 return;
             }
+            // The answer first, right under the stamp; then how it was counted.
+            report.Add(Numbers(window));
             VisualElement damage = Damage(window);
             if (damage != null) report.Add(damage);
-            report.Add(Numbers(window));
             if (state.Roguelite && state.Run != null) report.Add(Chain(window));
         }
 
@@ -294,23 +296,36 @@ namespace Playtester.Editor
                 row.Add(box);
             }
 
-            // The Scout's way is the safest way, so it can be longer than the
+            // Albert's way is the safest way, so it can be longer than the
             // shortest way. Pointing at the box shows it on the map.
-            var stepsBox = NumberBox("SCOUT'S WAY", alive ? steps.ToString(CultureInfo.InvariantCulture) : "–",
+            var stepsBox = NumberBox("ALBERT'S WAY", alive ? steps.ToString(CultureInfo.InvariantCulture) : "–",
                                      alive ? "steps" : null);
             if (!alive)
                 stepsBox.Add(Theme.Text(!known ? (state.Roguelite ? "Never got this far" : "Not measured")
                                                : "No way out alive", null, "vg-number__sub"));
             else
             {
-                stepsBox.tooltip = "Point here to see the Scout's way on the map.";
+                stepsBox.tooltip = "Point here to see Albert's way on the map.";
                 stepsBox.AddToClassList("vg-number--hover");
                 stepsBox.RegisterCallback<PointerEnterEvent>(e => window.SetHoverCheck(ToolState.ScoutPath));
                 stepsBox.RegisterCallback<PointerLeaveEvent>(e => window.SetHoverCheck(""));
             }
             row.Add(stepsBox);
+
+            // A flash when the answer is new: the boxes light up brass and
+            // fade back, so the designer sees that something changed.
+            string shown = known + "|" + alive + "|" + left + "|" + steps + "|" + state.ScoutMode + "|" + state.Seed;
+            if (shownNumbers.Length > 0 && shown != shownNumbers)
+            {
+                row.AddToClassList("vg-numbers--changed");
+                row.schedule.Execute(() => row.RemoveFromClassList("vg-numbers--changed")).StartingIn(60);
+            }
+            shownNumbers = shown;
             return row;
         }
+
+        // The numbers on screen now, so a new answer flashes and the same one stays still.
+        static string shownNumbers = "";
 
         // A title over a big number, with a small unit after the number ("28 steps").
         static VisualElement NumberBox(string title, string value, string unit = null)

@@ -115,6 +115,10 @@ namespace Playtester.Editor
                 // A close-up, like a photo of the game: the part of the level
                 // with the most kinds of things, the hero's start first.
                 var map = new MapView { pickingMode = PickingMode.Ignore };
+                // The preview centres its child, so the map needs its own size
+                // (a centred element without one is 0 wide and draws nothing).
+                map.style.width = Length.Percent(100);
+                map.style.height = Length.Percent(100);
                 BestCrop(game, level, CropWidth, CropHeight, out map.CropX, out map.CropY);
                 map.CropWidth = CropWidth;
                 map.CropHeight = CropHeight;

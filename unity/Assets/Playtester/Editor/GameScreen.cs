@@ -5,12 +5,12 @@
 // hero, the level's seed rolls the dice, and a Roguelite run goes through
 // its levels with the stats carried from one to the next.
 //
-// The map (MapView) is in the middle: the hero slides from tile to tile, a
-// taken thing pops away, and "-8 HP" rises from the tile. The board is
-// square, so the HUD uses the space beside it: on the left the game, the
-// level's name and, large, which level it is (in Roguelite "3 OF 10"); on
-// the right the hero's stats with HP as a bar, the turn, and QUIT. A line of
-// keys is at the bottom. When the play-through ends, a big stamp says how it went (WON,
+// The map (MapView) fills the screen right of the HUD: the hero slides from
+// tile to tile, a taken thing pops away, and "-8 HP" rises from the tile.
+// The board is square, so the HUD is one column on its left: the game, the
+// level's name and, large, which level it is (in Roguelite "3 OF 10"), then
+// the hero's stats with HP as a bar, the turn, and QUIT at the bottom. A
+// line of keys is at the bottom of the screen. When the play-through ends, a big stamp says how it went (WON,
 // DIED, RUN COMPLETE, RUN OVER) and two buttons follow: DONE, green after a
 // win and red after a loss, and PLAY AGAIN. Esc or QUIT goes back to the
 // level page at any time.
@@ -59,8 +59,8 @@ namespace Playtester.Editor
             this.holder = holder;
             holder.Clear();
 
-            // The board is square, so the space beside it holds the HUD: the
-            // game and the level on the left, the stats and QUIT on the right.
+            // The board is square, so the HUD is one column on its left: the
+            // game, the level, the stats and QUIT. The board gets all the rest.
             var middle = Widgets.Row("vg-ingame__middle");
 
             var leftSide = new VisualElement();
@@ -75,6 +75,14 @@ namespace Playtester.Editor
             levelTag = Theme.Text("", "vg-stencil", "vg-ingame__floor-value");
             floor.Add(levelTag);
             leftSide.Add(floor);
+            stats = new VisualElement();
+            stats.AddToClassList("vg-ingame__stats");
+            leftSide.Add(stats);
+            leftSide.Add(Widgets.Spacer());
+            Button quit = Widgets.MakeButton("QUIT", window.LeaveGame, "vg-ingame__leave", "Back to the level page.");
+            quit.AddToClassList("vg-stencil-bold");
+            quit.focusable = false;   // the arrow keys stay with the game
+            leftSide.Add(quit);
             middle.Add(leftSide);
 
             // The board, with the end of the game on top of it.
@@ -84,19 +92,6 @@ namespace Playtester.Editor
             boardHolder.Add(board);
             boardHolder.Add(BuildEnd());
             middle.Add(boardHolder);
-
-            var rightSide = new VisualElement();
-            rightSide.AddToClassList("vg-ingame__side");
-            rightSide.AddToClassList("vg-ingame__side--right");
-            stats = new VisualElement();
-            stats.AddToClassList("vg-ingame__stats");
-            rightSide.Add(stats);
-            rightSide.Add(Widgets.Spacer());
-            Button quit = Widgets.MakeButton("QUIT", window.LeaveGame, "vg-ingame__leave", "Back to the level page.");
-            quit.AddToClassList("vg-stencil-bold");
-            quit.focusable = false;   // the arrow keys stay with the game
-            rightSide.Add(quit);
-            middle.Add(rightSide);
             holder.Add(middle);
 
             holder.Add(Theme.Text("Arrow keys or W, A, S, D move.   R restarts.   Esc quits.", null, "vg-ingame__help"));
