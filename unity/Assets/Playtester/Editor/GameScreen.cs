@@ -234,7 +234,7 @@ namespace Playtester.Editor
                     popups.Add(new Popup
                     {
                         Cell = e.Cell,
-                        Text = (e.Change > 0 ? "+" : "") + e.Change + " " + play.Game.Stats[e.Stat].Label,
+                        Text = (e.Change > 0 ? "+" : "") + e.Change + " " + play.Game.Stats[e.Stat].LabelFor(e.Change),
                         Color = e.Change < 0 ? Hurt : Theme.Alive,
                         Start = now,
                     });

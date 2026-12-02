@@ -229,7 +229,7 @@ namespace Playtester.Core.Games
             {
                 new Stat("hp", "HP", "hero", "hp", "max_hp"),
                 new Stat("max_hp", "Max HP", "hero", "max_hp", ""),
-                new Stat("treasures", "Treasures", "", "", ""),
+                new Stat("treasures", "Treasures", "", "", "") { One = "Treasure" },
             };
 
             // ── Goal ────────────────────────────────────────────────────────

@@ -155,6 +155,10 @@ namespace Playtester.Core
         public string StartObject = "";   // object whose property gives the start value
         public string StartParam = "";    // that property's id; empty means start at 0
         public string MaxStat = "";       // another stat that is this stat's upper limit
+        public string One = "";           // the label for an amount of one ("Treasure"), when it differs
+
+        // The label for an amount: "+1 Treasure", "+2 Treasures".
+        public string LabelFor(int amount) => (amount == 1 || amount == -1) && One.Length > 0 ? One : Label;
 
         public Stat() { }
 

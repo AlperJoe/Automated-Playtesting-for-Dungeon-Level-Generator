@@ -229,27 +229,6 @@ namespace Playtester.Editor
             return "";
         }
 
-        // One line for the readout beside the map: "28 steps, 31 HP left."
-        public static string ShortLine(ToolState state)
-        {
-            SolverResult s = state.Roguelite ? state.CurrentRunLevel?.Solve : state.ScoutSolve;
-            if (s == null || !s.Ran) return state.Roguelite ? "The Scout never gets to this floor." : "Not measured.";
-            if (!s.Survivable) return "No way out alive.";
-            int main = Solver.MainStat(state.Game, out _);
-            string hp = main >= 0 ? ", " + s.StatLeft + " " + state.Game.Stats[main].Label + " left" : "";
-            return s.Steps + " steps" + hp + ".";
-        }
-
-        // The name of the chosen way of counting, for example "Worst case".
-        public static string ModeLabel(ToolState state)
-        {
-            Param setting = state.SurvivalSetting;
-            int i = Mathf.Clamp(state.ScoutMode, 0, Checks.SurvivalModes.Length - 1);
-            string name = setting != null && i < setting.Options.Count ? setting.Options[i] : ModeName(Checks.SurvivalModes[i]);
-            string title = setting != null ? setting.Label : "Random amounts";
-            return title + ": " + name;
-        }
-
         // ── HP at the goal, and the steps ───────────────────────────────────
 
         static VisualElement Numbers(PlaytesterWindow window)

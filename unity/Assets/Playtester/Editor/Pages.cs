@@ -7,13 +7,12 @@
 // level: the poster rises (the window waits for it), and page 2 opens with
 // the same poster as its banner, landing from below.
 //
-// Page 2, the level: the banner, the level's name and number ("THE DROWNED
-// VAULT #42"; the same number always gives the same level), the map, a huge
-// red PLAY that plays the level inside the window (GameScreen), a small PLAY
-// IN UNITY for Unity's Game view, and NEW EXPEDITION, back to page 1. In
-// Roguelite a row of floors picks which level of the run the map shows. The
-// G key makes another level; the number's tooltip says that the same number
-// gives the same level.
+// Page 2, the level: a small badge with the expedition, the level's name
+// and number ("THE DROWNED VAULT #42"; the same number always gives the same
+// level), and on the right a red PLAY that plays the level inside the window
+// (GameScreen), PLAY IN UNITY for Unity's Game view, and BACK to page 1. The
+// map gets all the space under them. In Roguelite a row of floors picks
+// which level of the run the map shows. The G key makes another level.
 //
 // The posters' pictures and the halftone dots are drawn for this project
 // (Editor/Art). The words are the tool's; numbers come from the game.
@@ -23,6 +22,7 @@
 // (Widgets.Pressable).
 
 using Playtester.Core;
+using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace Playtester.Editor
@@ -71,7 +71,16 @@ namespace Playtester.Editor
             var page = new VisualElement();
             page.AddToClassList("vg-page");
             page.AddToClassList("vg-page--expedition");
-            page.Add(Heading("CHOOSE YOUR EXPEDITION", "vg-heading"));
+            // The heading, and on the right the game's name with the way back
+            // to all games.
+            var headRow = Widgets.Row("vg-expedition__head");
+            headRow.Add(Heading("CHOOSE YOUR EXPEDITION", "vg-heading"));
+            headRow.Add(Widgets.Spacer());
+            headRow.Add(Theme.Text(state.Game.Name.ToUpperInvariant(), "vg-stencil", "vg-expedition__game"));
+            var allGames = Widgets.MakeButton("ALL GAMES", window.ShowStart, "vg-back", "Back to the list of games.");
+            allGames.AddToClassList("vg-heavy");
+            headRow.Add(allGames);
+            page.Add(headRow);
 
             string problems = state.Problems(out string unused);
             if (problems.Length > 0) page.Add(Theme.Text(problems, null, "vg-problem"));
@@ -134,24 +143,24 @@ namespace Playtester.Editor
             page.AddToClassList("vg-page");
             page.AddToClassList("vg-page--level");
 
-            // The banner, the name and the number.
+            // The top row: a small badge with the expedition, the level's
+            // name and number on the left; PLAY, PLAY IN UNITY and BACK on
+            // the right. The map gets all the space under it.
             var top = Widgets.Row("vg-level__top");
-            var banner = new VisualElement { pickingMode = PickingMode.Ignore };
-            banner.AddToClassList("vg-banner");
-            banner.AddToClassList(state.Roguelite ? "vg-banner--run" : "vg-banner--solo");
-            banner.Add(Theme.Halftone(state.Roguelite ? "halftone-red" : "halftone-ink", 7));
-            banner.Add(Theme.Text(state.Roguelite ? "ROGUELITE" : "ONE LEVEL", "vg-stencil", "vg-banner__text"));
+            var naming = new VisualElement();
+            naming.AddToClassList("vg-level__naming");
+            var badge = new VisualElement { pickingMode = PickingMode.Ignore };
+            badge.AddToClassList("vg-banner");
+            badge.AddToClassList(state.Roguelite ? "vg-banner--run" : "vg-banner--solo");
+            badge.Add(Theme.Text(state.Roguelite ? "ROGUELITE" : "ONE LEVEL", "vg-stencil", "vg-banner__text"));
             if (bannerEnters)
             {
                 // It starts a little low and see-through, and the class going
                 // away lets the transition in Vanguard.uss bring it up.
-                banner.AddToClassList("vg-banner--entering");
-                banner.schedule.Execute(() => banner.RemoveFromClassList("vg-banner--entering")).StartingIn(16);
+                badge.AddToClassList("vg-banner--entering");
+                badge.schedule.Execute(() => badge.RemoveFromClassList("vg-banner--entering")).StartingIn(16);
             }
-            top.Add(banner);
-
-            var naming = new VisualElement();
-            naming.AddToClassList("vg-level__naming");
+            naming.Add(badge);
             var name = Theme.Text(LevelName(state), "vg-stencil", "vg-level__name");
             binder.Add(() => name.text = LevelName(state));
             naming.Add(name);
@@ -168,46 +177,9 @@ namespace Playtester.Editor
             numberRow.Add(number);
             naming.Add(numberRow);
             top.Add(naming);
-            page.Add(top);
+            top.Add(Widgets.Spacer());
 
-            string warnings;
-            string problems = state.Problems(out warnings);
-            if (!string.IsNullOrEmpty(warnings)) page.Add(Theme.Text(warnings.TrimEnd('\n'), null, "vg-warning"));
-
-            // When no number up to the try limit made a level that keeps the
-            // rules, the last try is shown, with a line that says so.
-            if (!state.Report.Level.Empty && !state.Report.Passed && !state.Roguelite)
-            {
-                var broke = Theme.Text("No level kept every rule in " + state.Report.TryLimit +
-                                       " tries, so this one breaks one. Loosen the rules under NEW EXPEDITION.",
-                                       "vg-body", "vg-rules-warning");
-                string why = "";
-                foreach (CheckFailures f in state.Report.Failures)
-                    why = Widgets.JoinLines(why, f.Label + " failed " + f.Count + " times. " + f.Hint);
-                broke.tooltip = why;
-                page.Add(broke);
-            }
-
-            // The map, and the column with PLAY.
-            var body = Widgets.Row("vg-level__body");
-            var holder = new VisualElement();
-            holder.AddToClassList("vg-map-holder");
-            MapView map = null;
-            if (state.Report.Level.Empty)
-            {
-                holder.Add(Theme.Text(problems.Length > 0 ? problems : "No level yet.", null, "vg-problem"));
-            }
-            else
-            {
-                map = new MapView();
-                holder.Add(map);
-            }
-            body.Add(holder);
-
-            var side = new VisualElement();
-            side.AddToClassList("vg-level__side");
-            if (state.Roguelite && state.Run != null) side.Add(Floors(window));
-
+            var actions = Widgets.Row("vg-level__actions");
             var playWrap = new VisualElement();
             playWrap.AddToClassList("vg-play-wrap");
             playWrap.Add(Shadow());
@@ -222,59 +194,83 @@ namespace Playtester.Editor
             play.SetEnabled(!state.Report.Level.Empty);
             Widgets.Pressable(play, play, playWrap);
             playWrap.Add(play);
-            side.Add(playWrap);
+            actions.Add(playWrap);
 
-            var unity = Widgets.MakeButton("PLAY IN UNITY", window.Play, "vg-play-unity",
-                                           "Plays it in Unity's Game view.");
-            unity.AddToClassList("vg-stencil-bold");
+            var side = new VisualElement();
+            side.AddToClassList("vg-level__side-buttons");
+            var unity = new Button(window.Play) { tooltip = "Plays it in Unity's Game view." };
+            unity.AddToClassList("vg-play-unity");
+            Texture unityIcon = UnityIcon();
+            if (unityIcon != null)
+            {
+                var icon = new VisualElement { pickingMode = PickingMode.Ignore };
+                icon.AddToClassList("vg-play-unity__icon");
+                icon.style.backgroundImage = new StyleBackground(unityIcon as Texture2D);
+                unity.Add(icon);
+            }
+            unity.Add(Theme.Text("PLAY IN UNITY", "vg-stencil-bold", "vg-play-unity__text"));
             unity.SetEnabled(!state.Report.Level.Empty);
             side.Add(unity);
-
-            var back = Widgets.MakeButton("NEW EXPEDITION", window.BackToGenerate, "vg-back-big",
-                                          "Back to the rules for new levels and to choosing ONE LEVEL or ROGUELITE.");
+            var back = Widgets.MakeButton("BACK", window.BackToGenerate, "vg-back-big",
+                                          "Back to the expeditions and the rules for new levels.");
             back.AddToClassList("vg-stencil-bold");
             side.Add(back);
-            if (!state.Report.Level.Empty) side.Add(ScoutReadout(window));
-            body.Add(side);
-            page.Add(body);
+            actions.Add(side);
+            top.Add(actions);
+            page.Add(top);
+
+            string warnings;
+            string problems = state.Problems(out warnings);
+            if (!string.IsNullOrEmpty(warnings)) page.Add(Theme.Text(warnings.TrimEnd('\n'), null, "vg-warning"));
+
+            // When no number up to the try limit made a level that keeps the
+            // rules, the last try is shown, with a line that says so.
+            if (!state.Report.Level.Empty && !state.Report.Passed && !state.Roguelite)
+            {
+                var broke = Theme.Text("No level kept every rule in " + state.Report.TryLimit +
+                                       " tries, so this one breaks one. Loosen the rules under BACK.",
+                                       "vg-body", "vg-rules-warning");
+                string why = "";
+                foreach (CheckFailures f in state.Report.Failures)
+                    why = Widgets.JoinLines(why, f.Label + " failed " + f.Count + " times. " + f.Hint);
+                broke.tooltip = why;
+                page.Add(broke);
+            }
+
+            // Roguelite: the floors of the run in one row.
+            if (state.Roguelite && state.Run != null) page.Add(Floors(window));
+
+            // The map, with all the space that is left.
+            var holder = new VisualElement();
+            holder.AddToClassList("vg-map-holder");
+            MapView map = null;
+            if (state.Report.Level.Empty)
+            {
+                holder.Add(Theme.Text(problems.Length > 0 ? problems : "No level yet.", null, "vg-problem"));
+            }
+            else
+            {
+                map = new MapView();
+                holder.Add(map);
+            }
+            page.Add(holder);
             right.Add(page);
-            // After a poster rose, the landing banner is the entrance; a fade
+            // After a poster rose, the landing badge is the entrance; a fade
             // on top would make the change take longer than 0.3 s.
             if (window.PageEnters && !bannerEnters) Widgets.EnterSoftly(page);
             return map;
         }
 
-        // The Scout's answer in short, beside the map, so it shows whatever
-        // tab is open: the verdict, the HP at the goal and the steps, counted
-        // with the monster damage chosen on THE SCOUT. A click opens that tab.
-        static VisualElement ScoutReadout(PlaytesterWindow window)
+        // Unity's own logo from the editor's icons, for PLAY IN UNITY, or
+        // null when this editor does not have it.
+        static Texture UnityIcon()
         {
-            ToolState state = window.State;
-            var card = new VisualElement { tooltip = "Albert's report. Click to open THE SCOUT." };
-            card.AddToClassList("vg-readout");
-            card.RegisterCallback<ClickEvent>(e => window.SetTab(LeftTab.Scout));
-            card.RegisterCallback<PointerEnterEvent>(e => window.SetHoverCheck(ToolState.ScoutPath));
-            card.RegisterCallback<PointerLeaveEvent>(e => window.SetHoverCheck(""));
-            Widgets.Pressable(card);
-
-            var verdict = Theme.Text("", "vg-stencil", "vg-readout__verdict");
-            var line = Theme.Text("", "vg-body", "vg-readout__line");
-            var how = Theme.Text("", "vg-heavy", "vg-readout__how");
-            card.Add(Theme.Text("ALBERT'S REPORT", "vg-heavy", "vg-readout__title"));
-            card.Add(verdict);
-            card.Add(line);
-            card.Add(how);
-            void Show()
+            foreach (string name in new[] { "d_UnityLogo", "UnityLogo" })
             {
-                ScoutPanel.Verdict v = ScoutPanel.VerdictOf(state);
-                verdict.text = v == ScoutPanel.Verdict.Survived ? "SURVIVED" : v == ScoutPanel.Verdict.Died ? "DIED" : "NO REPORT";
-                verdict.EnableInClassList("vg-readout__verdict--died", v == ScoutPanel.Verdict.Died);
-                line.text = ScoutPanel.ShortLine(state);
-                how.text = ScoutPanel.ModeLabel(state).ToUpperInvariant();
+                Texture t = UnityEditor.EditorGUIUtility.FindTexture(name);
+                if (t != null) return t;
             }
-            Show();
-            window.PageBinder.Add(Show);
-            return card;
+            return null;
         }
 
         // "THE DROWNED VAULT": a name made from the number that made the level,

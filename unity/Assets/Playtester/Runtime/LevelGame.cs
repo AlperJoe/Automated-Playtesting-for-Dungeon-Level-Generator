@@ -330,7 +330,7 @@ namespace Playtester.Runtime
                     floating.Add(new FloatingText
                     {
                         World = TileCentre(e.Cell),
-                        Text = (e.Change > 0 ? "+" : "") + e.Change + " " + game.Stats[e.Stat].Label,
+                        Text = (e.Change > 0 ? "+" : "") + e.Change + " " + game.Stats[e.Stat].LabelFor(e.Change),
                         Color = e.Change < 0 ? Blood : Good,
                         Start = Time.time,
                     });
