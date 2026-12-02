@@ -38,6 +38,13 @@ The Unity version of the tool is Vanguard, a window inside the Unity editor. It 
 2. In Unity Hub, choose Projects, then Add, then "Add project from disk", and pick the `unity` folder of this repository.
 3. Open the project and choose Tools > Vanguard.
 
+On a Mac:
+
+1. Install the build tools once: `xcode-select --install`, then `brew install cmake`.
+2. Clone the repository with its submodule: `git clone --recurse-submodules -b unity-tool https://github.com/AlperJoe/automated-playtesting-for-dungeon-level-generator.git`
+3. Close Unity, then run `./build.sh` in the repository folder. It builds `libls_bridge.dylib` for Apple silicon and Intel Macs and copies it into `unity/Assets/Plugins/macOS`. It builds only the bridge, so it needs no other downloads.
+4. Install Unity 6.3 LTS (6000.3.29f1) in Unity Hub, add the `unity` folder as a project, open it and choose Tools > Vanguard.
+
 Using the window:
 
 - It fills the Unity window when it opens. A floating window takes the place of the Unity window, and a docked window is maximized (Shift+Space on its tab gives the other windows back).

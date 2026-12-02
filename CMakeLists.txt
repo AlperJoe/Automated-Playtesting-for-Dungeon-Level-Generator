@@ -9,6 +9,11 @@ if(NOT CMAKE_CONFIGURATION_TYPES AND NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE RelWithDebInfo CACHE STRING "Build type" FORCE)
 endif()
 
+# BRIDGE_ONLY builds only the LevelScript bridge for Unity (build.sh uses it).
+# It skips SDL, ImGui, the C++ tool and the tests, so nothing is downloaded.
+option(BRIDGE_ONLY "Build only the ls_bridge library for Unity" OFF)
+
+if(NOT BRIDGE_ONLY)
 include(FetchContent)
 
 # ── SDL3: window, input and the renderer ImGui draws with ─────────────────────
@@ -44,6 +49,7 @@ target_include_directories(imgui_lib PUBLIC
     ${imgui_SOURCE_DIR}/backends
 )
 target_link_libraries(imgui_lib PUBLIC SDL3::SDL3-static)
+endif()
 
 # ── LevelScript: Bojan's generator, from the submodule (pinned commit) ────────
 add_subdirectory(external/levelscript/src)   # defines ls_lib
@@ -61,6 +67,7 @@ function(tool_warnings target)
     endif()
 endfunction()
 
+if(NOT BRIDGE_ONLY)
 # ── tool_core: everything except the UI ───────────────────────────────────────
 # It does not link ImGui or SDL, so core code cannot use them. This keeps the
 # core free of screen code, and only the UI has to be rewritten for Unity.
@@ -109,6 +116,7 @@ target_compile_definitions(tool_tests PRIVATE
     GOLDEN_DIR="${CMAKE_SOURCE_DIR}/tests/golden"
     LEVEL_DIR="${CMAKE_SOURCE_DIR}/levels")
 tool_warnings(tool_tests)
+endif()
 
 # ── ls_bridge: LevelScript as a shared library, for Unity ─────────────────────
 # A plain C interface (src/bridge/ls_bridge.h) that C# can call. It knows
@@ -122,6 +130,7 @@ set_target_properties(ls_bridge PROPERTIES
     VISIBILITY_INLINES_HIDDEN ON)
 tool_warnings(ls_bridge)
 
+if(NOT BRIDGE_ONLY)
 # ── bridge_tests: the bridge gives the same levels as the C++ tool ────────────
 add_executable(bridge_tests
     tests/bridge_tests.cpp
@@ -134,3 +143,4 @@ tool_warnings(bridge_tests)
 enable_testing()
 add_test(NAME tool_tests COMMAND tool_tests)
 add_test(NAME bridge_tests COMMAND bridge_tests)
+endif()
