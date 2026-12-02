@@ -764,8 +764,17 @@ namespace Playtester.Editor
                 if (game.KeyDown(e.keyCode)) e.StopPropagation();
                 return;
             }
-            if (State == null || onStartScreen || State.Page != ToolPage.Level) return;
-            if (e.keyCode != KeyCode.G || InTextField(e.target as VisualElement)) return;
+            if (State == null || onStartScreen || InTextField(e.target as VisualElement)) return;
+            // Esc steps back: from the level to the expeditions, and from
+            // there to all games.
+            if (e.keyCode == KeyCode.Escape)
+            {
+                e.StopPropagation();
+                if (State.Page == ToolPage.Level) BackToGenerate();
+                else ShowStart();
+                return;
+            }
+            if (State.Page != ToolPage.Level || e.keyCode != KeyCode.G) return;
             e.StopPropagation();
             if (generateKeyDown) return;   // the key repeats while held; one press, one level
             generateKeyDown = true;

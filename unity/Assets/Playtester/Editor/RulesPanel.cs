@@ -11,8 +11,8 @@
 //     the hero does with the best, average and worst case: lives, dies, or
 //     any). The tool tries level numbers one after another until a level
 //     passes them all, and the level page offers TRY AGAIN when none did.
-// The panel is folded by default: one line says which rules are on, and a
-// click unfolds the cards (the posters get shorter to make room).
+// The panel is folded by default to its title, and a click unfolds the
+// cards (the posters get shorter to make room).
 // Each rule is one card: its name, one plain sentence on what it does, its
 // switch, and its value. Rules the programmer keeps always on are listed with
 // the game (GAME RULES tab), and how many numbers to try is left to the game.
@@ -38,19 +38,13 @@ namespace Playtester.Editor
             block.AddToClassList("vg-rules");
             if (state.RulesOpen) block.AddToClassList("vg-rules--open");
 
-            // The head folds and unfolds the rules. Folded, it says which
-            // rules are on, so the posters keep their room.
+            // The head folds and unfolds the rules; folded, the posters keep
+            // their room.
             var head = Widgets.Row("vg-rules__head");
             head.tooltip = state.RulesOpen ? "Fold the rules." : "Open the rules for new levels.";
             head.RegisterCallback<ClickEvent>(e => window.ToggleRules());
             Widgets.Pressable(head);
-            var texts = new VisualElement();
-            texts.AddToClassList("vg-rules__texts");
-            texts.Add(Theme.Text("RULES FOR EVERY NEW LEVEL", "vg-stencil", "vg-rules__title"));
-            var summary = Theme.Text(Summary(game), "vg-body", "vg-rules__summary");
-            binder.Add(() => summary.text = Summary(game));
-            texts.Add(summary);
-            head.Add(texts);
+            head.Add(Theme.Text("RULES FOR EVERY NEW LEVEL", "vg-stencil", "vg-rules__title"));
             head.Add(Widgets.Spacer());
             if (state.RulesOpen)
             {
@@ -76,28 +70,6 @@ namespace Playtester.Editor
                 if (!check.NeedsAgents && Switchable(check)) cards.Add(OrderCard(window, check));
             block.Add(cards);
             return block;
-        }
-
-        // Folded, one line: the rules that are on, or that none is.
-        static string Summary(GameDefinition game)
-        {
-            var on = new List<string>();
-            foreach (Check c in game.Goal.Checks)
-                if (!c.NeedsAgents && Switchable(c) && IsOn(c)) on.Add(c.Label);
-            return on.Count == 0 ? "No rules on. Every level the generator makes is kept."
-                                 : "On: " + string.Join(", ", on) + ".";
-        }
-
-        // A check with an ON switch is on when it is switched on; a check
-        // without one (Monster cases) is on when any of its choices is not
-        // its first ("Any").
-        static bool IsOn(Check c)
-        {
-            foreach (Param p in c.Settings)
-                if (p.Id == "enabled") return p.Value != 0;
-            foreach (Param p in c.Settings)
-                if (p.Type == ParamType.Choice && p.Value != 0) return true;
-            return false;
         }
 
         // True when the designer can switch the check on and off.
