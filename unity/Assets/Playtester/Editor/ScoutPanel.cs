@@ -39,6 +39,8 @@ namespace Playtester.Editor
         public static Verdict VerdictOf(ToolState state)
         {
             if (!state.HasLevel) return Verdict.Waiting;
+            // No level kept the rules: there is nothing to report on.
+            if (!state.Roguelite && !state.Report.Passed) return Verdict.Waiting;
             if (state.Roguelite && state.Run != null) return state.Run.Survivable ? Verdict.Survived : Verdict.Died;
             SolverResult s = state.ScoutSolve;
             if (s == null || !s.Ran) return Verdict.NoCheck;
@@ -79,6 +81,11 @@ namespace Playtester.Editor
             if (!state.HasLevel)
             {
                 report.Add(Theme.Text("Choose an expedition on the right.", null, "vg-scout__waiting"));
+                return;
+            }
+            if (!state.Roguelite && !state.Report.Passed)
+            {
+                report.Add(Theme.Text("No level kept the rules, so there is nothing to walk.", null, "vg-scout__waiting"));
                 return;
             }
             // The answer first, right under the stamp; then how it was counted.
