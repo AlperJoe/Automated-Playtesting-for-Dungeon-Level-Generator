@@ -171,8 +171,9 @@ namespace Playtester.Editor
             string problems = state.Problems(out warnings);
             if (!string.IsNullOrEmpty(warnings)) page.Add(Theme.Text(warnings.TrimEnd('\n'), null, "vg-warning"));
 
-            // The map, and the column with PLAY.
+            // The level filters, the map, and the column with PLAY.
             var body = Widgets.Row("vg-level__body");
+            body.Add(FiltersPanel.Build(window));
             var holder = new VisualElement();
             holder.AddToClassList("vg-map-holder");
             MapView map = null;
@@ -217,6 +218,7 @@ namespace Playtester.Editor
                                           "Back to choosing ONE LEVEL or ROGUELITE.");
             back.AddToClassList("vg-stencil-bold");
             side.Add(back);
+            if (!state.Report.Level.Empty) side.Add(ScoutReadout(window));
             body.Add(side);
             page.Add(body);
             right.Add(page);
@@ -224,6 +226,39 @@ namespace Playtester.Editor
             // on top would make the change take longer than 0.3 s.
             if (window.PageEnters && !bannerEnters) Widgets.EnterSoftly(page);
             return map;
+        }
+
+        // The Scout's answer in short, beside the map, so it shows whatever
+        // tab is open: the verdict, the HP at the goal and the steps, counted
+        // with the monster damage chosen on THE SCOUT. A click opens that tab.
+        static VisualElement ScoutReadout(PlaytesterWindow window)
+        {
+            ToolState state = window.State;
+            var card = new VisualElement { tooltip = "Albert's report. Click to open THE SCOUT." };
+            card.AddToClassList("vg-readout");
+            card.RegisterCallback<ClickEvent>(e => window.SetTab(LeftTab.Scout));
+            card.RegisterCallback<PointerEnterEvent>(e => window.SetHoverCheck(ToolState.ScoutPath));
+            card.RegisterCallback<PointerLeaveEvent>(e => window.SetHoverCheck(""));
+            Widgets.Pressable(card);
+
+            var verdict = Theme.Text("", "vg-stencil", "vg-readout__verdict");
+            var line = Theme.Text("", "vg-body", "vg-readout__line");
+            var how = Theme.Text("", "vg-heavy", "vg-readout__how");
+            card.Add(Theme.Text("ALBERT'S REPORT", "vg-heavy", "vg-readout__title"));
+            card.Add(verdict);
+            card.Add(line);
+            card.Add(how);
+            void Show()
+            {
+                ScoutPanel.Verdict v = ScoutPanel.VerdictOf(state);
+                verdict.text = v == ScoutPanel.Verdict.Survived ? "SURVIVED" : v == ScoutPanel.Verdict.Died ? "DIED" : "NO REPORT";
+                verdict.EnableInClassList("vg-readout__verdict--died", v == ScoutPanel.Verdict.Died);
+                line.text = ScoutPanel.ShortLine(state);
+                how.text = ScoutPanel.ModeLabel(state).ToUpperInvariant();
+            }
+            Show();
+            window.PageBinder.Add(Show);
+            return card;
         }
 
         // "THE DROWNED VAULT": a name made from the number that made the level,

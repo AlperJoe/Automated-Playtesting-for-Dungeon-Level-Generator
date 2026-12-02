@@ -52,8 +52,21 @@ namespace Playtester.Editor
         public string BridgeProblem = "";
 
         // What the pointer is on, so the map can answer. HoverCheck is a
-        // check's id, or RunPath for the way through the run's level.
-        public const string RunPath = "@run";
+        // check's id, or ScoutPath for the Scout's way through the level on the
+        // map (in Roguelite, through this floor with the HP carried in).
+        public const string ScoutPath = "@scout";
+
+        // How the Scout counts random amounts (monster damage) when he walks
+        // the level: an index into Checks.SurvivalModes (random, best case,
+        // average case, worst case). It is a way of looking at the level, so
+        // changing it never makes a new level.
+        public int ScoutMode;
+        public RandomMode ScoutRandomMode => Checks.SurvivalModes[Mathf.Clamp(ScoutMode, 0, Checks.SurvivalModes.Length - 1)];
+
+        // One Level: the Scout's walk through the level on the map, counted
+        // with ScoutMode. Null when there is no level. (Roguelite keeps each
+        // floor's walk in its RunLevel.)
+        public SolverResult ScoutSolve;
         public int HoverObject = -1;
         public string HoverCheck = "";
 
@@ -95,6 +108,7 @@ namespace Playtester.Editor
         {
             Report = new GenerationReport();
             Run = null;
+            ScoutSolve = null;
             Measured.Clear();
         }
 
@@ -137,6 +151,18 @@ namespace Playtester.Editor
             return defaultsByPath.TryGetValue(path, out Param d) && !DesignerValues.SameValue(p, d);
         }
 
+        // True when the designer changed any value of the game.
+        public bool AnyChanged()
+        {
+            foreach (ObjectDef o in Game.Objects)
+                if (IsChanged(o)) return true;
+            foreach (Check c in Game.Goal.Checks)
+                foreach (Param p in c.Settings)
+                    if (IsChanged(DesignerValues.CheckPath(c, p), p)) return true;
+            Param tries = Game.Generator.TryLimit;
+            return IsChanged(DesignerValues.GeneratorPath(tries), tries);
+        }
+
         // True when any of this object's values was changed.
         public bool IsChanged(ObjectDef o)
         {
@@ -172,9 +198,11 @@ namespace Playtester.Editor
                 Run = null;
                 Report = GenerationLoop.GenerateUntilPass(Game, Generator, seed);
                 MeasureOffOrders();
+                Rescout();
                 return;
             }
             Run = Runs.Make(Game, Generator, seed);
+            Rescout();
             ShowRunLevel(RunLevel);
         }
 
@@ -204,6 +232,21 @@ namespace Playtester.Editor
                 if (r != null && r.Ran) continue;
                 Measured[c.Id] = Checks.Measure(Game, Report.Level, c, Report.Seed);
             }
+        }
+
+        // The Scout walks the level again with ScoutMode, without making a new
+        // level: in One Level the level on the map, in Roguelite every floor
+        // of the run with the HP carried from floor to floor.
+        public void Rescout()
+        {
+            ScoutSolve = null;
+            if (Roguelite)
+            {
+                if (Run != null) Runs.Chain(Game, Run, ScoutRandomMode);
+                return;
+            }
+            if (Report.Level.Empty) return;
+            ScoutSolve = Solver.Solve(Game, Report.Level, null, ScoutRandomMode, Report.Seed);
         }
 
         // An order's reading on the level on the map: its result when it ran,

@@ -703,9 +703,10 @@
 }
 
 .vg-card__line {
-    font-size: 15px;
+    font-size: 12px;
     color: var(--muted);
-    margin-top: 2px;
+    margin-top: 4px;
+    white-space: normal;
 }
 
 .vg-card__sign {
@@ -736,7 +737,40 @@
 
 .vg-object__texts {
     flex-shrink: 1;
-    margin-left: 10px;
+    margin-left: 12px;
+}
+
+/* An object's badge: its picture on a small tilted plate, like the emblems. */
+.vg-badge {
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--ink);
+    border-width: 2px;
+    border-color: #3A3238;
+}
+
+.vg-badge--left { rotate: -2deg; }
+.vg-badge--right { rotate: 2deg; }
+
+/* An open object: badge and name in the middle, larger. */
+.vg-object__head {
+    align-items: center;
+    padding: 8px 0 4px;
+    cursor: link;
+}
+
+.vg-object__head .vg-object__texts {
+    margin: 10px 0 0;
+    align-items: center;
+}
+
+.vg-object__title {
+    font-size: 26px;
+    color: var(--bone);
+    letter-spacing: 1px;
+    -unity-text-align: middle-center;
+    white-space: normal;
 }
 
 .vg-object__name-row {
@@ -751,9 +785,9 @@
 
 /* One short line in the game's own voice, under the name. */
 .vg-object__flavor {
-    font-size: 13px;
+    font-size: 12px;
     color: var(--muted);
-    margin-top: 1px;
+    margin-top: 5px;
 }
 
 /* The opened values use the full width, so the sliders are long. */
@@ -762,9 +796,11 @@
 }
 
 .vg-object__description {
-    font-size: 15px;
+    font-size: 13px;
     color: var(--muted);
-    margin-bottom: 4px;
+    margin: 0 0 8px;
+    -unity-text-align: middle-center;
+    white-space: normal;
 }
 
 .vg-group-title {
@@ -904,15 +940,38 @@
     justify-content: space-between;
 }
 
-.vg-scout__name {
-    font-size: 28px;
+/* Albert's name plate: the rank on a red strip, the name big, a brass rule,
+   the motto. */
+.vg-scout__plate {
+    align-items: flex-start;
+}
+
+.vg-scout__rank {
+    padding: 1px 8px 0;
+    background-color: var(--blood);
     color: var(--bone);
-    margin: -6px 0 -2px;
+    font-size: 13px;
+    letter-spacing: 2px;
+}
+
+.vg-scout__name {
+    font-size: 44px;
+    color: var(--bone);
+    margin: -2px 0 -6px;
+    letter-spacing: 1px;
+}
+
+.vg-scout__rule {
+    width: 44px;
+    height: 3px;
+    margin: 6px 0 6px;
+    background-color: var(--brass);
 }
 
 .vg-scout__motto {
-    font-size: 15px;
+    font-size: 12px;
     color: var(--muted);
+    white-space: normal;
 }
 
 .vg-stamp {
@@ -1043,10 +1102,18 @@
     background-color: var(--bone);
 }
 
-.vg-mode__name {
-    font-size: 15px;
+.vg-mode__value {
+    font-size: 24px;
     color: var(--bone);
-    margin: -2px 0 -3px;
+    margin: -2px 0 -2px;
+    white-space: nowrap;
+    -unity-text-align: middle-center;
+}
+
+.vg-mode__name {
+    font-size: 11px;
+    letter-spacing: 0.5px;
+    color: var(--muted);
     white-space: nowrap;
     -unity-text-align: middle-center;
 }
@@ -1058,7 +1125,7 @@
 }
 
 .vg-mode--on .vg-mode__name,
-.vg-mode--on .vg-mode__sub {
+.vg-mode--on .vg-mode__value {
     color: var(--ink);
 }
 
@@ -1083,11 +1150,9 @@
 
 /* What an order measured on this level, right of its name. */
 .vg-check__reading {
-    font-size: 15px;
+    font-size: 12px;
     color: var(--faint);
-    margin: 0 8px;
-    white-space: nowrap;
-    flex-shrink: 0;
+    margin: 2px 0 2px 22px;
 }
 
 .vg-check__reading--failed {
@@ -2022,4 +2087,93 @@
 .vg-stamp--from {
     scale: 1.5 1.5;
     opacity: 0;
+}
+
+/* ── LEVEL FILTERS, left of the map ──────────────────────────────────── */
+
+.vg-filters {
+    width: 300px;
+    flex-shrink: 0;
+    align-self: stretch;
+    margin-right: 28px;
+    padding: 14px 14px 10px;
+    background-color: var(--soot);
+    border-top-width: 4px;
+    border-top-color: var(--blood);
+}
+
+.vg-filters__title {
+    font-size: 28px;
+    color: var(--bone);
+    letter-spacing: 1px;
+    margin: -4px 0 0;
+}
+
+.vg-filters__intro {
+    font-size: 12px;
+    color: var(--muted);
+    margin: 2px 0 8px;
+    white-space: normal;
+}
+
+.vg-filters__tries {
+    margin-top: 4px;
+}
+
+.vg-filters__note {
+    font-size: 12px;
+    color: var(--faint);
+    margin-bottom: 6px;
+    white-space: normal;
+}
+
+.vg-filters__warning {
+    font-size: 12px;
+    color: var(--brass);
+    margin-bottom: 6px;
+    white-space: normal;
+}
+
+/* Albert's answer in short, under the play buttons. */
+.vg-readout {
+    margin-top: 22px;
+    padding: 10px 14px 12px;
+    background-color: var(--ink);
+    border-left-width: 4px;
+    border-left-color: var(--brass);
+    cursor: link;
+}
+
+.vg-readout:hover {
+    background-color: #19161D;
+}
+
+.vg-readout__title {
+    font-size: 12px;
+    letter-spacing: 1.5px;
+    color: var(--faint);
+}
+
+.vg-readout__verdict {
+    font-size: 34px;
+    color: var(--brass);
+    margin: -2px 0 -4px;
+}
+
+.vg-readout__verdict--died {
+    color: var(--blood);
+}
+
+.vg-readout__line {
+    font-size: 13px;
+    color: var(--bone);
+    margin-top: 4px;
+    white-space: normal;
+}
+
+.vg-readout__how {
+    font-size: 11px;
+    letter-spacing: 1px;
+    color: var(--faint);
+    margin-top: 4px;
 }

@@ -1,25 +1,21 @@
-// Part 5 in Unity, the GAME ELEMENTS tab: the five parts the tool describes
+// Part 5 in Unity, the GAME RULES tab: the five parts the tool describes
 // every game with (environment, main character, threat, supplement, goal).
+// It tells what the game is. What the designer changes is in LEVEL FILTERS,
+// beside the map (FiltersPanel).
 //
 // Each part is a large card with its emblem and one line in the game's own
 // voice ("Stone walls, a way in and a way out."). A click opens the card in
 // place, one at a time, and the other cards fold to slim rows, so the panel
 // fits without scrolling. An open card lists the part's objects, and the first
-// object's values are open at once. A row shows
-// the object's icon, its name and its flavour line (one short line in the
-// game's own voice); a click on the row opens its values, one setting to a
-// line. Pointing at a row lights the object up on the map: its tiles, an
-// arrow at the tile the hero must reach, or the whole frame for the map.
+// object is open at once. A row shows the object's badge (its picture on a
+// small tilted plate), its name and its flavour line; an open object shows
+// its badge and name larger in the middle, its description, its rules with a
+// lock, and its values that are set in LEVEL FILTERS. Pointing at a row lights
+// the object up on the map: its tiles, an arrow at the tile the hero must
+// reach, or the whole frame for the map.
 //
-// The values come in two kinds, and the card keeps them apart. Level
-// settings are what the designer changes (how many walls). Game rules are
-// what the programmer fixed for this game (how much damage a monster deals);
-// they show a lock and cannot be changed here. A brass dot marks a value
-// the designer changed; Reset puts one object's values back.
-//
-// The Goal card holds how a level is won and lost. Like the other parts'
-// rules, these are fixed by the programmer. The orders every new level must
-// meet (the checks) are level filters beside the map; the Goal card says so.
+// The Goal card holds how a level is won and lost, fixed like the other
+// rules, and says where the level filters are.
 
 using System.Collections.Generic;
 using Playtester.Core;
@@ -77,7 +73,7 @@ namespace Playtester.Editor
             // does not say it twice.
             if (!small && !(open && cat == Category.Goal))
             {
-                var line = Theme.Text(CardLine(state.Game, cat), null, "vg-card__line");
+                var line = Theme.Text(CardLine(state.Game, cat), "vg-body", "vg-card__line");
                 binder.Add(() => line.text = CardLine(state.Game, cat));
                 texts.Add(line);
             }
@@ -152,29 +148,6 @@ namespace Playtester.Editor
             return null;
         }
 
-        // How many parts have at least one value the designer can change.
-        public static int TunableCount(GameDefinition game)
-        {
-            int n = 0;
-            foreach (Category cat in Categories)
-                if (Tunable(game, cat)) ++n;
-            return n;
-        }
-
-        static bool Tunable(GameDefinition game, Category cat)
-        {
-            // The Goal part has only fixed rules; its orders are on THE SCOUT tab.
-            if (cat == Category.Goal) return false;
-            foreach (ObjectDef o in game.Objects)
-            {
-                if (o.Category != cat) continue;
-                foreach (List<Param> list in new[] { o.Properties, o.Placement })
-                    foreach (Param p in list)
-                        if (p.Visible && p.Editable) return true;
-            }
-            return false;
-        }
-
         // True when the designer changed any value of this part.
         static bool Changed(ToolState state, Category cat)
         {
@@ -193,11 +166,8 @@ namespace Playtester.Editor
             Binder binder = window.PanelBinder;
             ObjectDef o = state.Game.Objects[index];
             bool open = state.Open.Contains(o.Id);
-            bool hasValues = false;
-            foreach (List<Param> list in new[] { o.Properties, o.Placement })
-                foreach (Param p in list)
-                    if (p.Visible) hasValues = true;
-            bool hasDetails = hasValues || !string.IsNullOrEmpty(o.Description);
+            List<VisualElement> lines = ValueLines(window, o);
+            bool hasDetails = lines.Count > 0 || !string.IsNullOrEmpty(o.Description);
 
             var row = new VisualElement();
             row.AddToClassList("vg-object");
@@ -205,8 +175,11 @@ namespace Playtester.Editor
             row.RegisterCallback<PointerEnterEvent>(e => window.SetHoverObject(index));
             row.RegisterCallback<PointerLeaveEvent>(e => window.SetHoverObject(-1));
 
-            // Icon, name and flavour. Clicking them opens the values.
-            var hit = Widgets.Row("vg-object__hit");
+            // Closed: the badge, the name and the flavour line in a row.
+            // Open: the badge and the name stand in the middle, larger, and the
+            // flavour line steps aside for the description and the values.
+            var hit = new VisualElement();
+            hit.AddToClassList(open ? "vg-object__head" : "vg-object__hit");
             hit.tooltip = open ? "" : o.Description;
             if (hasDetails)
             {
@@ -222,70 +195,99 @@ namespace Playtester.Editor
                 Widgets.Pressable(hit);
             }
             row.Add(hit);
-            if (o.Layer != Layer.None || o.Category == Category.MainCharacter)
-            {
-                hit.Add(new IconElement(state.Game.Id, o.Look, 30f));
-            }
-            else
-            {
-                // An object with no tiles (the map itself) shows the level in small.
-                var mini = new MiniMapIcon(state, 30f);
-                binder.Add(mini.MarkDirtyRepaint);
-                hit.Add(mini);
-            }
+            hit.Add(Badge(state, o, index, open ? 44f : 30f, binder));
 
             var texts = new VisualElement();
             texts.AddToClassList("vg-object__texts");
             var nameRow = Widgets.Row("vg-object__name-row");
-            nameRow.Add(Theme.Text(o.Name.ToUpperInvariant(), "vg-stencil-bold", "vg-object__name"));
+            nameRow.Add(Theme.Text(o.Name.ToUpperInvariant(), "vg-stencil-bold", open ? "vg-object__title" : "vg-object__name"));
             nameRow.Add(Widgets.ChangedMarker(() => state.IsChanged(o), binder));
             texts.Add(nameRow);
-            if (!string.IsNullOrEmpty(o.Flavor))
-                texts.Add(Theme.Text(o.Flavor, null, "vg-object__flavor"));
+            if (!open && !string.IsNullOrEmpty(o.Flavor))
+                texts.Add(Theme.Text(o.Flavor, "vg-body", "vg-object__flavor"));
             hit.Add(texts);
 
-            // The values: the description, the level settings, then the game rules.
+            // The values: the description, then the game's rules and the values
+            // that are set in LEVEL FILTERS.
             if (open)
             {
                 var details = new VisualElement();
                 details.AddToClassList("vg-object__details");
                 if (!string.IsNullOrEmpty(o.Description))
-                    details.Add(Theme.Text(o.Description, null, "vg-object__description"));
-
-                var settingLines = new List<VisualElement>();
-                var ruleLines = new List<VisualElement>();
-                foreach (List<Param> list in new[] { o.Placement, o.Properties })
-                    foreach (Param p in list)
-                    {
-                        if (!p.Visible) continue;
-                        VisualElement line = Widgets.ParamLine(window, p, DesignerValues.ObjectPath(o, p),
-                                                               "Change " + o.Name + " " + p.Label);
-                        (p.Editable ? settingLines : ruleLines).Add(line);
-                    }
-                if (settingLines.Count > 0)
-                {
-                    details.Add(Theme.Text("LEVEL SETTINGS", "vg-heavy", "vg-group-title"));
-                    foreach (VisualElement line in settingLines) details.Add(line);
-                }
-                if (ruleLines.Count > 0)
-                {
-                    var title = Theme.Text("GAME RULES", "vg-heavy", "vg-group-title");
-                    title.tooltip = Widgets.RuleNote;
-                    details.Add(title);
-                    foreach (VisualElement line in ruleLines) details.Add(line);
-                }
-                if (settingLines.Count > 0)
-                {
-                    var reset = Widgets.MakeButton("RESET", () => window.ResetObject(o), "vg-reset",
-                                                   "Back to the game's defaults.");
-                    reset.AddToClassList("vg-stencil-bold");
-                    binder.Add(() => reset.SetEnabled(state.IsChanged(o)));
-                    reset.SetEnabled(state.IsChanged(o));
-                    details.Add(reset);
-                }
+                    details.Add(Theme.Text(o.Description, "vg-body", "vg-object__description"));
+                foreach (VisualElement line in lines) details.Add(line);
                 row.Add(details);
             }
             return row;
+        }
+
+        // The badge: the object's picture on a small tilted plate, like the
+        // part emblems. An object with no tiles (the map itself) shows the
+        // level in small instead.
+        static VisualElement Badge(ToolState state, ObjectDef o, int index, float size, Binder binder)
+        {
+            var plate = new VisualElement { pickingMode = PickingMode.Ignore };
+            plate.AddToClassList("vg-badge");
+            plate.AddToClassList(index % 2 == 0 ? "vg-badge--left" : "vg-badge--right");
+            plate.style.width = size + 10f;
+            plate.style.height = size + 10f;
+            if (o.Layer != Layer.None || o.Category == Category.MainCharacter)
+            {
+                plate.Add(new IconElement(state.Game.Id, o.Look, size));
+            }
+            else
+            {
+                var mini = new MiniMapIcon(state, size);
+                binder.Add(mini.MarkDirtyRepaint);
+                plate.Add(mini);
+            }
+            return plate;
+        }
+
+        // The lines of an open object: its rules (with a lock), the orders
+        // that are always on and belong to it (for example "Everything
+        // reachable" with the map), and its values the designer sets in LEVEL
+        // FILTERS, shown as facts.
+        static List<VisualElement> ValueLines(PlaytesterWindow window, ObjectDef o)
+        {
+            GameDefinition game = window.State.Game;
+            var rules = new List<VisualElement>();
+            var filters = new List<VisualElement>();
+            foreach (List<Param> list in new[] { o.Placement, o.Properties })
+                foreach (Param p in list)
+                {
+                    if (!p.Visible) continue;
+                    if (p.Editable) filters.Add(Widgets.InfoLine(p, "Set in LEVEL FILTERS, beside the map.", window.PanelBinder));
+                    else rules.Add(Widgets.RuleLine(p));
+                }
+            foreach (Check c in game.Goal.Checks)
+                if (c.RuleOf == o.Id && !FiltersPanel.Switchable(c)) rules.Add(CheckRuleLine(c));
+
+            var lines = new List<VisualElement>();
+            if (rules.Count > 0)
+            {
+                var title = Theme.Text("GAME RULES", "vg-heavy", "vg-group-title");
+                title.tooltip = Widgets.RuleNote;
+                lines.Add(title);
+                lines.AddRange(rules);
+            }
+            if (filters.Count > 0)
+            {
+                lines.Add(Theme.Text("IN LEVEL FILTERS", "vg-heavy", "vg-group-title"));
+                lines.AddRange(filters);
+            }
+            return lines;
+        }
+
+        // An order that is always on, as a rule: a lock, its name and ON.
+        static VisualElement CheckRuleLine(Check c)
+        {
+            var line = Widgets.Row("vg-param");
+            line.tooltip = c.Help.Length > 0 ? c.Help : Widgets.RuleNote;
+            line.Add(new LockIcon());
+            line.Add(Widgets.Text(c.Label, "vg-param__label--rule"));
+            line.Add(Widgets.Text("ON", "vg-param__fixed"));
+            return line;
         }
 
         // ── Goal ────────────────────────────────────────────────────────────
@@ -298,9 +300,11 @@ namespace Playtester.Editor
             body.Add(rules);
             foreach (Condition c in game.Goal.Win) body.Add(ConditionLine("WIN", c, "vg-goal__win"));
             foreach (Condition c in game.Goal.Lose) body.Add(ConditionLine("LOSE", c, "vg-goal__lose"));
+            foreach (Check c in game.Goal.Checks)
+                if (c.RuleOf.Length == 0 && !c.NeedsAgents && !FiltersPanel.Switchable(c)) body.Add(CheckRuleLine(c));
 
             body.Add(Theme.Text("What every new level must have is set in LEVEL FILTERS, beside the map.",
-                                null, "vg-goal__note"));
+                                "vg-body", "vg-goal__note"));
         }
 
         static VisualElement ConditionLine(string title, Condition c, string className)

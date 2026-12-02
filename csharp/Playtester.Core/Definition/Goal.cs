@@ -55,6 +55,10 @@ namespace Playtester.Core
         public CheckKind Kind = CheckKind.Connectivity;
         public List<Param> Settings = new List<Param>();   // "enabled" and the check's limits
         public bool NeedsAgents;
+        // A check the programmer keeps always on is a rule of the game, not a
+        // choice. The tool lists it with this object's rules (for example
+        // "Everything reachable" with the map). Empty lists it with the goal.
+        public string RuleOf = "";
 
         public Check Clone()
         {

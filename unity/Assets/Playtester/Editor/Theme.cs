@@ -7,14 +7,18 @@
 // from here (see MapView).
 //
 // Type: Big Shoulders Stencil for headlines, numbers and buttons, Big
-// Shoulders for all other text. Both are from Google Fonts (SIL Open Font
-// License, see Resources/VanguardFonts/OFL.txt), made into fixed weights,
+// Shoulders for labels, and Inter for the small lines that are read as
+// sentences (flavour lines, descriptions, notes), because a condensed face
+// is hard to read that small. Big Shoulders is from Google Fonts (SIL Open
+// Font License, see Resources/VanguardFonts/OFL.txt) and Inter is under the
+// same licence (OFL-Inter.txt). The Big Shoulders faces are made into fixed weights,
 // because Unity's text cannot use a variable font's axes. The fonts are set
 // from code, because the editor's own theme sets a font that wins over a font
 // set in USS. A text gets a face by its class:
 //   vg-stencil        stencil, black (900)
 //   vg-stencil-bold   stencil, bold (700)
 //   vg-heavy          plain, extra bold (800)
+//   vg-body           Inter, regular, for sentences in small type
 //   (no class)        plain, bold (700)
 //
 // The pictures (the five category emblems, the poster drawings, the halftone
@@ -44,7 +48,7 @@ namespace Playtester.Editor
         const string FontFolder = "Assets/Playtester/Resources/VanguardFonts/";
         const string ArtFolder = "Assets/Playtester/Editor/Art/";
 
-        static Font stencil, stencilBold, plain, heavy;
+        static Font stencil, stencilBold, plain, heavy, body;
 
         static Font Load(ref Font cache, string file)
         {
@@ -56,6 +60,7 @@ namespace Playtester.Editor
         public static Font StencilBold => Load(ref stencilBold, "BigShouldersStencil-Bold.ttf");
         public static Font Plain => Load(ref plain, "BigShoulders-Bold.ttf");
         public static Font Heavy => Load(ref heavy, "BigShoulders-ExtraBold.ttf");
+        public static Font Body => Load(ref body, "Inter-Regular.otf");
 
         // Sets the faces on `part` and everything inside it.
         public static void ApplyFonts(VisualElement root, VisualElement part)
@@ -64,6 +69,7 @@ namespace Playtester.Editor
             Apply(part, "vg-stencil", Stencil);
             Apply(part, "vg-stencil-bold", StencilBold);
             Apply(part, "vg-heavy", Heavy);
+            Apply(part, "vg-body", Body);
         }
 
         static void Apply(VisualElement part, string className, Font font)

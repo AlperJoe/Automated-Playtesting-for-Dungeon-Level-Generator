@@ -1,24 +1,25 @@
-// Part 5 in Unity, THE SCOUT tab: the Scout's report on the level on the
-// right, then the orders he checks on every new level.
+// Part 5 in Unity, THE SCOUT tab: Albert the Scout's report on the level on
+// the right.
 //
-// The Scout (Albert) is the one who goes in first. The solver walks every way
-// through the level, and the Scout reports what it found: a stamp (SURVIVED
-// or DIED), the main stat at the goal with a bar ("HP AT EXIT"), and the
-// steps of the Scout's way (SCOUT'S WAY), the safest way it found; pointing
-// at it shows that way on the map. He reports even when the survival order
-// is off; the order only decides whether a level he dies in is thrown away.
-// Then:
-//   - in Roguelite, the HP after each floor of the run; a click shows that floor.
-//   - how random amounts are counted (the damage filter): Fate rolls each
-//     amount once, as the game will; Fortune, Fair fight and Doom count the
-//     best case, the middle and the worst case. The names come from the game.
-//   - the orders for every level, with their switches and settings, and the
-//     squad of agents to come (OrdersPanel).
+// The Scout is the one who goes in first. The solver walks every way through
+// the level and the Scout reports what it found: a stamp (SURVIVED or DIED),
+// the main stat at the goal with a bar ("HP AT EXIT"), and the steps of the
+// Scout's way (SCOUT'S WAY), the safest way it found; pointing at it shows
+// that way on the map.
 //
-// The report part has no text boxes, so after every change it is simply
-// built again. The orders are built once and follow the level through the
-// panel's binder, so their sliders keep working while they are dragged.
+// Above the numbers is how he counts random amounts, for MiniDungeons the
+// monster damage: RANDOM (each monster rolled once, like the game), BEST
+// CASE, AVERAGE CASE and WORST CASE, each with the number a monster hits.
+// It is a way of looking at the level on the map: picking one never makes a
+// new level, so the designer sees how the same level goes with stronger or
+// weaker monsters (ToolState.ScoutMode). In Roguelite, the HP after each
+// floor of the run follows, and a click shows that floor. THE SQUAD, at the
+// bottom, lists the checks that need agents, where agents will join.
+//
+// The report has no text boxes, so after every change it is simply built
+// again (its rebuild is in the panel's binder).
 
+using System.Collections.Generic;
 using System.Globalization;
 using Playtester.Core;
 using UnityEngine;
@@ -38,9 +39,9 @@ namespace Playtester.Editor
         {
             if (!state.HasLevel) return Verdict.Waiting;
             if (state.Roguelite && state.Run != null) return state.Run.Survivable ? Verdict.Survived : Verdict.Died;
-            CheckResult r = state.SurvivalResult;
-            if (r == null) return Verdict.NoCheck;
-            return r.Passed ? Verdict.Survived : Verdict.Died;
+            SolverResult s = state.ScoutSolve;
+            if (s == null || !s.Ran) return Verdict.NoCheck;
+            return s.Survivable ? Verdict.Survived : Verdict.Died;
         }
 
         // The words on the Scout's tab.
@@ -65,7 +66,8 @@ namespace Playtester.Editor
             scout.Add(report);
             BuildReport(window, report);
             window.PanelBinder.Add(() => BuildReport(window, report));
-            OrdersPanel.Build(window, scout);
+            VisualElement squad = Squad(window.State.Game);
+            if (squad != null) scout.Add(squad);
         }
 
         static void BuildReport(PlaytesterWindow window, VisualElement report)
@@ -73,15 +75,18 @@ namespace Playtester.Editor
             ToolState state = window.State;
             report.Clear();
             report.Add(Top(state));
-            if (state.HasLevel) report.Add(Numbers(window));
-            else
+            if (!state.HasLevel)
+            {
                 report.Add(Theme.Text("Choose an expedition on the right.", null, "vg-scout__waiting"));
-            if (state.HasLevel && state.Roguelite && state.Run != null) report.Add(Chain(window));
-            VisualElement filter = DamageFilter(window);
-            if (filter != null) report.Add(filter);
+                return;
+            }
+            VisualElement damage = Damage(window);
+            if (damage != null) report.Add(damage);
+            report.Add(Numbers(window));
+            if (state.Roguelite && state.Run != null) report.Add(Chain(window));
         }
 
-        // ── The portrait and the stamp ──────────────────────────────────────
+        // ── The portrait, the name plate and the stamp ──────────────────────
 
         static VisualElement Top(ToolState state)
         {
@@ -99,11 +104,20 @@ namespace Playtester.Editor
             portrait.Add(frame);
             top.Add(portrait);
 
+            // A name plate like a poster's: the rank on a red strip, the name
+            // big, the motto under a thin rule.
             var texts = new VisualElement();
             texts.AddToClassList("vg-scout__texts");
-            // Two lines, so the name fits beside the portrait.
-            texts.Add(Theme.Text("ALBERT\nTHE SCOUT", "vg-stencil", "vg-scout__name"));
-            texts.Add(Theme.Text("Goes in first.\nComes back with the truth.", null, "vg-scout__motto"));
+            var plate = new VisualElement();
+            plate.AddToClassList("vg-scout__plate");
+            plate.Add(Theme.Text("THE SCOUT", "vg-heavy", "vg-scout__rank"));
+            plate.Add(Theme.Text("ALBERT", "vg-stencil", "vg-scout__name"));
+            var rule = new VisualElement { pickingMode = PickingMode.Ignore };
+            rule.AddToClassList("vg-scout__rule");
+            plate.Add(rule);
+            plate.Add(Theme.Text("Goes in first.\nComes back with the truth.", null, "vg-scout__motto"));
+            texts.Add(plate);
+
             Verdict v = VerdictOf(state);
             if (v == Verdict.Survived || v == Verdict.Died)
             {
@@ -121,13 +135,117 @@ namespace Playtester.Editor
                 shownStamp = "";
             }
             if (v == Verdict.NoCheck)
-            {
-                texts.Add(Theme.Text(state.SurvivalCheck != null
-                                         ? "The solver could not work on this level."
-                                         : "This game has no survival order.", null, "vg-scout__note"));
-            }
+                texts.Add(Theme.Text("The solver could not work on this level.", null, "vg-scout__note"));
             top.Add(texts);
             return top;
+        }
+
+        // ── How monsters hit ────────────────────────────────────────────────
+
+        // Four buttons: the way of counting, with the number a monster hits
+        // that way. It changes only how the Scout counts, never the level.
+        static VisualElement Damage(PlaytesterWindow window)
+        {
+            ToolState state = window.State;
+            GameDefinition game = state.Game;
+            Param amount = RandomAmount(game, out int sign);
+            Param setting = state.SurvivalSetting;   // the game's words for it, when it has them
+            if (amount == null && setting == null) return null;
+            string title = setting != null ? setting.Label : "Random amounts";
+
+            var block = new VisualElement();
+            block.AddToClassList("vg-filter");
+            block.Add(Theme.Text(title.ToUpperInvariant(), "vg-heavy", "vg-section-title"));
+            var row = Widgets.Row("vg-filter__row");
+            for (int i = 0; i < Checks.SurvivalModes.Length; ++i)
+            {
+                int index = i;
+                RandomMode mode = Checks.SurvivalModes[i];
+                bool named = setting != null && i < setting.Options.Count;
+                string name = named ? setting.Options[i] : ModeName(mode);
+                string help = setting != null && i < setting.OptionHelp.Count && setting.OptionHelp[i].Length > 0
+                    ? setting.OptionHelp[i] : ModeHelp(mode);
+                var button = new VisualElement { tooltip = help };
+                button.AddToClassList("vg-mode");
+                if (i == state.ScoutMode) button.AddToClassList("vg-mode--on");
+                if (amount != null)
+                    button.Add(Theme.Text(HitText(amount, sign, mode), "vg-stencil", "vg-mode__value"));
+                button.Add(Theme.Text(name.ToUpperInvariant(), "vg-heavy", "vg-mode__name"));
+                button.RegisterCallback<ClickEvent>(e => window.SetScoutMode(index));
+                Widgets.Pressable(button);
+                row.Add(button);
+            }
+            block.Add(row);
+            return block;
+        }
+
+        // The first random amount of the game (MiniDungeons: monster damage),
+        // and whether it takes away (-1) or adds (+1), or null.
+        static Param RandomAmount(GameDefinition game, out int sign)
+        {
+            sign = -1;
+            foreach (ObjectDef o in game.Objects)
+                foreach (Param p in o.Properties)
+                {
+                    if (p.Type != ParamType.Amount || !p.Random) continue;
+                    foreach (Behavior b in o.Behaviors)
+                        foreach (Effect e in b.Effects)
+                            if (e.Kind == EffectKind.ChangeStat && e.Param == p.Id) sign = e.Sign;
+                    return p;
+                }
+            return null;
+        }
+
+        // The number counted for an amount, the same way as the rules do.
+        static string HitText(Param p, int sign, RandomMode mode)
+        {
+            if (mode == RandomMode.Seeded) return p.Lo + "–" + p.Hi;
+            return Rules.Resolve(p, sign, mode, null).ToString(CultureInfo.InvariantCulture);
+        }
+
+        static string ModeName(RandomMode m)
+        {
+            switch (m)
+            {
+                case RandomMode.Seeded:    return "Random";
+                case RandomMode.BestCase:  return "Best case";
+                case RandomMode.Fixed:     return "Average case";
+                case RandomMode.WorstCase: return "Worst case";
+            }
+            return "";
+        }
+
+        static string ModeHelp(RandomMode m)
+        {
+            switch (m)
+            {
+                case RandomMode.Seeded:    return "Each amount is rolled once, like the game.";
+                case RandomMode.BestCase:  return "Every amount at its best for the hero.";
+                case RandomMode.Fixed:     return "Every amount at its average.";
+                case RandomMode.WorstCase: return "Every amount at its worst for the hero.";
+            }
+            return "";
+        }
+
+        // One line for the readout beside the map: "28 steps, 31 HP left."
+        public static string ShortLine(ToolState state)
+        {
+            SolverResult s = state.Roguelite ? state.CurrentRunLevel?.Solve : state.ScoutSolve;
+            if (s == null || !s.Ran) return state.Roguelite ? "The Scout never gets to this floor." : "Not measured.";
+            if (!s.Survivable) return "No way out alive.";
+            int main = Solver.MainStat(state.Game, out _);
+            string hp = main >= 0 ? ", " + s.StatLeft + " " + state.Game.Stats[main].Label + " left" : "";
+            return s.Steps + " steps" + hp + ".";
+        }
+
+        // The name of the chosen way of counting, for example "Worst case".
+        public static string ModeLabel(ToolState state)
+        {
+            Param setting = state.SurvivalSetting;
+            int i = Mathf.Clamp(state.ScoutMode, 0, Checks.SurvivalModes.Length - 1);
+            string name = setting != null && i < setting.Options.Count ? setting.Options[i] : ModeName(Checks.SurvivalModes[i]);
+            string title = setting != null ? setting.Label : "Random amounts";
+            return title + ": " + name;
         }
 
         // ── HP at the goal, and the steps ───────────────────────────────────
@@ -141,35 +259,21 @@ namespace Playtester.Editor
 
             // What to show: the level alone (One level), or this floor with
             // the HP carried in (Roguelite).
-            bool known, alive;
-            int left = -1, steps = -1, cameIn = -1;
-            string pathId;
+            SolverResult s;
+            int cameIn = -1;
             if (state.Roguelite && state.Run != null)
             {
                 RunLevel level = state.CurrentRunLevel;
-                SolverResult s = level != null ? level.Solve : null;
-                known = s != null;
-                alive = s != null && s.Survivable;
-                if (alive)
-                {
-                    left = s.StatLeft;
-                    steps = s.Steps;
-                }
+                s = level != null ? level.Solve : null;
                 if (level != null && main >= 0 && level.StartStats.Count > main) cameIn = level.StartStats[main];
-                pathId = ToolState.RunPath;
             }
             else
             {
-                CheckResult r = state.SurvivalResult;
-                known = r != null;
-                alive = r != null && r.Passed;
-                if (alive)
-                {
-                    left = r.Value;
-                    steps = Mathf.Max(0, r.Cells.Count - 1);
-                }
-                pathId = state.SurvivalCheck != null ? state.SurvivalCheck.Id : "";
+                s = state.ScoutSolve;
             }
+            bool known = s != null && s.Ran;
+            bool alive = known && s.Survivable;
+            int left = alive ? s.StatLeft : -1, steps = alive ? s.Steps : -1;
 
             var row = Widgets.Row("vg-numbers");
             if (main >= 0)
@@ -191,20 +295,17 @@ namespace Playtester.Editor
             }
 
             // The Scout's way is the safest way, so it can be longer than the
-            // shortest way (an order below). The title says which way it is.
+            // shortest way. Pointing at the box shows it on the map.
             var stepsBox = NumberBox("SCOUT'S WAY", alive ? steps.ToString(CultureInfo.InvariantCulture) : "–",
                                      alive ? "steps" : null);
-            // When the Scout got out, pointing at the box shows its way; the
-            // dots on the map say it, so no line here does. Otherwise one line
-            // says why there is no way.
             if (!alive)
                 stepsBox.Add(Theme.Text(!known ? (state.Roguelite ? "Never got this far" : "Not measured")
                                                : "No way out alive", null, "vg-number__sub"));
-            if (alive && pathId.Length > 0)
+            else
             {
                 stepsBox.tooltip = "Point here to see the Scout's way on the map.";
                 stepsBox.AddToClassList("vg-number--hover");
-                stepsBox.RegisterCallback<PointerEnterEvent>(e => window.SetHoverCheck(pathId));
+                stepsBox.RegisterCallback<PointerEnterEvent>(e => window.SetHoverCheck(ToolState.ScoutPath));
                 stepsBox.RegisterCallback<PointerLeaveEvent>(e => window.SetHoverCheck(""));
             }
             row.Add(stepsBox);
@@ -238,79 +339,6 @@ namespace Playtester.Editor
             Stat s = game.Stats[stat];
             Param p = game.FindParam(s.StartObject, s.StartParam);
             return p != null ? p.Value : 0;
-        }
-
-        // ── The damage filter ───────────────────────────────────────────────
-
-        static VisualElement DamageFilter(PlaytesterWindow window)
-        {
-            ToolState state = window.State;
-            Param setting = state.SurvivalSetting;
-            Check check = state.SurvivalCheck;
-            if (setting == null || check == null) return null;
-            string undoName = "Change " + setting.Label;
-            bool modes = setting.Options.Count == Checks.SurvivalModes.Length;
-
-            var block = new VisualElement();
-            block.AddToClassList("vg-filter");
-            block.Add(Theme.Text(setting.Label.ToUpperInvariant(), "vg-heavy", "vg-section-title"));
-            var row = Widgets.Row("vg-filter__row");
-            for (int i = 0; i < setting.Options.Count; ++i)
-            {
-                int index = i;
-                var button = new VisualElement { tooltip = OptionHelp(setting, i) };
-                button.AddToClassList("vg-mode");
-                if (i == setting.Value) button.AddToClassList("vg-mode--on");
-                button.Add(Theme.Text(setting.Options[i].ToUpperInvariant(), "vg-stencil", "vg-mode__name"));
-                if (modes) button.Add(Theme.Text(ModeWords(Checks.SurvivalModes[i]), null, "vg-mode__sub"));
-                button.RegisterCallback<ClickEvent>(e =>
-                {
-                    if (setting.Value == index) return;
-                    setting.Value = index;
-                    window.ValueChanged(undoName, true);
-                });
-                Widgets.Pressable(button);
-                row.Add(button);
-            }
-            block.Add(row);
-            block.Add(Theme.Text(OptionHelp(setting, setting.Value), null, "vg-filter__caption"));
-            return block;
-        }
-
-        // One short line on an option: the game's own words when it has
-        // them, else the tool's words for that way of counting.
-        static string OptionHelp(Param setting, int option)
-        {
-            if (option >= 0 && option < setting.OptionHelp.Count && setting.OptionHelp[option].Length > 0)
-                return setting.OptionHelp[option];
-            if (setting.Options.Count == Checks.SurvivalModes.Length && option >= 0 && option < setting.Options.Count)
-                return ModeCaption(Checks.SurvivalModes[option]);
-            return setting.Help;
-        }
-
-        // The tool's own words for each way of counting; the names are the game's.
-        static string ModeWords(RandomMode m)
-        {
-            switch (m)
-            {
-                case RandomMode.Seeded:    return "random";
-                case RandomMode.BestCase:  return "best case";
-                case RandomMode.Fixed:     return "middle";
-                case RandomMode.WorstCase: return "worst case";
-            }
-            return "";
-        }
-
-        static string ModeCaption(RandomMode m)
-        {
-            switch (m)
-            {
-                case RandomMode.Seeded:    return "Each amount rolled once, like the game.";
-                case RandomMode.BestCase:  return "Every amount at its lowest.";
-                case RandomMode.Fixed:     return "Every amount at its middle value.";
-                case RandomMode.WorstCase: return "Every amount at its highest.";
-            }
-            return "";
         }
 
         // ── The run (Roguelite) ─────────────────────────────────────────────
@@ -349,6 +377,33 @@ namespace Playtester.Editor
             return block;
         }
 
-        static string Round(float v) => Mathf.RoundToInt(v).ToString(CultureInfo.InvariantCulture);
+
+        // ── The squad: checks that need agents ──────────────────────────────
+
+        static VisualElement Squad(GameDefinition game)
+        {
+            var later = new List<Check>();
+            foreach (Check c in game.Goal.Checks)
+                if (c.NeedsAgents) later.Add(c);
+            if (later.Count == 0) return null;
+
+            var block = new VisualElement();
+            block.AddToClassList("vg-squad");
+            block.Add(Theme.Text("THE SQUAD", "vg-heavy", "vg-section-title"));
+            block.Add(Theme.Text("Agents join the Scout here, each with its own goals to test.", null, "vg-orders__intro"));
+            foreach (Check c in later)
+            {
+                var card = new VisualElement { tooltip = c.Help };
+                card.AddToClassList("vg-check");
+                card.AddToClassList("vg-check--later");
+                var header = Widgets.Row("vg-check__header");
+                header.Add(Theme.Text(c.Label, "vg-heavy", "vg-check__name"));
+                header.Add(Widgets.Spacer());
+                header.Add(Theme.Text("comes with agents", null, "vg-check__agents"));
+                card.Add(header);
+                block.Add(card);
+            }
+            return block;
+        }
     }
 }
