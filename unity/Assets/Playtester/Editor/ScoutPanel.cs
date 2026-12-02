@@ -14,8 +14,7 @@
 // It is a way of looking at the level on the map: picking one never makes a
 // new level, so the designer sees how the same level goes with stronger or
 // weaker monsters (ToolState.ScoutMode). In Roguelite, the HP after each
-// floor of the run follows, and a click shows that floor. THE SQUAD, at the
-// bottom, lists the checks that need agents, where agents will join.
+// floor of the run follows, and a click shows that floor.
 //
 // The report has no text boxes, so after every change it is simply built
 // again (its rebuild is in the panel's binder).
@@ -69,8 +68,6 @@ namespace Playtester.Editor
             scout.Add(report);
             BuildReport(window, report);
             window.PanelBinder.Add(() => BuildReport(window, report));
-            VisualElement squad = Squad(window.State.Game);
-            if (squad != null) scout.Add(squad);
         }
 
         static void BuildReport(PlaytesterWindow window, VisualElement report)
@@ -375,35 +372,6 @@ namespace Playtester.Editor
                 row.Add(cell);
             }
             block.Add(row);
-            return block;
-        }
-
-
-        // ── The squad: checks that need agents ──────────────────────────────
-
-        static VisualElement Squad(GameDefinition game)
-        {
-            var later = new List<Check>();
-            foreach (Check c in game.Goal.Checks)
-                if (c.NeedsAgents) later.Add(c);
-            if (later.Count == 0) return null;
-
-            var block = new VisualElement();
-            block.AddToClassList("vg-squad");
-            block.Add(Theme.Text("THE SQUAD", "vg-heavy", "vg-section-title"));
-            block.Add(Theme.Text("Agents join the Scout here, each with its own goals to test.", null, "vg-orders__intro"));
-            foreach (Check c in later)
-            {
-                var card = new VisualElement { tooltip = c.Help };
-                card.AddToClassList("vg-check");
-                card.AddToClassList("vg-check--later");
-                var header = Widgets.Row("vg-check__header");
-                header.Add(Theme.Text(c.Label, "vg-heavy", "vg-check__name"));
-                header.Add(Widgets.Spacer());
-                header.Add(Theme.Text("comes with agents", null, "vg-check__agents"));
-                card.Add(header);
-                block.Add(card);
-            }
             return block;
         }
     }

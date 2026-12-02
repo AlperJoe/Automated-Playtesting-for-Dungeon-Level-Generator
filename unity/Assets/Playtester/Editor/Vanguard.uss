@@ -646,7 +646,7 @@
    object row has the same height, so badges and names line up. */
 .vg-part {
     align-items: stretch;
-    margin-bottom: 10px;
+    margin-bottom: 6px;
     background-color: #19161C;
     flex-shrink: 0;
 }
@@ -668,12 +668,12 @@
     flex-grow: 1;
     flex-shrink: 1;
     min-width: 0;
-    padding: 5px 10px 4px 12px;
+    padding: 4px 10px 3px 12px;
 }
 
 .vg-part__head {
     align-items: flex-end;
-    height: 24px;
+    height: 22px;
     overflow: hidden;
 }
 
@@ -718,8 +718,8 @@
    Every row has the same height. */
 .vg-item {
     align-items: center;
-    min-height: 42px;
-    padding: 3px 4px 3px 0;
+    min-height: 36px;
+    padding: 1px 4px 1px 0;
     border-top-width: 1px;
     border-top-color: rgba(237, 227, 207, 0.06);
 }
@@ -748,11 +748,11 @@
 
 .vg-item__tags {
     flex-wrap: wrap;
-    margin-top: 2px;
+    margin-top: 1px;
 }
 
 .vg-chip {
-    margin: 0 3px 2px 0;
+    margin: 0 3px 1px 0;
     padding: 1px 5px 0;
     background-color: var(--raised);
     color: var(--muted);
@@ -955,7 +955,7 @@
 .vg-goal__condition {
     align-items: center;
     min-height: 34px;
-    padding: 3px 0;
+    padding: 1px 0;
     border-top-width: 1px;
     border-top-color: rgba(237, 227, 207, 0.06);
 }
@@ -982,21 +982,11 @@
 
 .vg-goal__condition-text {
     flex-shrink: 1;
-    font-size: 12px;
+    font-size: 15px;
     color: var(--bone);
     white-space: normal;
 }
 
-.vg-goal__always {
-    font-size: 15px;
-    width: 54px;
-    flex-shrink: 0;
-    padding: 1px 0 0;
-    margin-right: 10px;
-    -unity-text-align: middle-center;
-    background-color: var(--brass);
-    color: var(--ink);
-}
 
 .vg-check {
     background-color: var(--soot);
@@ -1017,11 +1007,6 @@
     flex-shrink: 1;
     font-size: 15px;
     color: var(--bone);
-}
-
-.vg-check__agents {
-    font-size: 13px;
-    color: var(--faint);
 }
 
 /* An order the programmer keeps on: a lock and the word ON. */
@@ -1320,15 +1305,6 @@
 
 .vg-orders__tries {
     margin-top: 2px;
-}
-
-/* The checks that need agents. */
-.vg-squad {
-    margin-bottom: 10px;
-}
-
-.vg-check--later {
-    opacity: 0.6;
 }
 
 .vg-order {
@@ -1997,8 +1973,7 @@
     height: 100%;
 }
 
-.vg-root .unity-button.vg-ingame__leave,
-.vg-root .unity-button.vg-ingame__again {
+.vg-root .unity-button.vg-ingame__leave {
     padding: 6px 14px 4px;
     background-color: rgba(0, 0, 0, 0);
     border-width: 3px;
@@ -2012,15 +1987,8 @@
     margin: 0;
 }
 
-.vg-root .unity-button.vg-ingame__again {
-    padding: 10px 22px 8px;
-    font-size: 22px;
-}
-
 .vg-root .unity-button.vg-ingame__leave:hover,
-.vg-root .unity-button.vg-ingame__again:hover,
-.vg-root .unity-button.vg-ingame__leave:active,
-.vg-root .unity-button.vg-ingame__again:active {
+.vg-root .unity-button.vg-ingame__leave:active {
     background-color: rgba(0, 0, 0, 0);
     border-color: var(--bone);
 }
@@ -2083,32 +2051,34 @@
 }
 
 .vg-ingame__main-wrap {
-    margin-right: 20px;
+    margin: 0 10px;
 }
 
+/* BACK and PLAY AGAIN: the same printed block, BACK in bone and PLAY AGAIN
+   in green. */
 .vg-ingame__main {
-    padding: 12px 34px 8px;
+    padding: 12px 30px 8px;
     align-items: center;
-    background-color: var(--blood);
+    background-color: var(--bone);
     overflow: hidden;
     cursor: link;
 }
 
-.vg-ingame__main-wrap--lost > .vg-ingame__main:hover {
-    background-color: var(--blood-hi);
+.vg-ingame__main--back:hover {
+    background-color: #F7F0E2;
 }
 
-.vg-ingame__main-wrap--won > .vg-ingame__main {
+.vg-ingame__main--again {
     background-color: var(--alive);
 }
 
-.vg-ingame__main-wrap--won > .vg-ingame__main:hover {
+.vg-ingame__main--again:hover {
     background-color: #8FD389;
 }
 
 .vg-ingame__main-text {
     margin: -6px 0 -6px;
-    font-size: 40px;
+    font-size: 36px;
     letter-spacing: 2px;
     color: var(--ink);
 }
@@ -2535,7 +2505,8 @@
     margin-right: 16px;
 }
 
-/* The frame around PLAY: it grows out of PLAY and fades, every few seconds. */
+/* The frame around PLAY: it grows out of PLAY and fades, every few seconds,
+   in PLAY's own red. */
 .vg-play__halo {
     position: absolute;
     left: 0;
@@ -2543,7 +2514,7 @@
     top: 0;
     bottom: 0;
     border-width: 3px;
-    border-color: var(--brass);
+    border-color: var(--blood-hi);
     opacity: 0;
     transition-property: scale, opacity;
     transition-duration: 1.6s, 1.6s;
@@ -2560,6 +2531,51 @@
     opacity: 0;
     scale: 1.07 1.22;
 }
+
+/* Fog behind PLAY: soft pale puffs that rise from its edges, drift aside
+   and fade. Only translate, scale and opacity change, so it stays smooth. */
+.vg-fog {
+    position: absolute;
+    left: -28px;
+    right: -28px;
+    top: -22px;
+    bottom: -16px;
+}
+
+.vg-fog__puff {
+    position: absolute;
+    width: 130px;
+    height: 96px;
+    opacity: 0;
+    -unity-background-image-tint-color: rgba(237, 227, 207, 0.2);
+    transition-property: translate, scale, opacity;
+    transition-duration: 2.4s, 2.4s, 2.4s;
+    transition-timing-function: ease-out-sine, ease-out-sine, ease-out-sine;
+}
+
+.vg-fog__puff--0 { left: 0; bottom: 0; }
+.vg-fog__puff--1 { right: 0; bottom: 4px; }
+.vg-fog__puff--2 { left: 28%; bottom: -10px; }
+.vg-fog__puff--3 { right: 22%; top: 0; }
+
+.vg-fog__puff--start {
+    opacity: 0;
+    translate: 0 0;
+    scale: 0.7 0.7;
+    transition-duration: 0s, 0s, 0s;
+}
+
+.vg-fog__puff--left.vg-fog__puff--rise { opacity: 1; translate: -10px -8px; scale: 1 1; }
+.vg-fog__puff--right.vg-fog__puff--rise { opacity: 1; translate: 10px -8px; scale: 1 1; }
+
+.vg-fog__puff--out {
+    opacity: 0;
+    scale: 1.3 1.3;
+    transition-timing-function: ease-in-sine, ease-in-sine, ease-in-sine;
+}
+
+.vg-fog__puff--left.vg-fog__puff--out { translate: -22px -20px; }
+.vg-fog__puff--right.vg-fog__puff--out { translate: 22px -20px; }
 
 /* ── The pop-up when no level kept the rules ─────────────────────────── */
 

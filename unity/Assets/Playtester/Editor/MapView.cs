@@ -109,6 +109,9 @@ namespace Playtester.Editor
         // photo: CropWidth by CropHeight tiles from (CropX, CropY). A width
         // of 0 shows the whole level.
         public int CropX, CropY, CropWidth, CropHeight;
+        // The red shadow beside the frame. The game screen turns it off, so
+        // nothing but the board draws the eye while playing.
+        public bool Shadow = true;
 
         // The layout of the last frame: where tile (x0, y0) starts and how big a tile is.
         Vector2 origin;
@@ -334,7 +337,7 @@ namespace Playtester.Editor
             }
             int cols = x1 - x0 + 1, rows = y1 - y0 + 1;
             // Room for the frame on every side and the shadow on the right and below.
-            float extra = 2 * FrameShare + ShadowShare;
+            float extra = 2 * FrameShare + (Shadow ? ShadowShare : 0f);
             cell = Mathf.Max(2f, Mathf.Floor(Mathf.Min(area.width / (cols + extra), area.height / (rows + extra))));
             float w = cell * (cols + extra), h = cell * (rows + extra);
             origin = new Vector2(Mathf.Floor(area.x + (area.width - w) * 0.5f + cell * FrameShare),
@@ -353,11 +356,13 @@ namespace Playtester.Editor
             int cols = x1 - x0 + 1, rows = y1 - y0 + 1;
             bool highlighting = marks.Highlight >= 0;
 
-            // The red shadow, then the ink frame, like a poster pinned on a wall.
+            // The red shadow (when it is on), then the ink frame, like a poster
+            // pinned on a wall.
             Vector2 size = new Vector2(cell * cols, cell * rows);
             float frame = Mathf.Max(3f, cell * FrameShare), shadow = Mathf.Max(4f, cell * ShadowShare);
-            FillRect(p, origin + new Vector2(shadow - frame, shadow - frame), origin + size + new Vector2(shadow + frame, shadow + frame),
-                     Theme.Blood);
+            if (Shadow)
+                FillRect(p, origin + new Vector2(shadow - frame, shadow - frame), origin + size + new Vector2(shadow + frame, shadow + frame),
+                         Theme.Blood);
             FillRect(p, origin - new Vector2(frame, frame), origin + size + new Vector2(frame, frame), Theme.InkDeep);
 
             // Ground first, then the things. The path is drawn on the marks

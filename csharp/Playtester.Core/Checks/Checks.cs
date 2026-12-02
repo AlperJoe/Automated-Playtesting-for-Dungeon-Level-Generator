@@ -279,6 +279,7 @@ namespace Playtester.Core
         {
             var r = new CheckResult { Id = check.Id, Label = check.Label, Ran = true };
             int min = Def.Setting(check, "min", 0);
+            int max = Def.Setting(check, "max", int.MaxValue);
             int start = StartCell(game, level);
             var parent = new int[level.Ground.Length];
             int[] dist = Bfs(game, level, start, parent);
@@ -293,9 +294,9 @@ namespace Playtester.Core
             }
             r.Value = dist[best];
             r.Cells = PathTo(parent, best);
-            r.Passed = r.Value >= min;
+            r.Passed = r.Value >= min && r.Value <= max;
             r.Reason = "Shortest path: " + Plural(r.Value, "step", "steps") +
-                       " (needs at least " + min + ").";
+                       (max == int.MaxValue ? " (needs at least " + min + ")." : " (allowed " + min + " to " + max + ").");
             return r;
         }
 

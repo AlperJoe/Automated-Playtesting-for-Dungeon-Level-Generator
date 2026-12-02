@@ -585,6 +585,67 @@ namespace Playtester.Editor
             block.Add(slider);
         }
 
+        // A rule's two ends ("at least" and "at most") as one range: both
+        // numbers on the top row and one slider with two handles. The slider
+        // runs over both ends' limits, and each handle stays inside its own
+        // end's limits (the values that were measured to still find levels).
+        public static VisualElement RangePairLine(PlaytesterWindow window, Param low, Param high, string lowPath,
+                                                  string highPath, string undoName, Binder binder)
+        {
+            ToolState state = window.State;
+            var block = new VisualElement();
+            block.AddToClassList("vg-set");
+            var top = Row("vg-set__top");
+            block.Add(top);
+            top.Add(ChangedMarker(() => state.IsChanged(lowPath, low) || state.IsChanged(highPath, high), binder));
+            var name = Text("Allowed", "vg-set__name");
+            name.tooltip = JoinLines(low.Help, high.Help);
+            top.Add(name);
+            top.Add(Spacer());
+            Action settle = AfterSettling(window, undoName);
+            void ChangeNow() => window.ValueChanged(undoName, false);
+
+            int LowOf(int v) => Mathf.Clamp(v, low.Min, low.Max);
+            int HighOf(int v) => Mathf.Clamp(v, high.Min, high.Max);
+            IntegerField lo = BigNumber(() => low.Value, v =>
+            {
+                low.Value = LowOf(v);
+                high.Value = HighOf(Math.Max(high.Value, low.Value));
+                ChangeNow();
+            }, low.Min, low.Max, binder);
+            IntegerField hi = BigNumber(() => high.Value, v =>
+            {
+                high.Value = HighOf(v);
+                low.Value = LowOf(Math.Min(low.Value, high.Value));
+                ChangeNow();
+            }, high.Min, high.Max, binder);
+            top.Add(lo);
+            top.Add(Text("–", "vg-set__dash"));
+            top.Add(hi);
+
+            int from = Math.Min(low.Min, high.Min), to = Math.Max(low.Max, high.Max);
+            if (to <= from) return block;
+            var slider = new MinMaxSlider(low.Value, high.Value, from, to);
+            slider.AddToClassList("vg-set__slider");
+            slider.RegisterValueChangedCallback(e =>
+            {
+                // The slider works in fractions; the rule takes whole numbers.
+                int a = LowOf(Mathf.RoundToInt(e.newValue.x));
+                int b = HighOf(Math.Max(Mathf.RoundToInt(e.newValue.y), a));
+                a = Math.Min(a, b);
+                slider.SetValueWithoutNotify(new Vector2(a, b));
+                if (a == low.Value && b == high.Value) return;
+                low.Value = a;
+                high.Value = b;
+                lo.SetValueWithoutNotify(a);
+                hi.SetValueWithoutNotify(b);
+                settle();
+            });
+            binder.Add(() => slider.SetValueWithoutNotify(new Vector2(low.Value, high.Value)));
+            block.Add(slider);
+            return block;
+        }
+
         // A game rule: the programmer fixed it, so it is one quiet line with
         // a lock, its name and its value, and nothing to click.
         // A value the designer sets somewhere else, shown here as a fact: its

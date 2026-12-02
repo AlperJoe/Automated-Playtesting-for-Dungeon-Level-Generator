@@ -470,6 +470,7 @@ namespace Playtester.Tests
             Console.WriteLine("checks on the paper levels give the measured values");
             GameDefinition game = MiniDungeons.Create();
             game.CheckSetting("threats_on_way", "enabled").Value = 1;
+            game.CheckSetting("distance", "max").Value = 34;     // the paper levels' range, 14 to 34
             game.CheckSetting("survival", "random").Value = 2;   // Fair fight: the average numbers below
             for (int i = 0; i <= 10; ++i)
             {
@@ -485,7 +486,7 @@ namespace Playtester.Tests
                 CheckEq(dist.Value, PaperDistance[i], "distance map" + i);
                 CheckEq(dist.Cells.Count, PaperDistance[i] + 1, "path length map" + i);   // the path, start included
                 CheckEq(thr.Value, PaperThreats[i], "threats map" + i);
-                Check(dist.Passed, "every paper level has at least 14 steps");
+                Check(dist.Passed, "every paper level has 14 to 34 steps");
                 Check(thr.Passed, "and 0 to 4 monsters on the way");
                 CheckResult surv = FindResult(results, "survival");
                 Check(surv != null && surv.Ran && surv.Passed, "survival ran and passed, map" + i);
@@ -502,7 +503,7 @@ namespace Playtester.Tests
                               120, 121, 122, 123, 135, 136, 137, 125 },
                       "map0 threats path");
             CheckEq(FindResult(map0, "connectivity").Reason, "Every object can be reached.", "connectivity reason");
-            CheckEq(FindResult(map0, "distance").Reason, "Shortest path: 20 steps (needs at least 14).", "distance reason");
+            CheckEq(FindResult(map0, "distance").Reason, "Shortest path: 20 steps (allowed 14 to 34).", "distance reason");
             CheckEq(FindResult(map0, "threats_on_way").Reason, "0 on the way (allowed 0 to 4).", "threats reason");
             CheckEq(FindResult(map0, "survival").Reason, "Can reach the exit alive with 40 HP left (30 steps).",
                     "survival reason");
@@ -616,6 +617,9 @@ namespace Playtester.Tests
             Console.WriteLine("the generation loop retries, is repeatable, and reports failures");
             if (!BridgeOrSkip()) return;
             GameDefinition game = MiniDungeons.Create();
+            // The C++ tool's shortest-way order has no upper end; the seeds
+            // below were measured on it.
+            game.CheckSetting("distance", "max").Value = 1000;
             using (var source = new GeneratorSource())
             {
                 Check(source.Load(Path.Combine(ScriptDir, game.Generator.Script)), "load: " + source.Error);
@@ -1090,6 +1094,9 @@ namespace Playtester.Tests
             CheckResult any = Checks.Measure(game, map8, cases);
             Check(!any.Ran, "with every case on Any it does not run");
 
+            // MiniDungeons offers only the worst case; the check knows the
+            // average case too, so the test adds it.
+            cases.Settings.Add(Def.Choice("average", "Average case", new[] { "Any", "Lives", "Dies" }, 0));
             game.CheckSetting("cases", "average").Value = 1;   // lives
             game.CheckSetting("cases", "worst").Value = 2;     // dies
             CheckResult fair = Checks.Measure(game, map8, cases);
@@ -1210,9 +1217,24 @@ namespace Playtester.Tests
 
         public static int Main(string[] args)
         {
+            // --calibrate [check ids] measures the limits of the designer's
+            // rules instead of running the tests (Calibrate.cs).
+            int flag = Array.IndexOf(args, "--calibrate");
+            bool calibrate = flag >= 0;
+            var only = new List<string>();
+            if (calibrate)
+            {
+                only = args.Skip(flag + 1).ToList();
+                args = args.Take(flag).ToArray();
+            }
             root = FindRoot(args);
             SetupBridgeSearch();
             if (!GeneratorSource.BridgeAvailable(out string problem)) Console.WriteLine("note: " + problem);
+            if (calibrate)
+            {
+                Calibrate.Run(ScriptDir, only);
+                return 0;
+            }
 
             TestDefinitionsAreValid();
             TestGeneratorValues();
