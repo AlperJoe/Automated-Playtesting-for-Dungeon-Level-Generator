@@ -86,7 +86,13 @@ namespace Playtester.Core
                     r.Reason = s.Problem;
                     return r;
                 }
-                if ((want == 1) != s.Survivable) r.Passed = false;
+                if ((want == 1) != s.Survivable)
+                {
+                    r.Passed = false;
+                    // The way the hero lived through, when "dies" was asked
+                    // (none when "lives" was asked and he died).
+                    if (r.Cells.Count == 0) r.Cells = s.Path;
+                }
                 said.Add(CaseNames[i] + (s.Survivable ? " lives" : " dies"));
                 ++r.Value;
             }

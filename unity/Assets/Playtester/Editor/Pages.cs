@@ -425,7 +425,10 @@ namespace Playtester.Editor
         }
 
         // Roguelite: one tile per floor of the run. A click shows that floor
-        // on the map; the colour says how the Scout does there.
+        // on the map; the colour says how the Scout does there. A floor that
+        // broke a rule (no level number kept every rule within the tries, so
+        // the run kept the first one) has a brass crack on its tile; on
+        // the map, the broken rule is drawn in brass too.
         static VisualElement Floors(PlaytesterWindow window)
         {
             ToolState state = window.State;
@@ -444,16 +447,75 @@ namespace Playtester.Editor
                 if (level.Solve == null) tile.AddToClassList("vg-floor--never");
                 else if (!level.Solve.Survivable) tile.AddToClassList("vg-floor--died");
                 if (i == state.RunLevel) tile.AddToClassList("vg-floor--on");
+                string broken = BrokenRule(state, level.Report);
+                if (broken != null) tile.Add(new Crack());
                 tile.Add(Theme.Text((i + 1).ToString(), "vg-stencil", "vg-floor__number"));
                 tile.tooltip = "Floor " + (i + 1) + ": " + (level.Solve == null ? "the Scout never gets here."
                                                            : level.Solve.Survivable ? "the Scout gets through."
-                                                           : "the Scout dies here.");
+                                                           : "the Scout dies here.")
+                               + (broken != null ? " It breaks " + broken + "." : "");
                 tile.RegisterCallback<ClickEvent>(e => window.ShowRunLevel(index));
                 Widgets.Pressable(tile);
                 grid.Add(tile);
             }
             block.Add(grid);
             return block;
+        }
+
+        // The name of the first rule a floor broke, or null.
+        static string BrokenRule(ToolState state, GenerationReport report)
+        {
+            if (report == null || report.Passed) return null;
+            foreach (CheckResult r in report.Results)
+                if (r.Ran && !r.Passed) return r.Label.ToUpperInvariant();
+            return null;
+        }
+
+        // A crack down the right side of a floor's tile, beside the number: a
+        // brass zigzag with a short branch and a dark edge, so it shows on
+        // every colour the tile can have.
+        class Crack : VisualElement
+        {
+            static readonly Vector2[] Main =
+            {
+                new Vector2(0.70f, 0.00f), new Vector2(0.80f, 0.24f), new Vector2(0.73f, 0.40f),
+                new Vector2(0.88f, 0.58f), new Vector2(0.83f, 0.74f), new Vector2(1.00f, 0.90f),
+            };
+            static readonly Vector2[] Branch = { new Vector2(0.80f, 0.24f), new Vector2(1.00f, 0.16f) };
+
+            public Crack()
+            {
+                pickingMode = PickingMode.Ignore;
+                AddToClassList("vg-floor__crack");
+                generateVisualContent += Draw;
+            }
+
+            void Draw(MeshGenerationContext mgc)
+            {
+                Rect box = contentRect;
+                if (box.width <= 0f || box.height <= 0f) return;
+                Painter2D p = mgc.painter2D;
+                p.lineJoin = LineJoin.Miter;
+                p.lineCap = LineCap.Butt;
+                Line(p, box, Main, Theme.Ink, 4f);
+                Line(p, box, Branch, Theme.Ink, 3.6f);
+                Line(p, box, Main, Theme.Brass, 2f);
+                Line(p, box, Branch, Theme.Brass, 1.6f);
+            }
+
+            static void Line(Painter2D p, Rect box, Vector2[] points, Color colour, float width)
+            {
+                p.strokeColor = colour;
+                p.lineWidth = width;
+                p.BeginPath();
+                for (int k = 0; k < points.Length; ++k)
+                {
+                    var at = new Vector2(box.x + points[k].x * box.width, box.y + points[k].y * box.height);
+                    if (k == 0) p.MoveTo(at);
+                    else p.LineTo(at);
+                }
+                p.Stroke();
+            }
         }
     }
 }

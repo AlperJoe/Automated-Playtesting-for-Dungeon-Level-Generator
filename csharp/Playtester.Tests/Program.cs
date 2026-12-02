@@ -470,7 +470,6 @@ namespace Playtester.Tests
             Console.WriteLine("checks on the paper levels give the measured values");
             GameDefinition game = MiniDungeons.Create();
             game.CheckSetting("threats_on_way", "enabled").Value = 1;
-            game.CheckSetting("distance", "max").Value = 34;     // the paper levels' range, 14 to 34
             game.CheckSetting("survival", "random").Value = 2;   // Fair fight: the average numbers below
             for (int i = 0; i <= 10; ++i)
             {
@@ -617,9 +616,6 @@ namespace Playtester.Tests
             Console.WriteLine("the generation loop retries, is repeatable, and reports failures");
             if (!BridgeOrSkip()) return;
             GameDefinition game = MiniDungeons.Create();
-            // The C++ tool's shortest-way order has no upper end; the seeds
-            // below were measured on it.
-            game.CheckSetting("distance", "max").Value = 1000;
             using (var source = new GeneratorSource())
             {
                 Check(source.Load(Path.Combine(ScriptDir, game.Generator.Script)), "load: " + source.Error);

@@ -54,6 +54,7 @@ namespace Playtester.Editor
     {
         public List<int> Bad = new List<int>();    // tiles of a failed check, outlined in red
         public List<int> Path = new List<int>();   // a measured path, drawn as small dots
+        public List<int> Broken = new List<int>(); // the path of a rule this level broke, drawn as brass dots
         public int Highlight = -1;                 // an object whose tiles light up, or -1
         public bool Arrow;                         // an arrow points at the lit tiles ("WAY OUT")
         public bool FrameGlow;                     // the whole map's frame lights up
@@ -434,11 +435,13 @@ namespace Playtester.Editor
         {
             if (!ComputeLayout()) return;
             Painter2D p = ctx.painter2D;
-            DrawPath(p);
+            DrawPath(p, marks.Broken, Theme.Brass);
+            DrawPath(p, marks.Path, PathDot);
             float pulse = 0.65f + 0.35f * Mathf.Sin((float)Now * 5f);
             if (marks.FrameGlow)
             {
-                // Pointing at the map itself lights its whole frame.
+                // Pointing at the map itself lights its whole frame; so does a
+                // floor of a run that broke a rule.
                 int cols = x1 - x0 + 1, rows = y1 - y0 + 1;
                 float frame = Mathf.Max(3f, cell * FrameShare);
                 float width = Mathf.Max(2f, frame * 0.6f);
@@ -535,13 +538,12 @@ namespace Playtester.Editor
             arrowLabel.style.translate = new Translate(Length.Percent(-50), Length.Percent(dir < 0 ? -100 : 0));
         }
 
-        // The path: a small ring on the tile it starts from, and one dot on
+        // A path: a small ring on the tile it starts from, and one dot on
         // every tile the hero steps onto, the last one included. So the dots
         // can be counted, and their number is the number of steps. A tile the
         // hero steps onto twice gets two dots side by side.
-        void DrawPath(Painter2D p)
+        void DrawPath(Painter2D p, List<int> path, Color dot)
         {
-            List<int> path = marks.Path;
             if (path == null || path.Count == 0) return;
             int size = level.Width * level.Height;
             float r = Mathf.Max(2f, cell * 0.1f);
@@ -551,7 +553,7 @@ namespace Playtester.Editor
             {
                 Vector2 c = TileMid(path[0]);
                 Ring(p, c, r * 1.9f, PathInk, edge * 2f + 2.5f);
-                Ring(p, c, r * 1.9f, PathDot, 2.5f);
+                Ring(p, c, r * 1.9f, dot, 2.5f);
             }
 
             var visits = new Dictionary<int, int>();
@@ -570,7 +572,7 @@ namespace Playtester.Editor
                 float shift = (drawn[tile] - 1 - (visits[tile] - 1) * 0.5f) * gap;
                 Vector2 c = TileMid(tile) + new Vector2(shift, 0f);
                 Circle(p, c, r + edge, PathInk);
-                Circle(p, c, r, PathDot);
+                Circle(p, c, r, dot);
             }
         }
 

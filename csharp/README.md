@@ -35,9 +35,11 @@ values that still find a level. The limits come from a measurement:
 
     LS_BRIDGE_DIR=build dotnet run --project csharp/Playtester.Tests -- --calibrate
 
-For each rule with an "at least" and an "at most" end, it tries one end at a
-time from 100 level numbers, with every other rule at its default, and keeps
-a value when the tool finds a level for at least 70 of them within the try
+For each rule with an "at least" and an "at most" end, it moves one end at a
+time while the other end stays at its default, from 100 level numbers, with
+every other rule at its default, and keeps a value when the tool finds a
+level for at least 70 of them within the try limit. The other side of each
+handle runs to the lowest or highest reading the raw levels had, which is no
 limit. It also gives the find rate of each option of a choice (Monster
 cases). Check ids after `--calibrate` (for example `distance`) measure only
 those rules. The numbers are copied into the game definition by hand, so run

@@ -256,16 +256,17 @@ namespace Playtester.Core.Games
                 Kind = CheckKind.Distance,
                 Settings =
                 {
-                    // The slider only offers values that still find a level
-                    // from at least 70 of 100 level numbers (measured with
-                    // Playtester.Tests --calibrate): at least 29 finds one 75%
-                    // of the time, 30 only 53%; at most 14 finds one 85% of the
-                    // time, 13 only 55%. The paper levels have 14 to 34, so the
-                    // default is the paper range cut to the slider. The
-                    // generator never made a shortest way above 31.
+                    // The defaults are the paper levels' range, 14 to 34. Each
+                    // handle only offers values that still find a level from at
+                    // least 70 of 100 level numbers while the other handle stays
+                    // at its default (measured with Playtester.Tests
+                    // --calibrate): at least 29 finds one 73% of the time, 30
+                    // only 50%; at most 14 finds one 71% of the time. The other
+                    // ends (12 and 34) are no limit: the generator made shortest
+                    // ways of 12 to 31 steps.
                     Toggle("enabled", "On", true),
-                    Number("min", "At least", 14, 14, 29, "Fewest steps on the shortest way."),
-                    Number("max", "At most", 29, 14, 29, "Most steps on the shortest way."),
+                    Number("min", "At least", 14, 12, 29, "Fewest steps on the shortest way."),
+                    Number("max", "At most", 34, 14, 34, "Most steps on the shortest way."),
                 },
             };
 
@@ -278,12 +279,14 @@ namespace Playtester.Core.Games
                 Kind = CheckKind.ThreatsOnWay,
                 Settings =
                 {
-                    // Measured like the shortest way: at least 4 finds a level
-                    // 97% of the time, 5 only 58%; at most 0 always finds one.
-                    // The paper levels have 0 to 4, the whole slider.
+                    // The defaults are the paper levels' range, 0 to 4. Measured
+                    // like the shortest way: at least 4 (with at most 4) finds a
+                    // level 96% of the time, and at least 5 cannot be picked
+                    // because the generator rarely makes it (58% with no upper
+                    // end). At most 0 always finds one. At most 6 is no limit.
                     Toggle("enabled", "On", false),
                     Number("min", "At least", 0, 0, 4, "Fewest monsters the hero must fight."),
-                    Number("max", "At most", 4, 0, 4, "Most monsters the hero must fight."),
+                    Number("max", "At most", 4, 0, 6, "Most monsters the hero must fight."),
                 },
             };
 

@@ -1,18 +1,21 @@
 // Measures the limits of the designer's rules (Playtester.Tests --calibrate).
 //
 // A rule's slider should only offer values that still find a level. For each
-// rule with an "at least" and an "at most" value, this tries one end at a
-// time, from many level numbers, with every other rule at the game's default:
-//   - "at least X" with no upper end: the highest X that still finds a level
-//     from at least FindRate of the numbers (within the game's try limit);
-//   - "at most Y" with no lower end: the lowest Y that still does.
-// The slider then runs from that Y to that X. For a choice (Monster cases),
-// it gives how often each option finds a level. Values inside the middle 80%
-// of the raw levels always find one, so each scan starts at the edge of that
-// middle part. Names of checks after --calibrate measure only those checks
-// (two runs can then share the work).
-// It also prints what the raw levels measure, before any rule throws one
-// away. The numbers it prints are copied into the game definition by hand.
+// rule with an "at least" and an "at most" end, this moves one end at a time
+// while the other end stays at its default (as a designer does who moves one
+// handle), from many level numbers, with every other rule at its default:
+//   - "at least X": the highest X that still finds a level from at least
+//     FindRate of the numbers (within the game's try limit);
+//   - "at most Y": the lowest Y that still does.
+// The "at least" handle then runs from the lowest reading of the raw levels
+// (no limit) to that X, and the "at most" handle from that Y to the highest
+// raw reading (no limit). Moving both handles close together can still find
+// nothing. For a choice (Monster cases), it gives how often each option finds
+// a level.
+// Values inside the middle 80% of the raw levels always find one, so each
+// scan starts at the edge of that middle part. Names of checks after
+// --calibrate measure only those checks (two runs can then share the work).
+// The numbers it prints are copied into the game definition by hand.
 
 using System;
 using System.Collections.Generic;
@@ -30,6 +33,8 @@ namespace Playtester.Tests
 
         // The middle 80% of the raw levels' readings, by check id.
         static readonly Dictionary<string, (int lo, int hi)> middle = new Dictionary<string, (int, int)>();
+        // The lowest and highest raw readings, by check id.
+        static readonly Dictionary<string, (int lo, int hi)> rawRange = new Dictionary<string, (int, int)>();
 
         public static void Run(string scriptDir, ICollection<string> only)
         {
@@ -79,6 +84,7 @@ namespace Playtester.Tests
             {
                 List<int> v = kv.Value.OrderBy(x => x).ToList();
                 middle[kv.Key] = (v[v.Count / 10], v[v.Count * 9 / 10]);
+                rawRange[kv.Key] = (v.First(), v.Last());
                 Console.WriteLine("raw levels, " + game.Goal.Checks.First(c => c.Id == kv.Key).Label + ": " + v.First() + " to " + v.Last() +
                                   ", middle 80% " + v[v.Count / 10] + " to " + v[v.Count * 9 / 10] +
                                   ", median " + v[v.Count / 2]);
@@ -110,29 +116,33 @@ namespace Playtester.Tests
 
             (int lo, int hi) mid = middle.TryGetValue(checkId, out var m) ? m : (minP.Value, maxP.Value);
 
-            // "At least X", no upper end: up from the middle's top until it fails twice.
-            Console.WriteLine(label + ", at least X (no upper end):");
+            // "At least X", the upper end at its default: up from the middle's
+            // top until it fails twice.
+            Console.WriteLine(label + ", at least X (at most " + maxP.Value + "):");
             int high = mid.hi, misses = 0;
-            for (int x = mid.hi; x <= 200 && misses < 2; ++x)
+            for (int x = mid.hi; x <= maxP.Value && misses < 2; ++x)
             {
-                double r = Rate(source, g => { On(g); g.CheckSetting(checkId, "min").Value = x; g.CheckSetting(checkId, "max").Value = 1000; });
+                double r = Rate(source, g => { On(g); g.CheckSetting(checkId, "min").Value = x; });
                 Console.WriteLine("  " + x + ": " + Percent(r));
                 if (r >= FindRate) { high = x; misses = 0; }
                 else ++misses;
             }
 
-            // "At most Y", no lower end: down from the middle's bottom until it fails twice.
-            Console.WriteLine(label + ", at most Y (no lower end):");
+            // "At most Y", the lower end at its default: down from the
+            // middle's bottom until it fails twice.
+            Console.WriteLine(label + ", at most Y (at least " + minP.Value + "):");
             int low = mid.lo;
             misses = 0;
-            for (int y = mid.lo; y >= 0 && misses < 2; --y)
+            for (int y = mid.lo; y >= minP.Value && misses < 2; --y)
             {
-                double r = Rate(source, g => { On(g); g.CheckSetting(checkId, "min").Value = 0; g.CheckSetting(checkId, "max").Value = y; });
+                double r = Rate(source, g => { On(g); g.CheckSetting(checkId, "max").Value = y; });
                 Console.WriteLine("  " + y + ": " + Percent(r));
                 if (r >= FindRate) { low = y; misses = 0; }
                 else ++misses;
             }
-            Console.WriteLine("=> " + label + ": slider from " + low + " to " + high + "\n");
+            (int lo, int hi) raw = rawRange.TryGetValue(checkId, out var w) ? w : (minP.Min, maxP.Max);
+            Console.WriteLine("=> " + label + ": at least from " + raw.lo + " to " + high +
+                              ", at most from " + low + " to " + raw.hi + "\n");
         }
 
         static void Choice(GeneratorSource source, string checkId, string paramId)
