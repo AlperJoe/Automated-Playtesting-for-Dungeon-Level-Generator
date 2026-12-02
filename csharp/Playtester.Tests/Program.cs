@@ -1068,7 +1068,6 @@ namespace Playtester.Tests
         {
             Console.WriteLine("designer values are kept and put back, inside their limits");
             GameDefinition changed = MiniDungeons.Create();
-            changed.CheckSetting("survival", "random").Value = 3;   // Doom
             changed.CheckSetting("threats_on_way", "max").Value = 2;
             Param walls = changed.FindParam("wall", "count");
             walls.Random = false; walls.Value = 60;
@@ -1085,6 +1084,8 @@ namespace Playtester.Tests
                                             "object/monster/count", "object/treasure/count", "object/potion/count" })
                 Check(entries.TrueForAll(e => e.Path != rule), "the rule " + rule + " is not a designer value");
             Check(entries.TrueForAll(e => e.Path != "check/connectivity/enabled"), "fixed check settings are not kept");
+            Check(entries.TrueForAll(e => e.Path != "check/survival/random"),
+                  "the survival order counts damage like the game, so it is not a designer value");
 
             GameDefinition fresh = MiniDungeons.Create();
             CheckEq(DesignerValues.Apply(fresh, entries), entries.Count, "every entry is used");
@@ -1096,7 +1097,6 @@ namespace Playtester.Tests
                 Check(a.Path == b.Path && a.Value == b.Value && a.Random == b.Random && a.Lo == b.Lo && a.Hi == b.Hi,
                       "value " + a.Path + " comes back the same");
             }
-            CheckEq(fresh.CheckSetting("survival", "random").Value, 3, "survival counts the worst case (Doom)");
             CheckEq(fresh.CheckSetting("threats_on_way", "max").Value, 2, "threats setting");
             CheckEq(fresh.FindParam("wall", "count").Random, false, "walls switched to a fixed number");
             CheckEq(fresh.CheckSetting("distance", "min").Value, 18, "distance setting");
@@ -1139,12 +1139,14 @@ namespace Playtester.Tests
                 new ValueEntry { Path = "check/distance/enabled", Value = 7 },
                 new ValueEntry { Path = "check/survival/random", Value = 9 },
             };
-            CheckEq(DesignerValues.Apply(other, wild), 5, "all five are used");
+            // The survival order's damage counting is fixed (like the game), so
+            // its entry is not used.
+            CheckEq(DesignerValues.Apply(other, wild), 4, "the four values the designer can set are used");
             Param minSteps = other.CheckSetting("distance", "min");
             CheckEq(minSteps.Value, minSteps.Max, "too many steps is cut to the maximum");
             Param maxThreats = other.CheckSetting("threats_on_way", "max");
             CheckEq(maxThreats.Value, maxThreats.Min, "a negative value is raised to the minimum");
-            CheckEq(other.CheckSetting("survival", "random").Value, 3, "a choice stays one of its options");
+            CheckEq(other.CheckSetting("survival", "random").Value, 0, "a fixed choice is not changed");
             Param wallRange = other.FindParam("wall", "count");
             Check(wallRange.Lo == wallRange.Min && wallRange.Hi == wallRange.Max,
                   "a swapped, too wide range is put in order and cut to the limits");

@@ -244,6 +244,7 @@ namespace Playtester.Core.Games
                 Hint = "Use fewer walls.",
                 Kind = CheckKind.Connectivity,
                 Settings = { Fixed(Toggle("enabled", "On", true, "Always on.")) },
+                RuleOf = "map",
             };
 
             var distance = new Check
@@ -280,21 +281,25 @@ namespace Playtester.Core.Games
                 Id = "survival",
                 Label = "Hero can survive to the exit",
                 Help = "The hero can reach the exit alive.",   // the solver tries every way, with potions
-                Hint = "Change the walls, or pick Fair fight.",
+                Hint = "Change the walls.",
                 Kind = CheckKind.Survival,
                 Settings =
                 {
                     Toggle("enabled", "On", true),
-                    // Fate is the real game: each monster's damage is rolled once
-                    // when the level starts. Fortune counts 5, Fair fight 9 (the
-                    // middle of 5 to 14), Doom 14. With Doom, one of the 11 paper
-                    // levels (map8) cannot be survived.
-                    OptionHelp(Choice("random", "Monster damage", new[] { "Fate", "Fortune", "Fair fight", "Doom" }, 0,
-                                      "How monster damage is counted."),
-                               "Rolled once per monster, like the game.",
-                               "Every monster hits its lowest.",
-                               "Every monster hits its middle value.",
-                               "Every monster hits its highest."),
+                    // The order counts monster damage like the real game: each
+                    // monster's damage is rolled once when the level starts.
+                    // So it is fixed. The tool's Scout can look at the same level
+                    // with the other ways of counting (best case 5, average case
+                    // 9, worst case 14) without making a new level. With the
+                    // worst case, one of the 11 paper levels (map8) cannot be
+                    // survived.
+                    Fixed(OptionHelp(Choice("random", "Monster damage",
+                                            new[] { "Random", "Best case", "Average case", "Worst case" }, 0,
+                                            "How monster damage is counted."),
+                                     "Each monster's damage is rolled once, like the game.",
+                                     "Every monster hits its lowest.",
+                                     "Every monster hits its average.",
+                                     "Every monster hits its highest.")),
                 },
             };
 

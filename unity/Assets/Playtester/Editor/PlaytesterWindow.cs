@@ -4,11 +4,12 @@
 // The window opens on the start screen (StartScreen), where the designer
 // picks a game. The tool screen then shows that game in two halves.
 //
-// The left panel (LeftPanel) has two big tabs. GAME ELEMENTS (ElementsPanel)
-// holds the game's five parts and the values the designer can change. THE
-// SCOUT (ScoutPanel) reports on the level: the Scout goes in first and comes
-// back with the truth (alive or dead, HP at the exit, steps, which orders
-// the level meets).
+// The left panel (LeftPanel) has two big tabs. GAME RULES (ElementsPanel)
+// shows the game's five parts and their rules. THE SCOUT (ScoutPanel)
+// reports on the level: the Scout goes in first and comes back with the
+// truth (alive or dead, HP at the exit, steps), with monster damage counted
+// the way the designer picks. What the designer changes, the level filters,
+// sits beside the map (FiltersPanel).
 //
 // The right side (Pages) has two pages. The first asks for the expedition:
 // One level or Roguelite, as two posters. A click on a poster makes the
@@ -75,6 +76,7 @@ namespace Playtester.Editor
         [SerializeField] string designerValues = "";
         [SerializeField] int mode = (int)ToolMode.Solo;
         [SerializeField] int runLevel;
+        [SerializeField] int scoutMode;
         [SerializeField] int gameIndex;
         [SerializeField] bool shrunkForPlay;
         [SerializeField] bool onStartScreen = true;
@@ -145,6 +147,7 @@ namespace Playtester.Editor
                 Seed = seed,
                 Mode = (ToolMode)mode,
                 RunLevel = runLevel,
+                ScoutMode = scoutMode,
                 Tab = (LeftTab)tab,
                 Page = (ToolPage)page,
                 OpenCategory = openCategory,
@@ -306,6 +309,7 @@ namespace Playtester.Editor
             designerValues = ValueSet.ToJson(State.Game);
             mode = (int)State.Mode;
             runLevel = State.RunLevel;
+            scoutMode = State.ScoutMode;
             gameIndex = State.GameIndex;
         }
 
@@ -497,6 +501,14 @@ namespace Playtester.Editor
             ValueChanged("Reset " + o.Name, true);
         }
 
+        // Every level filter back to the game's defaults. The game is copied
+        // again from its defaults, so the screen is built again.
+        public void ResetAllValues()
+        {
+            State.ResetValues();
+            ValueChanged("Reset filters", true);
+        }
+
         // A poster was clicked: it rises, and the level page takes its place
         // with a new level (One level) or run (Roguelite).
         public void ChooseExpedition(ToolMode newMode, VisualElement poster)
@@ -599,6 +611,17 @@ namespace Playtester.Editor
             EditorApplication.EnterPlaymode();
         }
 
+        // The Scout counts monster damage another way. The level stays; only
+        // the Scout walks it again.
+        public void SetScoutMode(int mode)
+        {
+            if (State.ScoutMode == mode) return;
+            State.ScoutMode = mode;
+            State.Rescout();
+            SaveViewState();
+            QueueRefresh();
+        }
+
         public void SetHoverObject(int index)
         {
             if (State.HoverObject == index) return;
@@ -685,10 +708,14 @@ namespace Playtester.Editor
                 CheckResult pointed = State.Reading(State.HoverCheck);
                 if (pointed != null && State.KindOf(pointed.Id) != CheckKind.Connectivity) marks.Path = pointed.Cells;
             }
-            // Roguelite: the way through this floor with the HP carried in.
-            RunLevel level = State.CurrentRunLevel;
-            if (State.HoverCheck == ToolState.RunPath && level != null && level.Solve != null)
-                marks.Path = level.Solve.Path;
+            // The Scout's way: through the level, or through this floor of the
+            // run with the HP carried in.
+            if (State.HoverCheck == ToolState.ScoutPath)
+            {
+                RunLevel level = State.CurrentRunLevel;
+                SolverResult walk = State.Roguelite ? (level != null ? level.Solve : null) : State.ScoutSolve;
+                if (walk != null && walk.Ran && walk.Survivable) marks.Path = walk.Path;
+            }
             map.Show(State.Game, State.Report.Level, marks, null);
         }
 

@@ -1,9 +1,9 @@
 // Part 5 in Unity, the left panel of Vanguard: the game's name, a way back to
 // all games, and two big tabs under them.
 //
-// GAME ELEMENTS (ElementsPanel) shows what the level is made of and what the
-// designer can change. THE SCOUT (ScoutPanel) is the report on the level on
-// the right, with the orders every new level must meet (OrdersPanel). The open tab sits on the panel's dark ink with a red line under
+// GAME RULES (ElementsPanel) shows what the game is made of and its rules.
+// THE SCOUT (ScoutPanel) is the report on the level on the right. What the
+// designer changes is in LEVEL FILTERS, beside the map (FiltersPanel). The open tab sits on the panel's dark ink with a red line under
 // it; the other one is a raised button. The Scout's tab carries a small tag
 // with the verdict ("Waiting for a level", "Survived", "Died"), so the answer
 // shows even while the elements are open.
@@ -45,8 +45,8 @@ namespace Playtester.Editor
                 ElementsPanel.Build(window, content);
                 return;
             }
-            // The Scout's report and the orders; the scroll view is a safety
-            // net for a small window or a game with many orders.
+            // The Scout's report; the scroll view is a safety net for a small
+            // window.
             var scroll = new ScrollView(ScrollViewMode.Vertical);
             scroll.AddToClassList("vg-scout-scroll");
             scroll.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
@@ -67,13 +67,11 @@ namespace Playtester.Editor
         static VisualElement ElementsTab(PlaytesterWindow window)
         {
             ToolState state = window.State;
-            var tab = Tab(window, LeftTab.Elements, "The game's parts and your values.");
+            var tab = Tab(window, LeftTab.Elements, "What the game is: its parts and its rules.");
             var texts = new VisualElement();
             texts.AddToClassList("vg-tab__texts");
             texts.Add(Theme.Text("GAME RULES", "vg-stencil", "vg-tab__title"));
-            int parts = ElementsPanel.Categories.Length;
-            int tunable = ElementsPanel.TunableCount(state.Game);
-            texts.Add(Theme.Text(parts + " parts, " + tunable + " you can tune", null, "vg-tab__sub"));
+            texts.Add(Theme.Text("All game elements", null, "vg-tab__sub"));
             tab.Add(texts);
             return tab;
         }
@@ -81,7 +79,7 @@ namespace Playtester.Editor
         static VisualElement ScoutTab(PlaytesterWindow window)
         {
             ToolState state = window.State;
-            var tab = Tab(window, LeftTab.Scout, "The Scout's report on this level, and the orders every level must meet.");
+            var tab = Tab(window, LeftTab.Scout, "Albert the Scout's report on this level.");
             tab.AddToClassList("vg-tab--scout");
             tab.Add(Theme.Picture("scout", 40, 48, "vg-tab__avatar"));
             var texts = new VisualElement();

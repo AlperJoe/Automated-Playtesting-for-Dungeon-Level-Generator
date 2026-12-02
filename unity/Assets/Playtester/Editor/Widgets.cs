@@ -387,7 +387,10 @@ namespace Playtester.Editor
         // A game rule is one calm line: a lock, its name and its value.
         // `path` is where the value lives (DesignerValues), `undoName` what
         // Edit > Undo calls this change.
-        public static VisualElement ParamLine(PlaytesterWindow window, Param p, string path, string undoName)
+        // `binder` is the one that keeps it up to date: the left panel's by
+        // default, the level page's for a line on that page.
+        public static VisualElement ParamLine(PlaytesterWindow window, Param p, string path, string undoName,
+                                              Binder binder = null)
         {
             if (!p.Visible)
             {
@@ -398,7 +401,7 @@ namespace Playtester.Editor
             if (!p.Editable) return RuleLine(p);
 
             ToolState state = window.State;
-            Binder binder = window.PanelBinder;
+            binder = binder ?? window.PanelBinder;
             var block = new VisualElement();
             block.AddToClassList("vg-set");
             var top = Row("vg-set__top");
@@ -525,7 +528,22 @@ namespace Playtester.Editor
 
         // A game rule: the programmer fixed it, so it is one quiet line with
         // a lock, its name and its value, and nothing to click.
-        static VisualElement RuleLine(Param p)
+        // A value the designer sets somewhere else, shown here as a fact: its
+        // name and value, no lock, and a tooltip that says where to change it.
+        // The value follows changes through `binder`.
+        public static VisualElement InfoLine(Param p, string where, Binder binder)
+        {
+            var line = Row("vg-param");
+            line.tooltip = where;
+            line.Add(Text(p.Label, "vg-param__label--rule"));
+            var value = Text(ValueText(p), "vg-param__fixed");
+            binder.Add(() => value.text = ValueText(p));
+            line.Add(value);
+            return line;
+        }
+
+        // A game rule as a line: a lock, its name and its value.
+        public static VisualElement RuleLine(Param p)
         {
             var line = Row("vg-param");
             line.tooltip = p.Help.Length > 0 ? p.Help : RuleNote;
