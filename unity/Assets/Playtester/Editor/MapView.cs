@@ -105,6 +105,11 @@ namespace Playtester.Editor
         readonly Label arrowLabel;            // "WAY OUT" beside the arrow
         readonly IVisualElementScheduledItem animation;
 
+        // A part of the level to show instead of all of it, like a close-up
+        // photo: CropWidth by CropHeight tiles from (CropX, CropY). A width
+        // of 0 shows the whole level.
+        public int CropX, CropY, CropWidth, CropHeight;
+
         // The layout of the last frame: where tile (x0, y0) starts and how big a tile is.
         Vector2 origin;
         float cell;
@@ -314,8 +319,19 @@ namespace Playtester.Editor
             if (game == null || level == null || level.Empty) return false;
             Rect area = contentRect;
             if (area.width <= 0 || area.height <= 0) return false;
-            // The empty border around the level is cropped, then the map is centred.
-            ContentBounds(level, out x0, out y0, out x1, out y1);
+            // The empty border around the level is cropped (or the close-up
+            // is taken), then the map is centred.
+            if (CropWidth > 0 && CropHeight > 0)
+            {
+                x0 = Mathf.Clamp(CropX, 0, level.Width - 1);
+                y0 = Mathf.Clamp(CropY, 0, level.Height - 1);
+                x1 = Mathf.Min(level.Width - 1, x0 + CropWidth - 1);
+                y1 = Mathf.Min(level.Height - 1, y0 + CropHeight - 1);
+            }
+            else
+            {
+                ContentBounds(level, out x0, out y0, out x1, out y1);
+            }
             int cols = x1 - x0 + 1, rows = y1 - y0 + 1;
             // Room for the frame on every side and the shadow on the right and below.
             float extra = 2 * FrameShare + ShadowShare;

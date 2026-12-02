@@ -3,8 +3,9 @@
 // At the top, the name VANGUARD with its brass ribbon ("Every dungeon needs
 // someone to go first.") and three numbered stamps that say how the tool is
 // used. Under "CHOOSE A GAME", each game is a poster card: a red header with
-// the game's name, a small level made by that game's own generator with the
-// hero standing at the start, the
+// the game's name, a close-up of a level made by that game's own generator
+// (the part with the hero's start and the most kinds of things, like a
+// photo of the game), the
 // game's one line about itself, and ENTER. A dashed last card, BRING A NEW
 // GAME, opens the README section on adding a game. A red band runs across
 // the back, like paint on a wall. Everything here comes from the game
@@ -24,6 +25,7 @@ namespace Playtester.Editor
             "https://github.com/AlperJoe/Automated-Playtesting-for-Dungeon-Level-Generator#adding-a-game";
 
         const ulong PreviewSeed = 42;   // the same picture every time the window opens
+        const int CropWidth = 6, CropHeight = 4;   // the close-up on the card, in tiles
 
         // Previews are made once per script reload: making a level takes a
         // moment, and the programmer's defaults do not change while Unity runs.
@@ -110,7 +112,12 @@ namespace Playtester.Editor
                         marks.Hero = i;
                         break;
                     }
+                // A close-up, like a photo of the game: the part of the level
+                // with the most kinds of things, the hero's start first.
                 var map = new MapView { pickingMode = PickingMode.Ignore };
+                BestCrop(game, level, CropWidth, CropHeight, out map.CropX, out map.CropY);
+                map.CropWidth = CropWidth;
+                map.CropHeight = CropHeight;
                 map.Show(game, level, marks, null);
                 preview.Add(map);
             }
@@ -167,6 +174,40 @@ namespace Playtester.Editor
                     p.Stroke();
                 }
             }
+        }
+
+        // The CropWidth by CropHeight part of the level that shows the game
+        // best: the hero's start counts most, then each kind of thing, then
+        // each thing.
+        static void BestCrop(GameDefinition game, Level level, int w, int h, out int bestX, out int bestY)
+        {
+            bestX = 0;
+            bestY = 0;
+            int start = game.HeroStartObject(), best = -1;
+            var kinds = new HashSet<int>();
+            for (int y = 0; y + h <= level.Height; ++y)
+                for (int x = 0; x + w <= level.Width; ++x)
+                {
+                    kinds.Clear();
+                    int things = 0;
+                    bool hasStart = false;
+                    for (int dy = 0; dy < h; ++dy)
+                        for (int dx = 0; dx < w; ++dx)
+                        {
+                            int t = level.Thing[level.Cell(x + dx, y + dy)];
+                            if (t < 0) continue;
+                            ++things;
+                            kinds.Add(t);
+                            if (t == start) hasStart = true;
+                        }
+                    int score = (hasStart ? 6 : 0) + 3 * kinds.Count + things;
+                    if (score > best)
+                    {
+                        best = score;
+                        bestX = x;
+                        bestY = y;
+                    }
+                }
         }
 
         // A level for the card: made by the game's generator with the
