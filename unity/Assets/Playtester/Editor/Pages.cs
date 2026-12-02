@@ -7,10 +7,11 @@
 // level: the poster rises (the window waits for it), and page 2 opens with
 // the same poster as its banner, landing from below.
 //
-// Page 2, the level: a small badge with the expedition, the level's name
-// and number ("THE DROWNED VAULT #42"; the same number always gives the same
-// level), and on the right a red PLAY that plays the level inside the window
-// (GameScreen), PLAY IN UNITY for Unity's Game view, and BACK to page 1. The
+// Page 2, the level: its name, and under it its number ("THE DROWNED VAULT
+// #42"; the same number always gives the same level) with a small patch for
+// the expedition; on the right two square buttons, PLAY IN UNITY (Unity's
+// Game view) and BACK (to page 1), and a big red PLAY that plays the level
+// inside the window (GameScreen). The
 // map gets all the space under them. In Roguelite a row of floors picks
 // which level of the run the map shows. The G key makes another level.
 //
@@ -77,9 +78,8 @@ namespace Playtester.Editor
             headRow.Add(Heading("CHOOSE YOUR EXPEDITION", "vg-heading"));
             headRow.Add(Widgets.Spacer());
             headRow.Add(Theme.Text(state.Game.Name.ToUpperInvariant(), "vg-stencil", "vg-expedition__game"));
-            var allGames = Widgets.MakeButton("ALL GAMES", window.ShowStart, "vg-back", "Back to the list of games.");
-            allGames.AddToClassList("vg-heavy");
-            headRow.Add(allGames);
+            headRow.Add(IconButton(new Glyph(Glyph.Kind.Close, 20f), null, window.ShowStart,
+                                   "Close " + state.Game.Name + " and go back to all games (Esc).", "vg-icon-button--close"));
             page.Add(headRow);
 
             string problems = state.Problems(out string unused);
@@ -145,24 +145,13 @@ namespace Playtester.Editor
             page.AddToClassList("vg-page");
             page.AddToClassList("vg-page--level");
 
-            // The top row: a small badge with the expedition, the level's
-            // name and number on the left; PLAY, PLAY IN UNITY and BACK on
-            // the right. The map gets all the space under it.
+            // The top row: the level's name, and under it its number with a
+            // small patch for the expedition; on the right two square buttons
+            // (PLAY IN UNITY and BACK) and a big PLAY. The map gets all the
+            // space under them.
             var top = Widgets.Row("vg-level__top");
             var naming = new VisualElement();
             naming.AddToClassList("vg-level__naming");
-            var badge = new VisualElement { pickingMode = PickingMode.Ignore };
-            badge.AddToClassList("vg-banner");
-            badge.AddToClassList(state.Roguelite ? "vg-banner--run" : "vg-banner--solo");
-            badge.Add(Theme.Text(state.Roguelite ? "ROGUELITE" : "ONE LEVEL", "vg-stencil", "vg-banner__text"));
-            if (bannerEnters)
-            {
-                // It starts a little low and see-through, and the class going
-                // away lets the transition in Vanguard.uss bring it up.
-                badge.AddToClassList("vg-banner--entering");
-                badge.schedule.Execute(() => badge.RemoveFromClassList("vg-banner--entering")).StartingIn(16);
-            }
-            naming.Add(badge);
             var name = Theme.Text(LevelName(state), "vg-stencil", "vg-level__name");
             binder.Add(() => name.text = LevelName(state));
             naming.Add(name);
@@ -177,11 +166,41 @@ namespace Playtester.Editor
             number.RegisterValueChangedCallback(e => window.SeedChanged(e.newValue));
             binder.Add(() => number.SetValueWithoutNotify(state.Seed));
             numberRow.Add(number);
+            var badge = new VisualElement { pickingMode = PickingMode.Ignore };
+            badge.AddToClassList("vg-banner");
+            badge.AddToClassList(state.Roguelite ? "vg-banner--run" : "vg-banner--solo");
+            badge.Add(Theme.Text(state.Roguelite ? "ROGUELITE" : "ONE LEVEL", "vg-stencil", "vg-banner__text"));
+            if (bannerEnters)
+            {
+                // It starts a little low and see-through, and the class going
+                // away lets the transition in Vanguard.uss bring it up.
+                badge.AddToClassList("vg-banner--entering");
+                badge.schedule.Execute(() => badge.RemoveFromClassList("vg-banner--entering")).StartingIn(16);
+            }
+            numberRow.Add(badge);
             naming.Add(numberRow);
             top.Add(naming);
-            top.Add(Widgets.Spacer());
 
             var actions = Widgets.Row("vg-level__actions");
+            bool hasLevel = !state.Report.Level.Empty;
+            Texture logo = UnityIcon();
+            VisualElement unityIcon;
+            if (logo != null)
+            {
+                unityIcon = new VisualElement { pickingMode = PickingMode.Ignore };
+                unityIcon.AddToClassList("vg-icon-button__picture");
+                unityIcon.style.backgroundImage = new StyleBackground(logo as Texture2D);
+            }
+            else
+            {
+                unityIcon = new Glyph(Glyph.Kind.Play, 22f);
+            }
+            var unity = IconButton(unityIcon, "PLAY IN UNITY", window.Play, "Plays it in Unity's Game view.", "vg-icon-button--square");
+            unity.SetEnabled(hasLevel);
+            actions.Add(unity);
+            actions.Add(IconButton(new Glyph(Glyph.Kind.Back, 22f), "BACK", window.BackToGenerate,
+                                   "Back to the expeditions and the rules for new levels (Esc).", "vg-icon-button--square"));
+
             var playWrap = new VisualElement();
             playWrap.AddToClassList("vg-play-wrap");
             playWrap.Add(Shadow());
@@ -193,31 +212,10 @@ namespace Playtester.Editor
             play.Add(Theme.Halftone("halftone-ink", 7));
             play.Add(Theme.Text("PLAY", "vg-stencil", "vg-play__text"));
             play.RegisterCallback<ClickEvent>(e => window.PlayHere());
-            play.SetEnabled(!state.Report.Level.Empty);
+            play.SetEnabled(hasLevel);
             Widgets.Pressable(play, play, playWrap);
             playWrap.Add(play);
             actions.Add(playWrap);
-
-            var side = new VisualElement();
-            side.AddToClassList("vg-level__side-buttons");
-            var unity = new Button(window.Play) { tooltip = "Plays it in Unity's Game view." };
-            unity.AddToClassList("vg-play-unity");
-            Texture unityIcon = UnityIcon();
-            if (unityIcon != null)
-            {
-                var icon = new VisualElement { pickingMode = PickingMode.Ignore };
-                icon.AddToClassList("vg-play-unity__icon");
-                icon.style.backgroundImage = new StyleBackground(unityIcon as Texture2D);
-                unity.Add(icon);
-            }
-            unity.Add(Theme.Text("PLAY IN UNITY", "vg-stencil-bold", "vg-play-unity__text"));
-            unity.SetEnabled(!state.Report.Level.Empty);
-            side.Add(unity);
-            var back = Widgets.MakeButton("BACK", window.BackToGenerate, "vg-back-big",
-                                          "Back to the expeditions and the rules for new levels.");
-            back.AddToClassList("vg-stencil-bold");
-            side.Add(back);
-            actions.Add(side);
             top.Add(actions);
             page.Add(top);
 
@@ -266,6 +264,25 @@ namespace Playtester.Editor
             // on top would make the change take longer than 0.3 s.
             if (window.PageEnters && !bannerEnters) Widgets.EnterSoftly(page);
             return map;
+        }
+
+        // A button that is an icon, with a short word under it when `label` is
+        // given: the square PLAY IN UNITY and BACK, and the cross that closes
+        // a game.
+        static VisualElement IconButton(VisualElement icon, string label, System.Action onClick, string tooltip,
+                                        string className)
+        {
+            var button = new VisualElement { tooltip = tooltip };
+            button.AddToClassList("vg-icon-button");
+            button.AddToClassList(className);
+            button.Add(icon);
+            if (label != null) button.Add(Theme.Text(label, "vg-heavy", "vg-icon-button__label"));
+            button.RegisterCallback<ClickEvent>(e =>
+            {
+                if (button.enabledInHierarchy) onClick();
+            });
+            Widgets.Pressable(button);
+            return button;
         }
 
         // Unity's own logo from the editor's icons, for PLAY IN UNITY, or

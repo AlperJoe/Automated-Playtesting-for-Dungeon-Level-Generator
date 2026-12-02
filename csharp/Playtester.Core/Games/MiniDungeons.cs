@@ -264,8 +264,8 @@ namespace Playtester.Core.Games
             var threats = new Check
             {
                 Id = "threats_on_way",
-                Label = "Monsters on the way",
-                Help = "A new level has this many monsters the hero cannot walk around.",   // 0 to 4 in the paper levels
+                Label = "Monsters you must fight",
+                Help = "Some monsters stand on every way to the exit, so the hero has to fight them. A new level has this many of them.",   // 0 to 4 in the paper levels
                 Hint = "Widen the range, or change the walls.",
                 Kind = CheckKind.ThreatsOnWay,
                 Settings =

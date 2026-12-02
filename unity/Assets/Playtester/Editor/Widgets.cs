@@ -153,6 +153,64 @@ namespace Playtester.Editor
         }
     }
 
+    // A small drawn icon in the bone colour: an arrow back, a cross that
+    // closes, or a play triangle.
+    public class Glyph : VisualElement
+    {
+        public enum Kind { Back, Close, Play }
+
+        readonly Kind kind;
+
+        public Glyph(Kind kind, float size = 22f)
+        {
+            this.kind = kind;
+            style.width = size;
+            style.height = size;
+            style.flexShrink = 0;
+            pickingMode = PickingMode.Ignore;
+            generateVisualContent += Draw;
+        }
+
+        void Draw(MeshGenerationContext ctx)
+        {
+            Rect r = contentRect;
+            if (r.width <= 0 || r.height <= 0) return;
+            Painter2D p = ctx.painter2D;
+            float s = Mathf.Min(r.width, r.height), x = r.x, y = r.y;
+            p.strokeColor = Theme.Bone;
+            p.fillColor = Theme.Bone;
+            p.lineWidth = Mathf.Max(2f, s * 0.13f);
+            p.lineCap = LineCap.Round;
+            p.lineJoin = LineJoin.Round;
+            p.BeginPath();
+            switch (kind)
+            {
+                case Kind.Back:
+                    p.MoveTo(new Vector2(x + s * 0.85f, y + s * 0.5f));
+                    p.LineTo(new Vector2(x + s * 0.2f, y + s * 0.5f));
+                    p.MoveTo(new Vector2(x + s * 0.45f, y + s * 0.22f));
+                    p.LineTo(new Vector2(x + s * 0.17f, y + s * 0.5f));
+                    p.LineTo(new Vector2(x + s * 0.45f, y + s * 0.78f));
+                    p.Stroke();
+                    break;
+                case Kind.Close:
+                    p.MoveTo(new Vector2(x + s * 0.22f, y + s * 0.22f));
+                    p.LineTo(new Vector2(x + s * 0.78f, y + s * 0.78f));
+                    p.MoveTo(new Vector2(x + s * 0.78f, y + s * 0.22f));
+                    p.LineTo(new Vector2(x + s * 0.22f, y + s * 0.78f));
+                    p.Stroke();
+                    break;
+                case Kind.Play:
+                    p.MoveTo(new Vector2(x + s * 0.28f, y + s * 0.18f));
+                    p.LineTo(new Vector2(x + s * 0.82f, y + s * 0.5f));
+                    p.LineTo(new Vector2(x + s * 0.28f, y + s * 0.82f));
+                    p.ClosePath();
+                    p.Fill();
+                    break;
+            }
+        }
+    }
+
     // A small padlock: the mark of a game rule, a value the programmer fixed.
     public class LockIcon : VisualElement
     {

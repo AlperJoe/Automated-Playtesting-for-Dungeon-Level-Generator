@@ -1690,13 +1690,6 @@
     border-color: var(--bone);
 }
 
-/* PLAY IN UNITY: the small second way to play, under the big PLAY. */
-.vg-root .unity-button.vg-play-unity {
-    margin-bottom: 14px;
-    padding: 6px 0 4px;
-    font-size: 18px;
-    letter-spacing: 1.5px;
-}
 
 /* ── While the game runs ─────────────────────────────────────────────── */
 
@@ -2280,54 +2273,92 @@
     font-size: 24px;
 }
 
-/* ── The level page's top row: PLAY, PLAY IN UNITY and BACK ───────────── */
+/* ── The level page's top row: the name, then PLAY IN UNITY, BACK, PLAY ─ */
+
+.vg-level__naming {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+}
+
+.vg-level__name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* The expedition as a small patch stuck beside the number. */
+.vg-level__number-row .vg-banner {
+    align-self: center;
+    margin: 0 0 0 14px;
+    rotate: -3deg;
+}
 
 .vg-level__actions {
     flex-shrink: 0;
-    align-items: center;
+    align-items: stretch;
+    margin-left: 24px;
 }
 
 .vg-level__actions .vg-play-wrap {
-    width: 230px;
-    margin: 0 18px 0 0;
+    width: 250px;
+    margin: 0 0 0 8px;
+    rotate: 0deg;
 }
 
 .vg-level__actions .vg-play {
-    padding: 10px 0 2px;
+    flex-grow: 1;
+    justify-content: center;
+    padding: 4px 0 0;
 }
 
 .vg-level__actions .vg-play__text {
-    font-size: 60px;
+    font-size: 64px;
 }
 
-.vg-level__side-buttons {
-    width: 210px;
-}
-
-.vg-root .unity-button.vg-play-unity {
-    flex-direction: row;
+/* A button that is an icon with a short word under it. */
+.vg-icon-button {
     align-items: center;
     justify-content: center;
-    margin: 0 0 8px;
-    padding: 6px 0 4px;
+    background-color: var(--ink);
+    border-width: 3px;
+    border-color: var(--line);
+    cursor: link;
 }
 
-.vg-play-unity__icon {
-    width: 18px;
-    height: 18px;
+.vg-icon-button:hover {
+    border-color: var(--bone);
+}
+
+.vg-icon-button:disabled {
+    opacity: 0.4;
+}
+
+.vg-icon-button--square {
+    width: 86px;
+    height: 86px;
     margin-right: 8px;
+}
+
+.vg-icon-button--close {
+    width: 44px;
+    height: 44px;
+    margin-left: 14px;
+}
+
+.vg-icon-button__picture {
+    width: 26px;
+    height: 26px;
     -unity-background-scale-mode: scale-to-fit;
 }
 
-.vg-play-unity__text {
-    font-size: 18px;
-    letter-spacing: 1.5px;
+.vg-icon-button__label {
+    margin-top: 6px;
+    font-size: 11px;
+    letter-spacing: 1px;
     color: var(--bone);
-}
-
-.vg-level__side-buttons .unity-button.vg-back-big {
-    font-size: 18px;
-    padding: 5px 0 3px;
+    -unity-text-align: middle-center;
+    white-space: normal;
 }
 
 /* The map takes all the space under the top row. */
