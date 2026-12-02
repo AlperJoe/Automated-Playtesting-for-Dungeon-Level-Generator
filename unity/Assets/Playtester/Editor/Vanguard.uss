@@ -640,71 +640,119 @@
     min-height: 0;
 }
 
-/* GAME RULES: each part is a group, its label fixed on the left and its
-   objects on the right. */
+/* GAME RULES: one block per part, in the order of the five parts. Each part
+   has a colour: the spine on the left (as tall as the block, with the
+   emblem in its middle), the part's name and the edges of its badges. Every
+   object row has the same height, so badges and names line up. */
 .vg-part {
-    align-items: flex-start;
-    padding: 10px 0;
-    border-bottom-width: 1px;
-    border-bottom-color: var(--raised);
+    align-items: stretch;
+    margin-bottom: 10px;
+    background-color: #19161C;
+    flex-shrink: 0;
 }
 
-.vg-part__label {
-    width: 92px;
+.vg-part__spine {
+    width: 54px;
     flex-shrink: 0;
     align-items: center;
-    padding-top: 2px;
+    justify-content: center;
+    padding: 8px 0;
+    border-left-width: 4px;
 }
 
-.vg-part__label .vg-emblem {
-    width: 42px;
-    height: 42px;
-    margin: 0 0 6px;
+.vg-part__emblem {
+    flex-shrink: 0;
 }
 
-.vg-part__name {
-    font-size: 13px;
-    letter-spacing: 1px;
-    color: var(--faint);
-    -unity-text-align: upper-center;
-    white-space: normal;
-}
-
-.vg-part__items {
+.vg-part__body {
     flex-grow: 1;
     flex-shrink: 1;
     min-width: 0;
-    margin-left: 8px;
+    padding: 5px 10px 4px 12px;
 }
 
-/* One object: badge, name, and its values as small tags. */
+.vg-part__head {
+    align-items: flex-end;
+    height: 24px;
+    overflow: hidden;
+}
+
+.vg-part__name {
+    flex-shrink: 0;
+    font-size: 17px;
+    letter-spacing: 1px;
+    margin-bottom: -1px;
+}
+
+.vg-part__line {
+    flex-shrink: 1;
+    min-width: 0;
+    margin: 0 0 3px 8px;
+    font-size: 11px;
+    color: var(--faint);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* The five part colours, taken from the things on the map: the slate of the
+   floor, the hero's green, the monster's red, the treasure's gold and the
+   exit's violet. */
+.vg-part--0 .vg-part__spine { border-left-color: #8E9AB8; background-color: rgba(142, 154, 184, 0.13); }
+.vg-part--1 .vg-part__spine { border-left-color: #8FD487; background-color: rgba(143, 212, 135, 0.13); }
+.vg-part--2 .vg-part__spine { border-left-color: #E5534B; background-color: rgba(229, 83, 75, 0.13); }
+.vg-part--3 .vg-part__spine { border-left-color: #F2C14E; background-color: rgba(242, 193, 78, 0.13); }
+.vg-part--4 .vg-part__spine { border-left-color: #B392F0; background-color: rgba(179, 146, 240, 0.13); }
+.vg-part--0 .vg-part__name { color: #8E9AB8; }
+.vg-part--1 .vg-part__name { color: #8FD487; }
+.vg-part--2 .vg-part__name { color: #E5534B; }
+.vg-part--3 .vg-part__name { color: #F2C14E; }
+.vg-part--4 .vg-part__name { color: #B392F0; }
+.vg-part--0 .vg-item__badge { border-right-color: #8E9AB8; border-bottom-color: #8E9AB8; }
+.vg-part--1 .vg-item__badge { border-right-color: #8FD487; border-bottom-color: #8FD487; }
+.vg-part--2 .vg-item__badge { border-right-color: #E5534B; border-bottom-color: #E5534B; }
+.vg-part--3 .vg-item__badge { border-right-color: #F2C14E; border-bottom-color: #F2C14E; }
+.vg-part--4 .vg-item__badge { border-right-color: #B392F0; border-bottom-color: #B392F0; }
+
+/* One object: badge, name, and its values as small tags under the name.
+   Every row has the same height. */
 .vg-item {
     align-items: center;
-    padding: 4px 6px;
+    min-height: 42px;
+    padding: 3px 4px 3px 0;
+    border-top-width: 1px;
+    border-top-color: rgba(237, 227, 207, 0.06);
 }
 
 .vg-item:hover {
-    background-color: #19161D;
+    background-color: var(--raised);
+}
+
+.vg-badge.vg-item__badge {
+    border-width: 1px;
+    border-right-width: 3px;
+    border-bottom-width: 3px;
 }
 
 .vg-item__texts {
     flex-shrink: 1;
+    min-width: 0;
     margin-left: 10px;
 }
 
 .vg-item__name {
-    font-size: 16px;
+    font-size: 15px;
     color: var(--bone);
     white-space: normal;
 }
 
 .vg-item__tags {
     flex-wrap: wrap;
-    margin-top: 3px;
+    margin-top: 2px;
 }
 
 .vg-chip {
-    margin: 0 4px 3px 0;
+    margin: 0 3px 2px 0;
     padding: 1px 5px 0;
     background-color: var(--raised);
     color: var(--muted);
@@ -906,13 +954,17 @@
 /* The Goal card. */
 .vg-goal__condition {
     align-items: center;
-    margin: 4px 0;
+    min-height: 34px;
+    padding: 3px 0;
+    border-top-width: 1px;
+    border-top-color: rgba(237, 227, 207, 0.06);
 }
 
 .vg-goal__win,
 .vg-goal__lose {
     font-size: 15px;
-    width: 46px;
+    width: 54px;
+    flex-shrink: 0;
     padding: 1px 0 0;
     margin-right: 10px;
     -unity-text-align: middle-center;
@@ -937,7 +989,8 @@
 
 .vg-goal__always {
     font-size: 15px;
-    width: 46px;
+    width: 54px;
+    flex-shrink: 0;
     padding: 1px 0 0;
     margin-right: 10px;
     -unity-text-align: middle-center;
