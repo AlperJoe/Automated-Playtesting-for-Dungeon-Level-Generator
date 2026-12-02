@@ -17,10 +17,10 @@
 // they show a lock and cannot be changed here. A brass dot marks a value
 // the designer changed; Reset puts one object's values back.
 //
-// The Goal card holds how a level is won and lost and the orders every level
-// must meet (the checks), with their settings. The setting for how random
-// amounts are counted lives with the Scout, because it changes the Scout's
-// answer and nothing else.
+// The Goal card holds how a level is won and lost. Like the other parts'
+// rules, these are fixed by the programmer. The orders every new level must
+// meet (the checks) are on THE SCOUT tab (OrdersPanel), next to what the
+// Scout found; a button in the Goal card opens them.
 
 using System.Collections.Generic;
 using Playtester.Core;
@@ -164,17 +164,8 @@ namespace Playtester.Editor
 
         static bool Tunable(GameDefinition game, Category cat)
         {
-            if (cat == Category.Goal)
-            {
-                if (game.Generator.TryLimit.Visible && game.Generator.TryLimit.Editable) return true;
-                foreach (Check c in game.Goal.Checks)
-                {
-                    if (c.NeedsAgents) continue;
-                    foreach (Param p in c.Settings)
-                        if (p.Visible && p.Editable) return true;
-                }
-                return false;
-            }
+            // The Goal part has only fixed rules; its orders are on THE SCOUT tab.
+            if (cat == Category.Goal) return false;
             foreach (ObjectDef o in game.Objects)
             {
                 if (o.Category != cat) continue;
@@ -189,15 +180,7 @@ namespace Playtester.Editor
         static bool Changed(ToolState state, Category cat)
         {
             GameDefinition game = state.Game;
-            if (cat == Category.Goal)
-            {
-                Param tries = game.Generator.TryLimit;
-                if (state.IsChanged(DesignerValues.GeneratorPath(tries), tries)) return true;
-                foreach (Check c in game.Goal.Checks)
-                    foreach (Param p in c.Settings)
-                        if (state.IsChanged(DesignerValues.CheckPath(c, p), p)) return true;
-                return false;
-            }
+            if (cat == Category.Goal) return false;   // nothing to change here
             foreach (ObjectDef o in game.Objects)
                 if (o.Category == cat && state.IsChanged(o)) return true;
             return false;
@@ -311,19 +294,19 @@ namespace Playtester.Editor
         static void GoalBody(PlaytesterWindow window, VisualElement body)
         {
             GameDefinition game = window.State.Game;
+            var rules = Theme.Text("GAME RULES", "vg-heavy", "vg-group-title");
+            rules.tooltip = Widgets.RuleNote;
+            body.Add(rules);
             foreach (Condition c in game.Goal.Win) body.Add(ConditionLine("WIN", c, "vg-goal__win"));
             foreach (Condition c in game.Goal.Lose) body.Add(ConditionLine("LOSE", c, "vg-goal__lose"));
 
-            var orders = Theme.Text("ORDERS FOR EVERY LEVEL", "vg-heavy", "vg-group-title");
-            orders.tooltip = "A level that fails an order is made again.";
-            body.Add(orders);
-            foreach (Check check in game.Goal.Checks)
-                body.Add(CheckCard(window, check));
-
-            Param tries = game.Generator.TryLimit;
-            var triesLine = Widgets.ParamLine(window, tries, DesignerValues.GeneratorPath(tries), "Change " + tries.Label);
-            triesLine.AddToClassList("vg-goal__tries");
-            body.Add(triesLine);
+            // The orders every level must meet moved to THE SCOUT tab.
+            body.Add(Theme.Text("The orders every new level must meet are with the Scout, next to what he found.",
+                                null, "vg-goal__note"));
+            var open = Widgets.MakeButton("OPEN THE ORDERS", () => window.SetTab(LeftTab.Scout), "vg-goal__to-orders",
+                                          "Opens THE SCOUT tab.");
+            open.AddToClassList("vg-stencil-bold");
+            body.Add(open);
         }
 
         static VisualElement ConditionLine(string title, Condition c, string className)
@@ -331,71 +314,9 @@ namespace Playtester.Editor
             var line = Widgets.Row("vg-goal__condition");
             line.Add(Theme.Text(title, "vg-stencil", className));
             line.Add(Theme.Text(c.Label, null, "vg-goal__condition-text"));
+            line.Add(Widgets.Spacer());
+            line.Add(new LockIcon());
             return line;
-        }
-
-        static VisualElement CheckCard(PlaytesterWindow window, Check check)
-        {
-            ToolState state = window.State;
-            Binder binder = window.PanelBinder;
-            Param enabled = null;
-            foreach (Param p in check.Settings)
-                if (p.Id == "enabled") enabled = p;
-            bool on = !check.NeedsAgents && (enabled == null || enabled.Value != 0);
-
-            var card = new VisualElement();
-            card.AddToClassList("vg-check");
-            if (!on) card.AddToClassList("vg-check--off");
-            card.RegisterCallback<PointerEnterEvent>(e => window.SetHoverCheck(check.Id));
-            card.RegisterCallback<PointerLeaveEvent>(e => window.SetHoverCheck(""));
-
-            // How random amounts are counted is set with the Scout, because it
-            // changes the Scout's answer and nothing else. The card says so
-            // when pointed at.
-            Param random = check.Kind == CheckKind.Survival ? state.SurvivalSetting : null;
-            if (random != null)
-                card.tooltip = random.Label + ": " + Widgets.ValueText(random) + ". It is set on THE SCOUT.";
-
-            // The name, and the ON | OFF switch (or a note for agent checks).
-            var header = Widgets.Row("vg-check__header");
-            var name = Theme.Text(check.Label, "vg-heavy", "vg-check__name");
-            name.tooltip = check.Help;
-            header.Add(name);
-            header.Add(Widgets.Spacer());
-            if (check.NeedsAgents)
-            {
-                header.Add(Theme.Text("comes with agents", null, "vg-check__agents"));
-            }
-            else if (enabled != null && enabled.Editable)
-            {
-                string path = DesignerValues.CheckPath(check, enabled);
-                header.Add(Widgets.ChangedMarker(() => state.IsChanged(path, enabled), binder));
-                header.Add(Widgets.Switch(() => enabled.Value != 0, turnOn =>
-                {
-                    enabled.Value = turnOn ? 1 : 0;
-                    // Its settings appear or go away, so the panel is built again.
-                    window.ValueChanged((turnOn ? "Turn on " : "Turn off ") + check.Label, true);
-                }, binder));
-            }
-            else if (enabled != null)
-            {
-                // Always on: the programmer fixed it.
-                var fixedOn = Widgets.Row("vg-check__fixed");
-                fixedOn.tooltip = Widgets.RuleNote;
-                fixedOn.Add(new LockIcon());
-                fixedOn.Add(Theme.Text(enabled.Value != 0 ? "ON" : "OFF", "vg-stencil-bold", "vg-check__fixed-text"));
-                header.Add(fixedOn);
-            }
-            card.Add(header);
-
-            if (on)
-                foreach (Param p in check.Settings)
-                {
-                    if (p.Id == "enabled" || p == random) continue;
-                    card.Add(Widgets.ParamLine(window, p, DesignerValues.CheckPath(check, p),
-                                               "Change " + check.Label + " " + p.Label));
-                }
-            return card;
         }
     }
 }

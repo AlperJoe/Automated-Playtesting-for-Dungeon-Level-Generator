@@ -506,6 +506,24 @@ namespace Playtester.Tests
             CheckEq(FindResult(map0, "threats_on_way").Reason, "0 on the way (allowed 0 to 4).", "threats reason");
             CheckEq(FindResult(map0, "survival").Reason, "Can reach the exit alive with 40 HP left (30 steps).",
                     "survival reason");
+
+            // An order that is off does not run, but Measure still gives
+            // what it would say: the same as when it is on.
+            Level paper0 = LevelFile.Load(game, PaperLevel(0)).Level;
+            Check survival = null;
+            foreach (Check c in game.Goal.Checks)
+                if (c.Id == "survival") survival = c;
+            Param on = null;
+            foreach (Param p in survival.Settings)
+                if (p.Id == "enabled") on = p;
+            on.Value = 0;
+            CheckResult skipped = FindResult(Checks.RunChecks(game, paper0), "survival");
+            CheckResult measured = Checks.Measure(game, paper0, survival);
+            on.Value = 1;
+            Check(skipped != null && !skipped.Ran, "an order that is off does not run");
+            Check(measured.Ran && measured.Passed, "Measure runs it anyway");
+            CheckEq(measured.Value, FindResult(map0, "survival").Value, "Measure gives the same HP");
+            CheckEq(measured.Cells.Count, FindResult(map0, "survival").Cells.Count, "and the same way");
         }
 
         static void TestChecksFailWithReasons()

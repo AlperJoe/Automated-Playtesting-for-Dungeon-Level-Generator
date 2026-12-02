@@ -1,22 +1,25 @@
-// Part 5 in Unity, THE SCOUT tab: the report on the level on the right.
+// Part 5 in Unity, THE SCOUT tab: the Scout's report on the level on the
+// right, then the orders he checks on every new level.
 //
-// The Scout is the one who goes in first. The solver walks every way through
-// the level, and the Scout reports what it found: a stamp (SURVIVED or DIED),
-// the main stat at the goal with a bar ("HP AT EXIT"), and the steps of the
-// Scout's way (SCOUT'S WAY), the safest way it found; pointing at it shows
-// that way on the map. The shortest way can be shorter; it is one of the
-// orders below, and pointing at it shows it. Then:
+// The Scout (Albert) is the one who goes in first. The solver walks every way
+// through the level, and the Scout reports what it found: a stamp (SURVIVED
+// or DIED), the main stat at the goal with a bar ("HP AT EXIT"), and the
+// steps of the Scout's way (SCOUT'S WAY), the safest way it found; pointing
+// at it shows that way on the map. He reports even when the survival order
+// is off; the order only decides whether a level he dies in is thrown away.
+// Then:
+//   - in Roguelite, the HP after each floor of the run; a click shows that floor.
+//   - one line that compares the level with the game's original levels.
 //   - how random amounts are counted (the damage filter): Fate rolls each
 //     amount once, as the game will; Fortune, Fair fight and Doom count the
 //     best case, the middle and the worst case. The names come from the game.
-//   - ORDERS: the other checks, each with a mark and what it measured.
-//   - in Roguelite, the HP after each floor of the run; a click shows that floor.
-//   - one line that compares the level with the game's original levels.
+//   - the orders for every level, with their switches and settings, and the
+//     squad of agents to come (OrdersPanel).
 //
-// The report has no text boxes, so after every change it is simply built
-// again (LeftPanel puts it in the panel's binder).
+// The report part has no text boxes, so after every change it is simply
+// built again. The orders are built once and follow the level through the
+// panel's binder, so their sliders keep working while they are dragged.
 
-using System.Collections.Generic;
 using System.Globalization;
 using Playtester.Core;
 using UnityEngine;
@@ -55,29 +58,30 @@ namespace Playtester.Editor
 
         public static void Build(PlaytesterWindow window, VisualElement into)
         {
-            ToolState state = window.State;
             into.Clear();
+            var scout = new VisualElement();
+            scout.AddToClassList("vg-scout");
+            into.Add(scout);
             var report = new VisualElement();
-            report.AddToClassList("vg-scout");
-            into.Add(report);
+            scout.Add(report);
+            BuildReport(window, report);
+            window.PanelBinder.Add(() => BuildReport(window, report));
+            OrdersPanel.Build(window, scout);
+        }
 
+        static void BuildReport(PlaytesterWindow window, VisualElement report)
+        {
+            ToolState state = window.State;
+            report.Clear();
             report.Add(Top(state));
             if (state.HasLevel) report.Add(Numbers(window));
             else
                 report.Add(Theme.Text("Choose an expedition on the right.", null, "vg-scout__waiting"));
-
-            VisualElement filter = DamageFilter(window);
-            if (filter != null) report.Add(filter);
-            if (state.HasLevel)
-            {
-                VisualElement orders = Orders(window);
-                if (orders != null) report.Add(orders);
-                VisualElement tries = TriesLine(state);
-                if (tries != null) report.Add(tries);
-                if (state.Roguelite && state.Run != null) report.Add(Chain(window));
-            }
+            if (state.HasLevel && state.Roguelite && state.Run != null) report.Add(Chain(window));
             VisualElement compare = CompareLine(state);
             if (compare != null) report.Add(compare);
+            VisualElement filter = DamageFilter(window);
+            if (filter != null) report.Add(filter);
         }
 
         // ── The portrait and the stamp ──────────────────────────────────────
@@ -122,7 +126,7 @@ namespace Playtester.Editor
             if (v == Verdict.NoCheck)
             {
                 texts.Add(Theme.Text(state.SurvivalCheck != null
-                                         ? "The survival order is off in Goal."
+                                         ? "The solver could not work on this level."
                                          : "This game has no survival order.", null, "vg-scout__note"));
             }
             top.Add(texts);
@@ -197,7 +201,7 @@ namespace Playtester.Editor
             // dots on the map say it, so no line here does. Otherwise one line
             // says why there is no way.
             if (!alive)
-                stepsBox.Add(Theme.Text(!known ? (state.Roguelite ? "Never got this far" : "No survival order")
+                stepsBox.Add(Theme.Text(!known ? (state.Roguelite ? "Never got this far" : "Not measured")
                                                : "No way out alive", null, "vg-number__sub"));
             if (alive && pathId.Length > 0)
             {
@@ -310,91 +314,6 @@ namespace Playtester.Editor
                 case RandomMode.WorstCase: return "Every amount at its highest.";
             }
             return "";
-        }
-
-        // ── Orders ──────────────────────────────────────────────────────────
-
-        static VisualElement Orders(PlaytesterWindow window)
-        {
-            ToolState state = window.State;
-            var lines = new List<VisualElement>();
-            foreach (Check check in state.Game.Goal.Checks)
-            {
-                if (check.NeedsAgents || check.Kind == CheckKind.Survival) continue;
-                CheckResult r = state.ResultOf(check.Id);
-                if (r == null) continue;
-                lines.Add(OrderLine(window, check, r));
-            }
-            if (lines.Count == 0) return null;
-            var block = new VisualElement();
-            block.AddToClassList("vg-orders");
-            block.Add(Theme.Text("ORDERS", "vg-heavy", "vg-section-title"));
-            foreach (VisualElement line in lines) block.Add(line);
-            return block;
-        }
-
-        static VisualElement OrderLine(PlaytesterWindow window, Check check, CheckResult r)
-        {
-            var line = Widgets.Row("vg-order");
-            var mark = new VisualElement { pickingMode = PickingMode.Ignore };
-            mark.AddToClassList("vg-order__mark");
-            mark.style.backgroundColor = !r.Ran ? Theme.Line : r.Passed ? Theme.Alive : Theme.Blood;
-            line.Add(mark);
-            var name = Theme.Text(check.Label, null, "vg-order__name");
-            if (!r.Ran) name.AddToClassList("vg-order__name--off");
-            line.Add(name);
-            line.Add(Theme.Text(OrderValue(check.Kind, r), null, "vg-order__value"));
-            // What it measured, or what to change when it failed.
-            line.tooltip = r.Ran && !r.Passed && check.Hint.Length > 0 ? check.Hint : r.Reason;
-            if (r.Ran && r.Cells.Count > 0)
-            {
-                string id = r.Id;
-                line.RegisterCallback<PointerEnterEvent>(e => window.SetHoverCheck(id));
-                line.RegisterCallback<PointerLeaveEvent>(e => window.SetHoverCheck(""));
-            }
-            return line;
-        }
-
-        // What an order measured, in a few words.
-        static string OrderValue(CheckKind kind, CheckResult r)
-        {
-            if (!r.Ran) return "off";
-            switch (kind)
-            {
-                case CheckKind.Connectivity:
-                    return r.Passed ? "done" : r.Cells.Count + " cut off";
-                case CheckKind.Distance:
-                    if (r.Value >= 0) return r.Value == 1 ? "1 step" : r.Value + " steps";
-                    break;
-                case CheckKind.ThreatsOnWay:
-                    if (r.Value >= 0) return r.Value + " on the way";
-                    break;
-            }
-            return r.Passed ? "done" : "failed";
-        }
-
-        // How many tries the level took, or a warning when none met the orders.
-        static VisualElement TriesLine(ToolState state)
-        {
-            if (state.Roguelite && state.Run != null)
-            {
-                RunReport run = state.Run;
-                if (run.Tries <= 1) return null;
-                return Theme.Text(run.Survivable
-                                      ? "Took " + run.Tries + " tries to find a survivable run."
-                                      : "No survivable run in " + run.TryLimit + " tries.",
-                                  null, run.Survivable ? "vg-scout__note" : "vg-scout__warning");
-            }
-            GenerationReport r = state.Report;
-            if (r.Passed)
-                return r.Tries > 1 ? Theme.Text("Took " + r.Tries + " tries to meet every order.", null, "vg-scout__note")
-                                   : null;
-            var label = Theme.Text("No level met every order in " + r.TryLimit + " tries.", null, "vg-scout__warning");
-            string why = "";
-            foreach (CheckFailures f in r.Failures)
-                why = Widgets.JoinLines(why, f.Label + " failed " + f.Count + " times. " + f.Hint);
-            label.tooltip = why;
-            return label;
         }
 
         // ── The run (Roguelite) ─────────────────────────────────────────────
