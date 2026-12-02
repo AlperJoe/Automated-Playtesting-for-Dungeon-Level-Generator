@@ -700,6 +700,7 @@ namespace Playtester.Editor
                 if (!res.Ran) continue;
                 if (State.KindOf(res.Id) == CheckKind.Connectivity && !res.Passed) marks.Bad.AddRange(res.Cells);
             }
+            BrokenRuleMarks(marks);
             // A path appears while its order is pointed at, also an order that
             // is off (its reading).
             if (State.HoverCheck.Length > 0)
@@ -716,6 +717,36 @@ namespace Playtester.Editor
                 if (walk != null && walk.Ran && walk.Survivable) marks.Path = walk.Path;
             }
             map.Show(State.Game, State.Report.Level, marks, null);
+        }
+
+        // A floor of a run can break a rule: when no level number kept every
+        // rule within the tries, the run keeps the first one. The map shows
+        // it in brass, the colour of the crack on that floor's tile: the
+        // frame lights up, the broken rule's path is drawn as brass dots, and
+        // the monsters that matter are outlined (the ones on that path, or all
+        // of them when the Scout found no way at all).
+        void BrokenRuleMarks(MapMarks marks)
+        {
+            if (!State.Roguelite || !State.HasLevel || State.Report.Passed) return;
+            foreach (CheckResult res in State.Report.Results)
+            {
+                if (!res.Ran || res.Passed) continue;
+                CheckKind kind = State.KindOf(res.Id);
+                if (kind == CheckKind.Connectivity) continue;   // drawn as red tiles already
+                marks.FrameGlow = true;
+                marks.Broken = res.Cells;
+                Level level = State.Report.Level;
+                var onPath = new HashSet<int>(res.Cells);
+                bool every = res.Cells.Count == 0;
+                for (int cell = 0; cell < level.Thing.Length; ++cell)
+                {
+                    int t = level.Thing[cell];
+                    if (t < 0 || t >= State.Game.Objects.Count || State.Game.Objects[t].Category != Category.Threat) continue;
+                    if (every || onPath.Contains(cell)) marks.Bad.Add(cell);
+                }
+                if (kind == CheckKind.Distance) marks.Bad.Clear();   // the way itself is the point
+                return;
+            }
         }
 
         // What pointing at an object's row shows on the map. An object on the
