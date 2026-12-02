@@ -398,7 +398,7 @@
 }
 
 .vg-game-wrap {
-    width: 360px;
+    width: 580px;
     margin-right: 40px;
     rotate: -1.5deg;
     cursor: link;
@@ -419,7 +419,7 @@
 }
 
 .vg-game__name {
-    font-size: 50px;
+    font-size: 64px;
     color: var(--ink);
     margin: -8px 0 -10px;
 }
@@ -431,8 +431,8 @@
 
 /* The close-up of the game: 6 by 4 tiles, as wide as the card. */
 .vg-game__preview {
-    width: 320px;
-    height: 224px;
+    width: 540px;
+    height: 360px;
     align-items: center;
     justify-content: center;
 }
@@ -444,9 +444,9 @@
 }
 
 .vg-game__line {
-    margin: 12px 0;
+    margin: 14px 0;
     color: var(--brass);
-    font-size: 15px;
+    font-size: 18px;
     -unity-text-align: upper-center;
     rotate: -1deg;
 }
@@ -473,7 +473,7 @@
 
 .vg-new-game {
     width: 280px;
-    height: 400px;
+    height: 520px;
     margin-top: 24px;
     align-items: center;
     justify-content: center;
@@ -749,6 +749,10 @@
     background-color: var(--ink);
     border-width: 2px;
     border-color: #3A3238;
+    border-right-width: 4px;
+    border-bottom-width: 4px;
+    border-right-color: var(--blood);
+    border-bottom-color: var(--blood);
 }
 
 .vg-badge--left { rotate: -2deg; }
@@ -1028,8 +1032,18 @@
     flex-grow: 1;
     flex-basis: 0;
     margin: 0 4px;
-    padding: 8px 12px;
+    padding: 10px 12px 12px;
     background-color: var(--ink);
+    border-left-width: 4px;
+    border-left-color: var(--brass);
+    transition-property: background-color;
+    transition-duration: 0.7s;
+}
+
+/* A new answer: the boxes light up and fade back to ink. */
+.vg-numbers--changed .vg-number {
+    background-color: #5A4317;
+    transition-duration: 0s;
 }
 
 .vg-number--hover:hover {
@@ -1047,7 +1061,7 @@
 }
 
 .vg-number__value {
-    font-size: 32px;
+    font-size: 42px;
     color: var(--bone);
     margin: -3px 0 -3px;
     white-space: nowrap;
@@ -1746,29 +1760,24 @@
     background-color: var(--ink);
 }
 
-/* The HUD beside the square board: the game and the level on the left, the
-   stats and QUIT on the right. */
+/* The HUD in one column left of the square board: the game, the level, the
+   stats and QUIT. */
 .vg-ingame__middle {
     flex-grow: 1;
     min-height: 0;
 }
 
 .vg-ingame__side {
-    width: 260px;
-    min-width: 170px;
+    width: 300px;
+    min-width: 200px;
     flex-shrink: 1;
-    padding: 28px 24px 24px;
+    padding: 24px 24px 20px;
     background-color: var(--soot);
 }
 
 .vg-ingame__side--left {
     border-right-width: 4px;
     border-right-color: var(--blood);
-}
-
-.vg-ingame__side--right {
-    border-left-width: 4px;
-    border-left-color: var(--blood);
 }
 
 .vg-ingame__game-name {
@@ -1815,6 +1824,10 @@
 
 .vg-ingame__stats {
     flex-shrink: 0;
+    margin-top: 26px;
+    padding-top: 14px;
+    border-top-width: 3px;
+    border-top-color: var(--blood);
 }
 
 .vg-ingame__stat {
@@ -1872,12 +1885,12 @@
     border-color: var(--bone);
 }
 
-/* The board: room around the map for its frame and shadow. */
+/* The board: little room around the map, only for its frame and shadow. */
 .vg-ingame__board {
     flex-grow: 1;
     min-width: 0;
     min-height: 0;
-    padding: 24px 32px 20px;
+    padding: 14px 20px 12px;
 }
 
 .vg-ingame__help {
@@ -2113,48 +2126,82 @@
     opacity: 0;
 }
 
-/* ── LEVEL FILTERS, left of the map ──────────────────────────────────── */
+/* ── RULES FOR EVERY NEW LEVEL, under the posters ────────────────────── */
 
-.vg-filters {
-    width: 300px;
+.vg-rules {
     flex-shrink: 0;
-    align-self: stretch;
-    margin-right: 28px;
-    padding: 14px 14px 10px;
+    margin-top: 18px;
+    padding: 14px 18px 16px;
     background-color: var(--soot);
     border-top-width: 4px;
     border-top-color: var(--blood);
 }
 
-.vg-filters__title {
-    font-size: 28px;
+.vg-rules__head {
+    align-items: center;
+}
+
+.vg-rules__title {
+    font-size: 30px;
     color: var(--bone);
     letter-spacing: 1px;
-    margin: -4px 0 0;
 }
 
-.vg-filters__intro {
+.vg-rules__head .unity-button.vg-reset {
+    margin-top: 0;
+}
+
+.vg-rules__intro {
+    font-size: 13px;
+    color: var(--muted);
+    margin: 0 0 12px;
+    white-space: normal;
+}
+
+.vg-rules__cards {
+    flex-wrap: wrap;
+    margin: 0 -6px;
+    align-items: flex-start;
+}
+
+/* One rule: its name, what it does, its switch and its value. */
+.vg-rule {
+    flex-grow: 1;
+    flex-basis: 0;
+    min-width: 230px;
+    margin: 0 6px 8px;
+    padding: 10px 12px 8px;
+    background-color: var(--ink);
+}
+
+.vg-rule--off {
+    opacity: 0.7;
+}
+
+.vg-rule__header {
+    align-items: center;
+    min-height: 24px;
+}
+
+.vg-rule__name {
+    flex-shrink: 1;
+    font-size: 18px;
+    letter-spacing: 1px;
+    color: var(--bone);
+}
+
+.vg-rule__help {
     font-size: 12px;
     color: var(--muted);
-    margin: 2px 0 8px;
+    margin: 4px 0 4px;
     white-space: normal;
 }
 
-.vg-filters__tries {
-    margin-top: 4px;
-}
-
-.vg-filters__note {
-    font-size: 12px;
-    color: var(--faint);
-    margin-bottom: 6px;
-    white-space: normal;
-}
-
-.vg-filters__warning {
-    font-size: 12px;
+/* On the level page, when no level kept the rules. */
+.vg-rules-warning {
+    font-size: 13px;
     color: var(--brass);
-    margin-bottom: 6px;
+    margin: -8px 0 12px;
     white-space: normal;
 }
 

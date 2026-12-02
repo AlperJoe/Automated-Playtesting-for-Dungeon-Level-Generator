@@ -1,8 +1,9 @@
 // Part 5 in Unity, the right side of Vanguard: two pages.
 //
-// Page 1, CHOOSE YOUR EXPEDITION: two posters. ONE LEVEL (red) makes one
-// level; ROGUELITE (bone) makes a run of levels played one after another,
-// with the HP carried from floor to floor. A click on a poster makes the
+// Page 1, CHOOSE YOUR EXPEDITION: two posters, and under them the RULES FOR
+// EVERY NEW LEVEL (RulesPanel). ONE LEVEL (red) makes one level; ROGUELITE
+// (bone) makes a run of levels played one after another, with the HP carried
+// from floor to floor. A click on a poster makes the
 // level: the poster rises (the window waits for it), and page 2 opens with
 // the same poster as its banner, landing from below.
 //
@@ -79,6 +80,8 @@ namespace Playtester.Editor
             posters.Add(Poster(window, ToolMode.Solo));
             posters.Add(Poster(window, ToolMode.Roguelite));
             page.Add(posters);
+            // The rules for the levels the posters make.
+            page.Add(RulesPanel.Build(window));
             right.Add(page);
             if (window.PageEnters) Widgets.EnterSoftly(page);
         }
@@ -171,9 +174,22 @@ namespace Playtester.Editor
             string problems = state.Problems(out warnings);
             if (!string.IsNullOrEmpty(warnings)) page.Add(Theme.Text(warnings.TrimEnd('\n'), null, "vg-warning"));
 
-            // The level filters, the map, and the column with PLAY.
+            // When no number up to the try limit made a level that keeps the
+            // rules, the last try is shown, with a line that says so.
+            if (!state.Report.Level.Empty && !state.Report.Passed && !state.Roguelite)
+            {
+                var broke = Theme.Text("No level kept every rule in " + state.Report.TryLimit +
+                                       " tries, so this one breaks one. Loosen the rules under NEW EXPEDITION.",
+                                       "vg-body", "vg-rules-warning");
+                string why = "";
+                foreach (CheckFailures f in state.Report.Failures)
+                    why = Widgets.JoinLines(why, f.Label + " failed " + f.Count + " times. " + f.Hint);
+                broke.tooltip = why;
+                page.Add(broke);
+            }
+
+            // The map, and the column with PLAY.
             var body = Widgets.Row("vg-level__body");
-            body.Add(FiltersPanel.Build(window));
             var holder = new VisualElement();
             holder.AddToClassList("vg-map-holder");
             MapView map = null;
@@ -215,7 +231,7 @@ namespace Playtester.Editor
             side.Add(unity);
 
             var back = Widgets.MakeButton("NEW EXPEDITION", window.BackToGenerate, "vg-back-big",
-                                          "Back to choosing ONE LEVEL or ROGUELITE.");
+                                          "Back to the rules for new levels and to choosing ONE LEVEL or ROGUELITE.");
             back.AddToClassList("vg-stencil-bold");
             side.Add(back);
             if (!state.Report.Level.Empty) side.Add(ScoutReadout(window));

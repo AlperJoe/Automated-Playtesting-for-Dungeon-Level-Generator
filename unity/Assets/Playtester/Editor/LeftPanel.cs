@@ -2,9 +2,9 @@
 // all games, and two big tabs under them.
 //
 // GAME RULES (ElementsPanel) shows what the game is made of and its rules.
-// THE SCOUT (ScoutPanel) is the report on the level on the right. What the
-// designer changes is in LEVEL FILTERS, beside the map (FiltersPanel). The open tab sits on the panel's dark ink with a red line under
-// it; the other one is a raised button. The Scout's tab carries a small tag
+// THE SCOUT (ScoutPanel) is the report on the level on the right. The rules
+// for new levels are under the posters on the expedition page (RulesPanel).
+// The open tab sits on the panel's dark ink with a red line under it; the other one is a raised button. The Scout's tab carries a small tag
 // with the verdict ("Waiting for a level", "Survived", "Died"), so the answer
 // shows even while the elements are open.
 

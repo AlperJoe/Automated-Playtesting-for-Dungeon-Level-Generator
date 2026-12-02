@@ -8,8 +8,8 @@
 // shows the game's five parts and their rules. THE SCOUT (ScoutPanel)
 // reports on the level: the Scout goes in first and comes back with the
 // truth (alive or dead, HP at the exit, steps), with monster damage counted
-// the way the designer picks. What the designer changes, the level filters,
-// sits beside the map (FiltersPanel).
+// the way the designer picks. What the designer changes, the rules for new
+// levels, sits under the posters on the expedition page (RulesPanel).
 //
 // The right side (Pages) has two pages. The first asks for the expedition:
 // One level or Roguelite, as two posters. A click on a poster makes the

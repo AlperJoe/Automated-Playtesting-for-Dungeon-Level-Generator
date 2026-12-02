@@ -13,11 +13,10 @@
 // (Big Shoulders Stencil and Big Shoulders, loaded from Resources). Every
 // object is drawn from its Look, so there is no game-specific code.
 //
-// The Game view has the board in the middle and the HUD beside it, because
-// the board is square and the space beside it is free: the left panel holds
-// the game's and the level's names and, very large in Roguelite, "3 OF 10";
-// the right panel holds HP with its bar, the other stats and the turn. A
-// band across the bottom holds the keys. The board fills the space between
+// The Game view has the HUD in one panel on the left, because the board is
+// square and the space beside it is free: the game's and the level's names,
+// very large in Roguelite "3 OF 10", then HP with its bar, the other stats
+// and the turn. A band across the bottom holds the keys. The board fills the space between
 // them, as large as it fits, so nothing is drawn over it while it is played.
 // The window's own game (GameScreen) has the same layout.
 //
@@ -343,8 +342,8 @@ namespace Playtester.Runtime
         }
 
         // The camera fits the board, with its frame and shadow, into the space
-        // between the two side panels and above the help band, as large as it
-        // fits. It is set every frame, so resizing the Game view just works.
+        // right of the HUD panel and above the help band, as large as it fits.
+        // It is set every frame, so resizing the Game view just works.
         void LateUpdate()
         {
             if (state == null) return;
@@ -356,7 +355,7 @@ namespace Playtester.Runtime
             }
             float u = Unit, pad = u * BoardPadUnits;
             float side = SideWidth(u), bottom = BottomBand(u);
-            float areaWidth = Mathf.Max(1f, Screen.width - 2f * side - 2f * pad);
+            float areaWidth = Mathf.Max(1f, Screen.width - side - 2f * pad);
             float areaHeight = Mathf.Max(1f, Screen.height - bottom - 2f * pad);
 
             // The board's edges in the world (one unit per tile, rows going
@@ -394,17 +393,16 @@ namespace Playtester.Runtime
                 return;
             }
 
-            // The side panels: the game and the level on the left, the stats
-            // on the right, each with a red line on the board's side.
+            // The HUD panel on the left, with a red line on the board's side:
+            // the game and the level, then the stats.
             float side = SideWidth(u), edge = Mathf.Max(2f, u * 0.2f), bottomBand = BottomBand(u);
             float panelHeight = Screen.height - bottomBand;
             Fill(new Rect(0f, 0f, side, panelHeight), Soot);
             Fill(new Rect(side - edge, 0f, edge, panelHeight), Blood);
-            Fill(new Rect(Screen.width - side, 0f, side, panelHeight), Soot);
-            Fill(new Rect(Screen.width - side, 0f, edge, panelHeight), Blood);
-            float sidePad = u * SidePadUnits;
-            LeftPanel(sidePad, sidePad, side - 2f * sidePad - edge, u);
-            RightPanel(Screen.width - side + edge + sidePad, sidePad, side - 2f * sidePad - edge, u);
+            float sidePad = u * SidePadUnits, width = side - 2f * sidePad - edge;
+            float y = LeftPanel(sidePad, sidePad, width, u);
+            Fill(new Rect(sidePad, y + u * 1.2f, width, Mathf.Max(2f, u * 0.2f)), Blood);
+            StatsPanel(sidePad, y + u * 1.8f, width, u);
 
             // The help band, under the board.
             float bottom = BottomBand(u);
@@ -466,23 +464,24 @@ namespace Playtester.Runtime
             }
         }
 
-        // The left panel: the game's name, the level's name, and which level
-        // it is. In a run that is the main thing to show, so it is very large.
-        void LeftPanel(float x, float y, float width, float u)
+        // The top of the panel: the game's name, the level's name, and which
+        // level it is. In a run that is the main thing to show, so it is very
+        // large. Returns the y under it.
+        float LeftPanel(float x, float y, float width, float u)
         {
             y = Block(x, y, width, game.Name.ToUpperInvariant(), labelStyle, Brass) + u * 0.2f;
             y = Block(x, y, width, LevelNames.For((ulong)seeds[levelIndex]).ToUpperInvariant(), titleStyle, Text) + u * 1.2f;
             Fill(new Rect(x, y, width, Mathf.Max(2f, u * 0.2f)), Blood);
             y += u * 0.6f;
             y = Block(x, y, width, "LEVEL", labelStyle, Muted);
-            if (Roguelite) Block(x, y - u * 0.4f, width, (levelIndex + 1) + " OF " + levels.Count, floorStyle, Text);
-            else Block(x, y, width, "#" + seeds[levelIndex], valueStyle, Muted);
+            if (Roguelite) return Block(x, y - u * 0.4f, width, (levelIndex + 1) + " OF " + levels.Count, floorStyle, Text);
+            return Block(x, y, width, "#" + seeds[levelIndex], valueStyle, Muted);
         }
 
-        // The right panel: the stats with a bar (HP and its maximum) first,
-        // then the others, then the turn. Each is a small name over a big
-        // number; HP has its bar under the number.
-        void RightPanel(float x, float y, float width, float u)
+        // The stats, under the level: the ones with a bar (HP and its
+        // maximum) first, then the others, then the turn. Each is a small name
+        // over a big number; HP has its bar under the number.
+        void StatsPanel(float x, float y, float width, float u)
         {
             for (int pass = 0; pass < 2; ++pass)
                 for (int i = 0; i < game.Stats.Count && i < state.Stats.Count; ++i)

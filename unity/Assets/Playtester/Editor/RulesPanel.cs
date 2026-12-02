@@ -1,0 +1,125 @@
+// Part 5 in Unity, RULES FOR EVERY NEW LEVEL: under the two posters on the
+// expedition page.
+//
+// These are the designer's rules for the levels the tool makes. They act on
+// the next level that is made (a poster, a new number, or G), never on the
+// level already on the map, so it is always clear what a change does:
+//   - the level settings of the game's objects (for MiniDungeons, how many
+//     walls a new level has);
+//   - the orders: a new level must pass each one that is on (its exit far
+//     enough, at most so many monsters the hero cannot walk around, the hero
+//     can leave it alive). The tool tries level numbers one after another
+//     until a level passes them all.
+// Each rule is one card: its name, one plain sentence on what it does, its
+// switch, and its value. Rules the programmer keeps always on are listed with
+// the game (GAME RULES tab), and how many numbers to try is left to the game.
+//
+// The cards follow the values through the page's binder, so a slider keeps
+// working while it is dragged.
+
+using System.Collections.Generic;
+using Playtester.Core;
+using UnityEngine.UIElements;
+
+namespace Playtester.Editor
+{
+    public static class RulesPanel
+    {
+        public static VisualElement Build(PlaytesterWindow window)
+        {
+            ToolState state = window.State;
+            Binder binder = window.PageBinder;
+            GameDefinition game = state.Game;
+
+            var block = new VisualElement();
+            block.AddToClassList("vg-rules");
+            var head = Widgets.Row("vg-rules__head");
+            head.Add(Theme.Text("RULES FOR EVERY NEW LEVEL", "vg-stencil", "vg-rules__title"));
+            head.Add(Widgets.Spacer());
+            var reset = Widgets.MakeButton("RESET RULES", () => window.ResetAllValues(), "vg-reset",
+                                           "Every rule back to the game's defaults.");
+            reset.AddToClassList("vg-stencil-bold");
+            binder.Add(() => reset.SetEnabled(state.AnyChanged()));
+            reset.SetEnabled(state.AnyChanged());
+            head.Add(reset);
+            block.Add(head);
+            block.Add(Theme.Text("The tool makes only levels that keep these rules. They act on the next level you make.",
+                                 "vg-body", "vg-rules__intro"));
+
+            var cards = Widgets.Row("vg-rules__cards");
+            foreach (ObjectDef o in game.Objects)
+                foreach (List<Param> list in new[] { o.Placement, o.Properties })
+                    foreach (Param p in list)
+                        if (p.Visible && p.Editable) cards.Add(SettingCard(window, o, p));
+            foreach (Check check in game.Goal.Checks)
+                if (!check.NeedsAgents && Switchable(check)) cards.Add(OrderCard(window, check));
+            block.Add(cards);
+            return block;
+        }
+
+        // True when the designer can switch the check on and off.
+        public static bool Switchable(Check check)
+        {
+            foreach (Param p in check.Settings)
+                if (p.Id == "enabled") return p.Editable;
+            return true;
+        }
+
+        // A level setting of an object, as a rule card.
+        static VisualElement SettingCard(PlaytesterWindow window, ObjectDef o, Param p)
+        {
+            var card = Card(p.Label, p.Help, out _);
+            card.Add(Widgets.ParamLine(window, p, DesignerValues.ObjectPath(o, p), "Change " + o.Name + " " + p.Label,
+                                       window.PageBinder, true));
+            return card;
+        }
+
+        // An order as a rule card: its name, what it does, its switch, and
+        // its values while it is on.
+        static VisualElement OrderCard(PlaytesterWindow window, Check check)
+        {
+            ToolState state = window.State;
+            Binder binder = window.PageBinder;
+            Param enabled = null;
+            foreach (Param p in check.Settings)
+                if (p.Id == "enabled") enabled = p;
+            bool on = enabled == null || enabled.Value != 0;
+
+            var card = Card(check.Label, check.Help, out VisualElement header);
+            if (!on) card.AddToClassList("vg-rule--off");
+            if (enabled != null)
+            {
+                string path = DesignerValues.CheckPath(check, enabled);
+                header.Add(Widgets.ChangedMarker(() => state.IsChanged(path, enabled), binder));
+                header.Add(Widgets.Switch(() => enabled.Value != 0, turnOn =>
+                {
+                    enabled.Value = turnOn ? 1 : 0;
+                    // Its values appear or go away, so the screen is built again.
+                    window.ValueChanged((turnOn ? "Turn on " : "Turn off ") + check.Label, true);
+                }, binder));
+            }
+            // How damage is counted is fixed for the order (like the game).
+            Param random = check.Kind == CheckKind.Survival ? state.SurvivalSetting : null;
+            if (on)
+                foreach (Param p in check.Settings)
+                {
+                    if (p.Id == "enabled" || p == random || !p.Visible || !p.Editable) continue;
+                    card.Add(Widgets.ParamLine(window, p, DesignerValues.CheckPath(check, p),
+                                               "Change " + check.Label + " " + p.Label, binder));
+                }
+            return card;
+        }
+
+        static VisualElement Card(string title, string help, out VisualElement header)
+        {
+            var card = new VisualElement();
+            card.AddToClassList("vg-rule");
+            header = Widgets.Row("vg-rule__header");
+            header.Add(Theme.Text(title.ToUpperInvariant(), "vg-stencil-bold", "vg-rule__name"));
+            header.Add(Widgets.Spacer());
+            card.Add(header);
+            if (!string.IsNullOrEmpty(help)) card.Add(Theme.Text(help, "vg-body", "vg-rule__help"));
+            return card;
+        }
+    }
+}
