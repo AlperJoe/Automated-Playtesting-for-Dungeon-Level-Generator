@@ -480,21 +480,6 @@ namespace Playtester.Editor
             QueueRefresh();
         }
 
-        // Opens one element card, or folds it when it is open already. An
-        // opened card shows its first object's values at once.
-        public void ToggleCategory(int category)
-        {
-            State.OpenCategory = State.OpenCategory == category ? -1 : category;
-            State.Open.Clear();
-            if (State.OpenCategory >= 0)
-            {
-                string first = ElementsPanel.FirstObjectId(State.Game, (Category)State.OpenCategory);
-                if (first != null) State.Open.Add(first);
-            }
-            State.HoverObject = -1;
-            QueueRefresh();
-        }
-
         public void ResetObject(ObjectDef o)
         {
             State.ResetObject(o);
@@ -609,6 +594,13 @@ namespace Playtester.Editor
         {
             if (EditorApplication.isPlaying || !State.HasLevel) return;
             EditorApplication.EnterPlaymode();
+        }
+
+        // Back to the posters with the rules unfolded, to loosen them.
+        public void OpenRules()
+        {
+            State.RulesOpen = true;
+            BackToGenerate();
         }
 
         // Unfolds or folds the rules for new levels under the posters.

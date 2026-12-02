@@ -153,7 +153,12 @@ namespace Playtester.Editor
             var naming = new VisualElement();
             naming.AddToClassList("vg-level__naming");
             var name = Theme.Text(LevelName(state), "vg-stencil", "vg-level__name");
-            binder.Add(() => name.text = LevelName(state));
+            name.style.fontSize = NameSize(name.text);
+            binder.Add(() =>
+            {
+                name.text = LevelName(state);
+                name.style.fontSize = NameSize(name.text);
+            });
             naming.Add(name);
             var numberRow = Widgets.Row("vg-level__number-row");
             numberRow.Add(Theme.Text("#", "vg-heavy", "vg-level__hash"));
@@ -196,7 +201,7 @@ namespace Playtester.Editor
                 unityIcon = new Glyph(Glyph.Kind.Play, 22f);
             }
             var unity = IconButton(unityIcon, "PLAY IN UNITY", window.Play, "Plays it in Unity's Game view.", "vg-icon-button--square");
-            unity.SetEnabled(hasLevel);
+            unity.SetEnabled(hasLevel && (state.Roguelite || state.Report.Passed));
             actions.Add(unity);
             actions.Add(IconButton(new Glyph(Glyph.Kind.Back, 22f), "BACK", window.BackToGenerate,
                                    "Back to the expeditions and the rules for new levels (Esc).", "vg-icon-button--square"));
@@ -204,6 +209,10 @@ namespace Playtester.Editor
             var playWrap = new VisualElement();
             playWrap.AddToClassList("vg-play-wrap");
             playWrap.Add(Shadow());
+            // A thin brass frame that grows out of PLAY and fades, every few
+            // seconds, so the next step is easy to see.
+            bool found = hasLevel && (state.Roguelite || state.Report.Passed);
+            if (found) playWrap.Add(Halo());
             var play = new VisualElement
             {
                 tooltip = state.Roguelite ? "Plays the run here, from level 1." : "Plays the level here.",
@@ -212,7 +221,7 @@ namespace Playtester.Editor
             play.Add(Theme.Halftone("halftone-ink", 7));
             play.Add(Theme.Text("PLAY", "vg-stencil", "vg-play__text"));
             play.RegisterCallback<ClickEvent>(e => window.PlayHere());
-            play.SetEnabled(hasLevel);
+            play.SetEnabled(found);
             Widgets.Pressable(play, play, playWrap);
             playWrap.Add(play);
             actions.Add(playWrap);
@@ -223,29 +232,12 @@ namespace Playtester.Editor
             string problems = state.Problems(out warnings);
             if (!string.IsNullOrEmpty(warnings)) page.Add(Theme.Text(warnings.TrimEnd('\n'), null, "vg-warning"));
 
-            // When no number up to the try limit made a level that keeps the
-            // rules, the last try is shown, with a line that says so.
-            if (!state.Report.Level.Empty && !state.Report.Passed && !state.Roguelite)
-            {
-                var row = Widgets.Row("vg-rules-warning");
-                var broke = Theme.Text("No level kept every rule in " + state.Report.TryLimit +
-                                       " tries, so this one breaks one. Try again with new numbers, or loosen the rules under BACK.",
-                                       "vg-body", "vg-rules-warning__text");
-                string why = "";
-                foreach (CheckFailures f in state.Report.Failures)
-                    why = Widgets.JoinLines(why, f.Label + " failed " + f.Count + " times. " + f.Hint);
-                broke.tooltip = why;
-                row.Add(broke);
-                var again = Widgets.MakeButton("TRY AGAIN", window.NewLevel, "vg-reset", "Looks again, from a new number.");
-                again.AddToClassList("vg-stencil-bold");
-                row.Add(again);
-                page.Add(row);
-            }
-
             // Roguelite: the floors of the run in one row.
             if (state.Roguelite && state.Run != null) page.Add(Floors(window));
 
-            // The map, with all the space that is left.
+            // The map, with all the space that is left. When no level kept the
+            // rules there is no map: a pop-up says so and offers two ways on.
+            bool noneFound = hasLevel && !state.Roguelite && !state.Report.Passed;
             var holder = new VisualElement();
             holder.AddToClassList("vg-map-holder");
             MapView map = null;
@@ -253,17 +245,76 @@ namespace Playtester.Editor
             {
                 holder.Add(Theme.Text(problems.Length > 0 ? problems : "No level yet.", null, "vg-problem"));
             }
-            else
+            else if (!noneFound)
             {
                 map = new MapView();
                 holder.Add(map);
             }
             page.Add(holder);
             right.Add(page);
+            if (noneFound) right.Add(NoLevelFound(window));
             // After a poster rose, the landing badge is the entrance; a fade
             // on top would make the change take longer than 0.3 s.
             if (window.PageEnters && !bannerEnters) Widgets.EnterSoftly(page);
             return map;
+        }
+
+        // The level's name in a size that fits: long names get smaller letters.
+        static StyleLength NameSize(string text)
+        {
+            int n = text.Length;
+            return n <= 16 ? 40 : n <= 20 ? 34 : n <= 24 ? 30 : 26;
+        }
+
+        // The frame around PLAY: it starts on PLAY's edge and grows and fades.
+        // Two classes take turns: one puts it back without a transition, the
+        // other lets it grow and fade (Vanguard.uss).
+        static VisualElement Halo()
+        {
+            var halo = new VisualElement { pickingMode = PickingMode.Ignore };
+            halo.AddToClassList("vg-play__halo");
+            halo.schedule.Execute(() =>
+            {
+                halo.RemoveFromClassList("vg-play__halo--out");
+                halo.AddToClassList("vg-play__halo--start");
+                halo.schedule.Execute(() =>
+                {
+                    halo.RemoveFromClassList("vg-play__halo--start");
+                    halo.AddToClassList("vg-play__halo--out");
+                }).StartingIn(40);
+            }).Every(2200);
+            return halo;
+        }
+
+        // When no level kept every rule: a pop-up over the page with what
+        // happened, why, and two ways on: look again from new numbers, or go
+        // back and change the rules.
+        static VisualElement NoLevelFound(PlaytesterWindow window)
+        {
+            ToolState state = window.State;
+            var veil = new VisualElement();
+            veil.AddToClassList("vg-modal-veil");
+            var box = new VisualElement();
+            box.AddToClassList("vg-modal");
+            box.Add(Theme.Text("NO LEVEL FOUND", "vg-stencil", "vg-modal__title"));
+            box.Add(Theme.Text("The tool made " + state.Report.TryLimit + " levels and none of them kept every rule.",
+                               "vg-body", "vg-modal__text"));
+            string why = "";
+            foreach (CheckFailures f in state.Report.Failures)
+                why = Widgets.JoinLines(why, f.Label + " was broken " + f.Count + " times.");
+            if (why.Length > 0) box.Add(Theme.Text(why, "vg-body", "vg-modal__why"));
+            var buttons = Widgets.Row("vg-modal__buttons");
+            var again = new VisualElement { tooltip = "Looks again, from new level numbers." };
+            again.AddToClassList("vg-modal__main");
+            again.Add(Theme.Text("TRY AGAIN", "vg-stencil", "vg-modal__main-text"));
+            again.RegisterCallback<ClickEvent>(e => window.NewLevel());
+            Widgets.Pressable(again);
+            buttons.Add(again);
+            buttons.Add(IconButton(new Glyph(Glyph.Kind.Back, 20f), "CHANGE THE RULES", window.OpenRules,
+                                   "Back to the posters, with the rules open.", "vg-icon-button--wide"));
+            box.Add(buttons);
+            veil.Add(box);
+            return veil;
         }
 
         // A button that is an icon, with a short word under it when `label` is

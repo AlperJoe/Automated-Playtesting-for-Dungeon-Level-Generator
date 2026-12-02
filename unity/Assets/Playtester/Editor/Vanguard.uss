@@ -640,6 +640,78 @@
     min-height: 0;
 }
 
+/* GAME RULES: each part is a group, its label fixed on the left and its
+   objects on the right. */
+.vg-part {
+    align-items: flex-start;
+    padding: 10px 0;
+    border-bottom-width: 1px;
+    border-bottom-color: var(--raised);
+}
+
+.vg-part__label {
+    width: 92px;
+    flex-shrink: 0;
+    align-items: center;
+    padding-top: 2px;
+}
+
+.vg-part__label .vg-emblem {
+    width: 42px;
+    height: 42px;
+    margin: 0 0 6px;
+}
+
+.vg-part__name {
+    font-size: 13px;
+    letter-spacing: 1px;
+    color: var(--faint);
+    -unity-text-align: upper-center;
+    white-space: normal;
+}
+
+.vg-part__items {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    margin-left: 8px;
+}
+
+/* One object: badge, name, and its values as small tags. */
+.vg-item {
+    align-items: center;
+    padding: 4px 6px;
+}
+
+.vg-item:hover {
+    background-color: #19161D;
+}
+
+.vg-item__texts {
+    flex-shrink: 1;
+    margin-left: 10px;
+}
+
+.vg-item__name {
+    font-size: 16px;
+    color: var(--bone);
+    white-space: normal;
+}
+
+.vg-item__tags {
+    flex-wrap: wrap;
+    margin-top: 3px;
+}
+
+.vg-chip {
+    margin: 0 4px 3px 0;
+    padding: 1px 5px 0;
+    background-color: var(--raised);
+    color: var(--muted);
+    font-size: 11px;
+    letter-spacing: 0.6px;
+}
+
 .vg-card {
     background-color: var(--ink);
     margin-bottom: 8px;
@@ -858,8 +930,19 @@
 
 .vg-goal__condition-text {
     flex-shrink: 1;
-    font-size: 15px;
+    font-size: 12px;
     color: var(--bone);
+    white-space: normal;
+}
+
+.vg-goal__always {
+    font-size: 15px;
+    width: 46px;
+    padding: 1px 0 0;
+    margin-right: 10px;
+    -unity-text-align: middle-center;
+    background-color: var(--brass);
+    color: var(--ink);
 }
 
 .vg-check {
@@ -2397,4 +2480,104 @@
     font-size: 26px;
     color: var(--bone);
     margin-right: 16px;
+}
+
+/* The frame around PLAY: it grows out of PLAY and fades, every few seconds. */
+.vg-play__halo {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    border-width: 3px;
+    border-color: var(--brass);
+    opacity: 0;
+    transition-property: scale, opacity;
+    transition-duration: 1.6s, 1.6s;
+    transition-timing-function: ease-out-cubic, ease-out-cubic;
+}
+
+.vg-play__halo--start {
+    opacity: 0.9;
+    scale: 1 1;
+    transition-duration: 0s, 0s;
+}
+
+.vg-play__halo--out {
+    opacity: 0;
+    scale: 1.07 1.22;
+}
+
+/* ── The pop-up when no level kept the rules ─────────────────────────── */
+
+.vg-modal-veil {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(10, 9, 12, 0.82);
+}
+
+.vg-modal {
+    width: 520px;
+    padding: 26px 30px 24px;
+    background-color: var(--soot);
+    border-top-width: 6px;
+    border-top-color: var(--blood);
+    rotate: -0.6deg;
+}
+
+.vg-modal__title {
+    font-size: 58px;
+    letter-spacing: 1.5px;
+    color: var(--bone);
+    margin: -6px 0 2px;
+}
+
+.vg-modal__text {
+    font-size: 15px;
+    color: var(--bone);
+    white-space: normal;
+}
+
+.vg-modal__why {
+    margin-top: 10px;
+    padding-left: 10px;
+    border-left-width: 3px;
+    border-left-color: var(--brass);
+    font-size: 13px;
+    color: var(--muted);
+    white-space: normal;
+}
+
+.vg-modal__buttons {
+    margin-top: 22px;
+    align-items: stretch;
+}
+
+.vg-modal__main {
+    flex-grow: 1;
+    justify-content: center;
+    align-items: center;
+    margin-right: 10px;
+    background-color: var(--blood);
+    cursor: link;
+}
+
+.vg-modal__main:hover {
+    background-color: var(--blood-hi);
+}
+
+.vg-modal__main-text {
+    font-size: 34px;
+    letter-spacing: 1.5px;
+    color: var(--ink);
+}
+
+.vg-icon-button--wide {
+    width: 150px;
+    height: 76px;
 }
