@@ -1,16 +1,20 @@
 // Part 5 in Unity, the GAME RULES tab: what the game is, all on one page.
 //
 // The five parts the tool describes every game with (environment, main
-// character, threat, supplement, goal) are groups. Each group has a fixed
-// label on the left (its emblem and its name) and its objects on the right,
-// one block each: the object's badge (its picture on a small plate; the map
-// shows the level in small), its name, and its values as small tags
-// ("DAMAGE 5–14", "×8"). Nothing opens or folds, so the whole game is seen
-// at once. Pointing at an object lights it up on the map (its tiles, an
-// arrow at the tile the hero must reach, the frame for the map, the start
-// tile for the main character); its tooltip has its flavour line and its
-// description. The Goal group shows how a level is won and lost and the
-// rules that are always on.
+// character, threat, supplement, goal) are blocks, one under the other, in
+// that order. Each part has its own colour. A block has a spine on its left
+// in that colour, as tall as the block, with the part's emblem in the
+// middle. Beside the spine are the part's name (in its colour) with the
+// game's line for it, then one row per object: the object's badge (its
+// picture on a small plate with an edge in the part's colour; the map shows
+// the level in small), its name, and its values as small tags under the name
+// ("DAMAGE 5–14", "×8"). Every row has the same height, so the badges and
+// names line up. Nothing opens or folds, so the whole game is seen at once.
+// Pointing at an object lights it up on the map (its tiles, an arrow at the
+// tile the hero must reach, the frame for the map, the start tile for the
+// main character); its tooltip has its flavour line and its description. The
+// Goal block shows how a level is won and lost and the rules that are always
+// on.
 //
 // Everything here is fixed by the game's programmer. What the designer
 // changes is under the posters (RulesPanel).
@@ -38,36 +42,45 @@ namespace Playtester.Editor
             content.Add(page);
         }
 
-        // One part: its label on the left, its objects (or the goal) on the right.
+        // One part: the spine with its emblem on the left; its name, its line
+        // and its objects (or the goal) on the right. The part's colour comes
+        // from the class vg-part--<index> in Vanguard.uss.
         static VisualElement Group(PlaytesterWindow window, int index)
         {
             GameDefinition game = window.State.Game;
             Category cat = Categories[index];
 
             var group = Widgets.Row("vg-part");
-            var label = new VisualElement { tooltip = CardLine(game, cat) };
-            label.AddToClassList("vg-part__label");
-            var plate = new VisualElement { pickingMode = PickingMode.Ignore };
-            plate.AddToClassList("vg-emblem");
-            plate.AddToClassList("vg-emblem--" + index);
-            plate.Add(Theme.Picture(Theme.Emblem(cat), 28, 28, "vg-emblem__picture"));
-            label.Add(plate);
-            label.Add(Theme.Text(Def.CategoryName(cat).ToUpperInvariant(), "vg-stencil-bold", "vg-part__name"));
-            group.Add(label);
+            group.AddToClassList("vg-part--" + index);
+            var spine = new VisualElement { tooltip = CardLine(game, cat) };
+            spine.AddToClassList("vg-part__spine");
+            spine.Add(Theme.Picture(Theme.Emblem(cat), 40, 40, "vg-part__emblem"));
+            group.Add(spine);
 
-            var items = new VisualElement();
-            items.AddToClassList("vg-part__items");
+            var body = new VisualElement();
+            body.AddToClassList("vg-part__body");
+            var head = Widgets.Row("vg-part__head");
+            head.Add(Theme.Text(Def.CategoryName(cat).ToUpperInvariant(), "vg-stencil-bold", "vg-part__name"));
+            if (game.PartLines.TryGetValue(cat, out string own) && !string.IsNullOrEmpty(own))
+            {
+                var line = Theme.Text(own, "vg-body", "vg-part__line");
+                line.tooltip = own;
+                head.Add(line);
+            }
+            body.Add(head);
+
             if (cat == Category.Goal)
             {
-                GoalLines(game, items);
+                GoalLines(game, body);
             }
             else
             {
+                int before = body.childCount;
                 for (int i = 0; i < game.Objects.Count; ++i)
-                    if (game.Objects[i].Category == cat) items.Add(ObjectLine(window, i));
-                if (items.childCount == 0) items.Add(Theme.Text("Nothing in this part.", "vg-body", "vg-muted"));
+                    if (game.Objects[i].Category == cat) body.Add(ObjectLine(window, i));
+                if (body.childCount == before) body.Add(Theme.Text("Nothing in this part.", "vg-body", "vg-muted"));
             }
-            group.Add(items);
+            group.Add(body);
             return group;
         }
 
@@ -93,7 +106,7 @@ namespace Playtester.Editor
             line.tooltip = Widgets.JoinLines(o.Flavor, o.Description);
             line.RegisterCallback<PointerEnterEvent>(e => window.SetHoverObject(index));
             line.RegisterCallback<PointerLeaveEvent>(e => window.SetHoverObject(-1));
-            line.Add(Badge(state, o, index, 24f, window.PanelBinder));
+            line.Add(Badge(state, o, 24f, window.PanelBinder));
 
             var texts = new VisualElement();
             texts.AddToClassList("vg-item__texts");
@@ -132,16 +145,16 @@ namespace Playtester.Editor
             return tags;
         }
 
-        // The badge: the object's picture on a small tilted plate, like the
-        // part emblems. An object with no tiles (the map itself) shows the
-        // level in small instead.
-        static VisualElement Badge(ToolState state, ObjectDef o, int index, float size, Binder binder)
+        // The badge: the object's picture on a small plate whose right and
+        // bottom edges are in the part's colour. An object with no tiles (the
+        // map itself) shows the level in small instead.
+        static VisualElement Badge(ToolState state, ObjectDef o, float size, Binder binder)
         {
             var plate = new VisualElement { pickingMode = PickingMode.Ignore };
             plate.AddToClassList("vg-badge");
-            plate.AddToClassList(index % 2 == 0 ? "vg-badge--left" : "vg-badge--right");
-            plate.style.width = size + 12f;
-            plate.style.height = size + 12f;
+            plate.AddToClassList("vg-item__badge");
+            plate.style.width = size + 8f;
+            plate.style.height = size + 8f;
             if (o.Layer != Layer.None || o.Category == Category.MainCharacter)
             {
                 plate.Add(new IconElement(state.Game.Id, o.Look, size));
