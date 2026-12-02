@@ -3,7 +3,7 @@
 //
 // GAME ELEMENTS (ElementsPanel) shows what the level is made of and what the
 // designer can change. THE SCOUT (ScoutPanel) is the report on the level on
-// the right. The open tab sits on the panel's dark ink with a red line under
+// the right, with the orders every new level must meet (OrdersPanel). The open tab sits on the panel's dark ink with a red line under
 // it; the other one is a raised button. The Scout's tab carries a small tag
 // with the verdict ("Waiting for a level", "Survived", "Died"), so the answer
 // shows even while the elements are open.
@@ -45,14 +45,13 @@ namespace Playtester.Editor
                 ElementsPanel.Build(window, content);
                 return;
             }
-            // The Scout's report is made to fit; the scroll view is only a
-            // safety net for a game with many orders.
+            // The Scout's report and the orders; the scroll view is a safety
+            // net for a small window or a game with many orders.
             var scroll = new ScrollView(ScrollViewMode.Vertical);
             scroll.AddToClassList("vg-scout-scroll");
             scroll.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
             content.Add(scroll);
-            ScoutPanel.Build(window, scroll);
-            binder.Add(() => ScoutPanel.Build(window, scroll));
+            ScoutPanel.Build(window, scroll);   // it adds its own updates to the binder
         }
 
         static VisualElement Tab(PlaytesterWindow window, LeftTab which, string tooltip)
@@ -82,7 +81,7 @@ namespace Playtester.Editor
         static VisualElement ScoutTab(PlaytesterWindow window)
         {
             ToolState state = window.State;
-            var tab = Tab(window, LeftTab.Scout, "The Scout's report on this level.");
+            var tab = Tab(window, LeftTab.Scout, "The Scout's report on this level, and the orders every level must meet.");
             tab.AddToClassList("vg-tab--scout");
             tab.Add(Theme.Picture("scout", 40, 48, "vg-tab__avatar"));
             var texts = new VisualElement();

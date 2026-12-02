@@ -41,16 +41,26 @@ namespace Playtester.Core
                     results.Add(NotRun(check, "Off."));
                     continue;
                 }
-                switch (check.Kind)
-                {
-                    case CheckKind.Connectivity: results.Add(Connectivity(game, level, check)); break;
-                    case CheckKind.Distance:     results.Add(Distance(game, level, check)); break;
-                    case CheckKind.ThreatsOnWay: results.Add(Threats(game, level, check)); break;
-                    case CheckKind.Survival:     results.Add(Survival(game, level, check, seed)); break;
-                    case CheckKind.TestGoals:    results.Add(NotRun(check, "Comes with agents.")); break;
-                }
+                results.Add(Measure(game, level, check, seed));
             }
             return results;
+        }
+
+        // Runs one check on a level, even when the check is off. The tool
+        // uses it to show what an order that is off would measure, and so the
+        // Scout can report on a level when the survival order is off. A check
+        // that needs agents does not run.
+        public static CheckResult Measure(GameDefinition game, Level level, Check check, ulong seed = 0)
+        {
+            if (check.NeedsAgents) return NotRun(check, "Comes with agents.");
+            switch (check.Kind)
+            {
+                case CheckKind.Connectivity: return Connectivity(game, level, check);
+                case CheckKind.Distance:     return Distance(game, level, check);
+                case CheckKind.ThreatsOnWay: return Threats(game, level, check);
+                case CheckKind.Survival:     return Survival(game, level, check, seed);
+            }
+            return NotRun(check, "Comes with agents.");
         }
 
         // True when every check that ran has passed.

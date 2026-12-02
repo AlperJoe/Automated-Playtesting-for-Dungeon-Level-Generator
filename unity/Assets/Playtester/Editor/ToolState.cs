@@ -95,6 +95,7 @@ namespace Playtester.Editor
         {
             Report = new GenerationReport();
             Run = null;
+            Measured.Clear();
         }
 
         // Every value of the current game back to the programmer's.
@@ -170,6 +171,7 @@ namespace Playtester.Editor
             {
                 Run = null;
                 Report = GenerationLoop.GenerateUntilPass(Game, Generator, seed);
+                MeasureOffOrders();
                 return;
             }
             Run = Runs.Make(Game, Generator, seed);
@@ -182,6 +184,35 @@ namespace Playtester.Editor
             if (Run == null || Run.Levels.Count == 0) return;
             RunLevel = Mathf.Clamp(index, 0, Run.Levels.Count - 1);
             Report = Run.Levels[RunLevel].Report;
+            MeasureOffOrders();
+        }
+
+        // What the orders that are off would measure on the level on the
+        // map, by check id. An order that is off does not throw a level away,
+        // but the panel still shows its reading, and the Scout reports even
+        // when the survival order is off.
+        public readonly Dictionary<string, CheckResult> Measured = new Dictionary<string, CheckResult>();
+
+        void MeasureOffOrders()
+        {
+            Measured.Clear();
+            if (Report.Level.Empty) return;
+            foreach (Check c in Game.Goal.Checks)
+            {
+                if (c.NeedsAgents) continue;
+                CheckResult r = ResultOf(c.Id);
+                if (r != null && r.Ran) continue;
+                Measured[c.Id] = Checks.Measure(Game, Report.Level, c, Report.Seed);
+            }
+        }
+
+        // An order's reading on the level on the map: its result when it ran,
+        // else what it measures while off. Null when there is none.
+        public CheckResult Reading(string checkId)
+        {
+            CheckResult r = ResultOf(checkId);
+            if (r != null && r.Ran) return r;
+            return Measured.TryGetValue(checkId, out CheckResult m) && m.Ran ? m : null;
         }
 
         // Roguelite: the level of the run on the map, or null.
@@ -223,16 +254,15 @@ namespace Playtester.Editor
             }
         }
 
-        // The survival check's result on the level on the map, or null when
-        // the game has none or it is off.
+        // The Scout's reading of the level on the map: the survival check's
+        // result, measured even when the order is off. Null when the game has
+        // no survival check or the solver could not work on the level.
         public CheckResult SurvivalResult
         {
             get
             {
                 Check c = SurvivalCheck;
-                if (c == null) return null;
-                CheckResult r = ResultOf(c.Id);
-                return r != null && r.Ran ? r : null;
+                return c == null ? null : Reading(c.Id);
             }
         }
 

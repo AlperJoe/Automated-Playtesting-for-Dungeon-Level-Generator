@@ -676,10 +676,14 @@ namespace Playtester.Editor
             foreach (CheckResult res in State.Report.Results)
             {
                 if (!res.Ran) continue;
-                CheckKind kind = State.KindOf(res.Id);
-                if (kind == CheckKind.Connectivity && !res.Passed) marks.Bad.AddRange(res.Cells);
-                // A path appears while its check is pointed at, in the Scout or the Goal card.
-                if (kind != CheckKind.Connectivity && State.HoverCheck == res.Id) marks.Path = res.Cells;
+                if (State.KindOf(res.Id) == CheckKind.Connectivity && !res.Passed) marks.Bad.AddRange(res.Cells);
+            }
+            // A path appears while its order is pointed at, also an order that
+            // is off (its reading).
+            if (State.HoverCheck.Length > 0)
+            {
+                CheckResult pointed = State.Reading(State.HoverCheck);
+                if (pointed != null && State.KindOf(pointed.Id) != CheckKind.Connectivity) marks.Path = pointed.Cells;
             }
             // Roguelite: the way through this floor with the HP carried in.
             RunLevel level = State.CurrentRunLevel;

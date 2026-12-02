@@ -107,6 +107,7 @@ namespace Playtester.Core
             g.Goal = Goal.Clone();
             g.Generator = Generator.Clone();
             g.LevelFiles = new List<string>(LevelFiles);
+            g.PartLines = new Dictionary<Category, string>(PartLines);
             return g;
         }
     }

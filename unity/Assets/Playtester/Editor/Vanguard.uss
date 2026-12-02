@@ -850,8 +850,20 @@
     color: var(--faint);
 }
 
-.vg-goal__tries {
+/* The Goal card points to the orders, which are on THE SCOUT tab. */
+.vg-goal__note {
+    font-size: 13px;
+    color: var(--muted);
+    margin: 10px 0 0;
+    white-space: normal;
+}
+
+.vg-root .unity-button.vg-goal__to-orders {
+    align-self: flex-start;
     margin-top: 6px;
+    padding: 3px 12px 2px;
+    font-size: 15px;
+    letter-spacing: 1px;
 }
 
 /* ── The Scout ───────────────────────────────────────────────────────── */
@@ -1065,8 +1077,42 @@
 }
 
 /* Orders: a diamond, the order, and what it measured. */
+/* The orders for every level, on THE SCOUT tab (OrdersPanel). */
 .vg-orders {
+    margin: 4px 0 10px;
+}
+
+.vg-orders__intro {
+    font-size: 13px;
+    color: var(--muted);
+    margin: -2px 0 8px;
+    white-space: normal;
+}
+
+/* What an order measured on this level, right of its name. */
+.vg-check__reading {
+    font-size: 15px;
+    color: var(--faint);
+    margin: 0 8px;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.vg-check__reading--failed {
+    color: var(--blood-hi);
+}
+
+.vg-orders__tries {
+    margin-top: 2px;
+}
+
+/* The checks that need agents. */
+.vg-squad {
     margin-bottom: 10px;
+}
+
+.vg-check--later {
+    opacity: 0.6;
 }
 
 .vg-order {
