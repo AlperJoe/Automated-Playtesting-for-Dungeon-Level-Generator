@@ -16,14 +16,15 @@
 // above it, and a marks layer above that draws the path dots and the outlines
 // of a pointed-at object and of tiles a check found.
 //
-// The walls, the floor and the hero's plate follow Runtime/TileStyle.cs, the
-// same rules the game in the Game view uses, so both look the same.
+// The walls and the floor follow Runtime/TileStyle.cs, the same rules the
+// game in the Game view uses, so both look the same. The hero is drawn like
+// every other thing: its picture alone, with nothing behind it.
 //
 // On top of the level it can show marks: tiles a check found (red outlines),
 // a measured path (a ring on its first tile and one dot for each step), an
 // object the designer points at (its tiles light up and pulse; the tile the
 // hero must reach also gets an arrow with WAY OUT; the map itself lights the
-// whole frame), a hero on its plate that slides from tile to tile, things that pop away
+// whole frame), a hero that slides from tile to tile, things that pop away
 // when they are taken, and short texts that rise from a tile and fade
 // ("-8 HP"). The level page uses the first three; the game inside the window
 // (GameScreen) uses the rest. Pointing at a thing shows its name in a small
@@ -203,9 +204,7 @@ namespace Playtester.Editor
         bool Animating()
         {
             if (marks.Highlight >= 0 || marks.FrameGlow) return true;
-            if (Sliding) return true;
-            foreach (Vanish v in marks.Vanishing)
-                if (Now - v.Start < VanishSeconds) return true;
+            if (Sliding || Vanishing()) return true;
             foreach (Popup p in popups)
                 if (Now - p.Start < PopupSeconds) return true;
             return false;
@@ -213,12 +212,32 @@ namespace Playtester.Editor
 
         bool Sliding => marks.Hero >= 0 && marks.HeroFrom >= 0 && Now - marks.HeroMoved < SlideSeconds;
 
+        bool Vanishing()
+        {
+            foreach (Vanish v in marks.Vanishing)
+                if (Now - v.Start < VanishSeconds) return true;
+            return false;
+        }
+
+        // True while the board itself moved in the last frame, so it needs
+        // one more drawing when the movement ends.
+        bool boardMoving;
+
+        // One frame of animation. The board (every tile, with its lines and
+        // dots) is costly to draw, so it is drawn again only while the hero
+        // slides or a thing pops away. A pulsing outline, the path and the
+        // arrow are on the marks layer, which is cheap to draw every frame.
         void Tick()
         {
-            MarkDirtyRepaint();
+            bool moving = Sliding || Vanishing();
+            if (moving || boardMoving)
+            {
+                MarkDirtyRepaint();
+                LayoutIcons();
+            }
+            boardMoving = moving;
             marksLayer.MarkDirtyRepaint();
-            LayoutIcons();
-            PlaceArrowLabel();
+            if (marks.Arrow) PlaceArrowLabel();
             UpdatePopups();
             if (!Animating()) animation.Pause();
         }
@@ -383,7 +402,6 @@ namespace Playtester.Editor
             {
                 Vector2 c = HeroCentre();
                 Look look = HeroLook();
-                Badge(p, c, cell * TileStyle.BadgeShare);
                 if (Picture(look) == null) DrawPrintedIcon(p, look, c, cell * 0.3f, 1f);
             }
         }
@@ -494,18 +512,6 @@ namespace Playtester.Editor
             arrowLabel.style.left = cx;
             arrowLabel.style.top = tipY + dir * (length + 2f);
             arrowLabel.style.translate = new Translate(Length.Percent(-50), Length.Percent(dir < 0 ? -100 : 0));
-        }
-
-        // The plate the hero stands on: a tilted square like the emblem plates.
-        public static void Badge(Painter2D p, Vector2 c, float size)
-        {
-            float turn = TileStyle.BadgeTurn * Mathf.Deg2Rad, half = size * 0.5f;
-            float cos = Mathf.Cos(turn), sin = Mathf.Sin(turn);
-            Vector2 Corner(float x, float y) => c + new Vector2(x * cos - y * sin, x * sin + y * cos);
-            Vector2[] edge = { Corner(-half, -half), Corner(half, -half), Corner(half, half), Corner(-half, half) };
-            Polygon(p, TileStyle.BadgeEdge, edge);
-            float inner = half - Mathf.Max(1.5f, size * TileStyle.BadgeEdgeShare);
-            Polygon(p, TileStyle.BadgeFill, Corner(-inner, -inner), Corner(inner, -inner), Corner(inner, inner), Corner(-inner, inner));
         }
 
         // The path: a small ring on the tile it starts from, and one dot on

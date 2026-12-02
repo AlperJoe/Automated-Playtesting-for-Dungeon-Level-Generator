@@ -1,12 +1,11 @@
-// How the ground tiles and the hero's plate look, in one place, so the
-// window's map (Editor/MapView.cs) and the game in the Game view
-// (LevelGame.cs) draw walls, floor and the hero the same way.
+// How the ground tiles look, in one place, so the window's map
+// (Editor/MapView.cs) and the game in the Game view (LevelGame.cs) draw walls
+// and floor the same way.
 //
 // A tile is drawn in its object's colour. A tile that blocks (a wall) gets
 // diagonal lines, the drawing sign for solid matter. A walkable tile (the
 // floor) gets a 3 by 3 grid of halftone dots and a thin grid line on its
-// right and bottom edges, so tiles are easy to count. The hero stands on a
-// small tilted plate, the same plate as the emblems in the window's panel.
+// right and bottom edges, so tiles are easy to count.
 //
 // The window draws these with vector paths at any size. The game uses a
 // texture per ground object, made here from the same rules.
@@ -29,13 +28,6 @@ namespace Playtester.Runtime
         // Floor dots: DotsPerSide by DotsPerSide, radius in tiles.
         public const int DotsPerSide = 3;
         public const float DotRadius = 0.035f;
-
-        // The hero's plate: soot with a darker edge, turned a little clockwise.
-        public static readonly Color BadgeFill = new Color32(0x1E, 0x1A, 0x20, 255);
-        public static readonly Color BadgeEdge = new Color32(0x3A, 0x32, 0x38, 255);
-        public const float BadgeShare = 0.84f;     // part of a tile
-        public const float BadgeEdgeShare = 0.05f; // part of the plate
-        public const float BadgeTurn = 2f;         // degrees, clockwise on screen
 
         // The wall lines are a little lighter than a dark wall, or a little
         // darker than a light one, so they work for any game's colours.

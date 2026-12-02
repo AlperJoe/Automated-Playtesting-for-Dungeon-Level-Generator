@@ -70,7 +70,7 @@ namespace Playtester.Editor
             var tab = Tab(window, LeftTab.Elements, "The game's parts and your values.");
             var texts = new VisualElement();
             texts.AddToClassList("vg-tab__texts");
-            texts.Add(Theme.Text("GAME ELEMENTS", "vg-stencil", "vg-tab__title"));
+            texts.Add(Theme.Text("GAME RULES", "vg-stencil", "vg-tab__title"));
             int parts = ElementsPanel.Categories.Length;
             int tunable = ElementsPanel.TunableCount(state.Game);
             texts.Add(Theme.Text(parts + " parts, " + tunable + " you can tune", null, "vg-tab__sub"));

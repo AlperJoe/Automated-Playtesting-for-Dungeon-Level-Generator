@@ -19,8 +19,7 @@
 //
 // The Goal card holds how a level is won and lost. Like the other parts'
 // rules, these are fixed by the programmer. The orders every new level must
-// meet (the checks) are on THE SCOUT tab (OrdersPanel), next to what the
-// Scout found; a button in the Goal card opens them.
+// meet (the checks) are level filters beside the map; the Goal card says so.
 
 using System.Collections.Generic;
 using Playtester.Core;
@@ -300,13 +299,8 @@ namespace Playtester.Editor
             foreach (Condition c in game.Goal.Win) body.Add(ConditionLine("WIN", c, "vg-goal__win"));
             foreach (Condition c in game.Goal.Lose) body.Add(ConditionLine("LOSE", c, "vg-goal__lose"));
 
-            // The orders every level must meet moved to THE SCOUT tab.
-            body.Add(Theme.Text("The orders every new level must meet are with the Scout, next to what he found.",
+            body.Add(Theme.Text("What every new level must have is set in LEVEL FILTERS, beside the map.",
                                 null, "vg-goal__note"));
-            var open = Widgets.MakeButton("OPEN THE ORDERS", () => window.SetTab(LeftTab.Scout), "vg-goal__to-orders",
-                                          "Opens THE SCOUT tab.");
-            open.AddToClassList("vg-stencil-bold");
-            body.Add(open);
         }
 
         static VisualElement ConditionLine(string title, Condition c, string className)

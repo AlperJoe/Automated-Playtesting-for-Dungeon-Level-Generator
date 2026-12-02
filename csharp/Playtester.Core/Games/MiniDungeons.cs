@@ -136,7 +136,7 @@ namespace Playtester.Core.Games
             var hero = new ObjectDef
             {
                 Id = "hero",
-                Name = "Sam the Warrior",
+                Name = "Kane the Warrior",
                 Flavor = "Forty HP and a stubborn heart.",
                 Description = "Moves one tile per turn.",
                 Category = Category.MainCharacter,

@@ -210,14 +210,6 @@ namespace Playtester.Runtime
 
             hero = new GameObject("Hero").transform;
             hero.SetParent(board, false);
-            // The hero's plate, the same as in the window: a soot square with a
-            // darker edge, turned a little clockwise.
-            float plate = TileStyle.BadgeShare;
-            SpriteRenderer edge = AddSprite("Plate edge", Shape.Fill, TileStyle.BadgeEdge, Vector3.zero, plate, 3, hero);
-            edge.transform.localRotation = Quaternion.Euler(0f, 0f, -TileStyle.BadgeTurn);
-            SpriteRenderer fill = AddSprite("Plate", Shape.Fill, TileStyle.BadgeFill, Vector3.zero,
-                                            plate * (1f - 2f * TileStyle.BadgeEdgeShare), 4, hero);
-            fill.transform.localRotation = Quaternion.Euler(0f, 0f, -TileStyle.BadgeTurn);
             Look look = new Look(0xA8F0A0, Shape.Circle);
             foreach (ObjectDef o in game.Objects)
                 if (o.Category == Category.MainCharacter && o.Layer == Layer.None) { look = o.Look; break; }

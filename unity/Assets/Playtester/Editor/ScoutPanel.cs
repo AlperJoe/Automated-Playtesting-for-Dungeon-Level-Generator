@@ -9,7 +9,6 @@
 // is off; the order only decides whether a level he dies in is thrown away.
 // Then:
 //   - in Roguelite, the HP after each floor of the run; a click shows that floor.
-//   - one line that compares the level with the game's original levels.
 //   - how random amounts are counted (the damage filter): Fate rolls each
 //     amount once, as the game will; Fortune, Fair fight and Doom count the
 //     best case, the middle and the worst case. The names come from the game.
@@ -78,8 +77,6 @@ namespace Playtester.Editor
             else
                 report.Add(Theme.Text("Choose an expedition on the right.", null, "vg-scout__waiting"));
             if (state.HasLevel && state.Roguelite && state.Run != null) report.Add(Chain(window));
-            VisualElement compare = CompareLine(state);
-            if (compare != null) report.Add(compare);
             VisualElement filter = DamageFilter(window);
             if (filter != null) report.Add(filter);
         }
@@ -350,27 +347,6 @@ namespace Playtester.Editor
             }
             block.Add(row);
             return block;
-        }
-
-        // ── The original levels ─────────────────────────────────────────────
-
-        // One line: how the game's original levels do with the same counting.
-        static VisualElement CompareLine(ToolState state)
-        {
-            if (state.SurvivalCheck == null) return null;
-            ToolState.OriginalsSummary o = state.Originals();
-            if (o == null || o.Count == 0) return null;
-            int main = Solver.MainStat(state.Game, out _);
-            Param setting = state.SurvivalSetting;
-            string how = setting != null ? ", " + setting.Options[setting.Value] : "";
-            string text = "Original levels" + how + ": " +
-                          (o.Survivable == o.Count ? "all " + o.Count : o.Survivable + " of " + o.Count) + " survived";
-            if (o.Survivable > 0 && main >= 0)
-                text += ", " + Round(o.StatLeft) + " " + state.Game.Stats[main].Label + " left on average";
-            text += ".";
-            var line = Theme.Text(text, null, "vg-scout__compare");
-            line.tooltip = "The game's " + o.Count + " levels, counted the same way.";
-            return line;
         }
 
         static string Round(float v) => Mathf.RoundToInt(v).ToString(CultureInfo.InvariantCulture);
