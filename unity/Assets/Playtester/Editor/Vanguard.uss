@@ -850,20 +850,12 @@
     color: var(--faint);
 }
 
-/* The Goal card points to the orders, which are on THE SCOUT tab. */
+/* The Goal card says where the level filters are. */
 .vg-goal__note {
     font-size: 13px;
     color: var(--muted);
     margin: 10px 0 0;
     white-space: normal;
-}
-
-.vg-root .unity-button.vg-goal__to-orders {
-    align-self: flex-start;
-    margin-top: 6px;
-    padding: 3px 12px 2px;
-    font-size: 15px;
-    letter-spacing: 1px;
 }
 
 /* ── The Scout ───────────────────────────────────────────────────────── */
