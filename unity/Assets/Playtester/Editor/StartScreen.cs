@@ -3,7 +3,8 @@
 // At the top, the name VANGUARD with its brass ribbon ("Every dungeon needs
 // someone to go first.") and three numbered stamps that say how the tool is
 // used. Under "CHOOSE A GAME", each game is a poster card: a red header with
-// the game's name, a small level made by that game's own generator, the
+// the game's name, a small level made by that game's own generator with the
+// hero standing at the start, the
 // game's one line about itself, and ENTER. A dashed last card, BRING A NEW
 // GAME, opens the README section on adding a game. A red band runs across
 // the back, like paint on a wall. Everything here comes from the game
@@ -99,8 +100,18 @@ namespace Playtester.Editor
             Level level = Preview(game, out string problem);
             if (level != null)
             {
+                // A game board ready to play: the hero stands on its plate at
+                // the start, as when the game begins.
+                var marks = new MapMarks();
+                int start = game.HeroStartObject();
+                for (int i = 0; start >= 0 && i < level.Thing.Length; ++i)
+                    if (level.Thing[i] == start)
+                    {
+                        marks.Hero = i;
+                        break;
+                    }
                 var map = new MapView { pickingMode = PickingMode.Ignore };
-                map.Show(game, level, new MapMarks(), null);
+                map.Show(game, level, marks, null);
                 preview.Add(map);
             }
             else

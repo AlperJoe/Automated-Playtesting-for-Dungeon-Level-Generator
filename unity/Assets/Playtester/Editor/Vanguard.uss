@@ -901,9 +901,9 @@
 }
 
 .vg-scout__name {
-    font-size: 32px;
+    font-size: 28px;
     color: var(--bone);
-    margin: -6px 0 -4px;
+    margin: -6px 0 -2px;
 }
 
 .vg-scout__motto {
@@ -1440,6 +1440,18 @@
 .vg-thing-name__flavor {
     color: var(--muted);
     font-size: 13px;
+    white-space: nowrap;
+}
+
+/* "WAY OUT" at the tail of the arrow that points at the exit. */
+.vg-map__arrow-label {
+    padding: 1px 7px 2px;
+    background-color: var(--brass);
+    border-width: 2px;
+    border-color: var(--ink-deep);
+    color: var(--ink-deep);
+    font-size: 15px;
+    letter-spacing: 1.2px;
     white-space: nowrap;
 }
 

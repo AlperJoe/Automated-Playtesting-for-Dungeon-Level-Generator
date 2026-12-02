@@ -321,7 +321,7 @@ namespace Playtester.Tests
             PlayState e = Rules.Start(game, row, 1);
             var ev = Rules.Step(game, row, e, Dir.Right);
             Check(ev.Count == 1 && ev[0].Stat == hp && ev[0].Change == -12 && ev[0].Cell == 1, "damage event");
-            CheckEq(ev[0].Text, "Monster: HP -12 (now 28)", "damage event text");
+            CheckEq(ev[0].Text, "Aaron the Toxic Personality: HP -12 (now 28)", "damage event text");
 
             // Walking back over a removed monster does nothing.
             PlayState back = Rules.Start(game, row, 1);
@@ -416,13 +416,13 @@ namespace Playtester.Tests
             // per monster when the level starts (like the original game), from
             // its own numbers, so the walk's Rng stays at the seed.
             Play(game, map0, 42, RandomMode.Seeded, 0x0528913119B3BA8CUL, 300, new[] { 40, 40, 1 }, 300,
-                 PlayResult.Playing, 7, 81, 7, "Potion: HP +8 (now 40)", 42UL, "map0 seeded");
+                 PlayResult.Playing, 7, 81, 7, "Heal Potion: HP +8 (now 40)", 42UL, "map0 seeded");
             Play(game, map0, 42, RandomMode.WorstCase, 0x0528913119B3BA8CUL, 300, new[] { 28, 40, 1 }, 300,
-                 PlayResult.Playing, 7, 81, 7, "Potion: HP +10 (now 28)", 42UL, "map0 worst case");
+                 PlayResult.Playing, 7, 81, 7, "Heal Potion: HP +10 (now 28)", 42UL, "map0 worst case");
             Play(game, map3, 7, RandomMode.Seeded, 0x1A5D4EE0BBAC3AE8UL, 300, new[] { 18, 40, 2 }, 300,
-                 PlayResult.Playing, 6, 69, 6, "Treasure: Treasures +1 (now 2)", 7UL, "map3 seeded");
+                 PlayResult.Playing, 6, 69, 6, "Regular Treasure: Treasures +1 (now 2)", 7UL, "map3 seeded");
             Play(game, map3, 7, RandomMode.Fixed, 0x1A5D4EE0BBAC3AE8UL, 300, new[] { 23, 40, 2 }, 300,
-                 PlayResult.Playing, 6, 69, 6, "Treasure: Treasures +1 (now 2)", 7UL, "map3 fixed");
+                 PlayResult.Playing, 6, 69, 6, "Regular Treasure: Treasures +1 (now 2)", 7UL, "map3 fixed");
             GameDefinition weak = MiniDungeons.Create();
             weak.FindObject("hero").Properties[0].Value = 10;
             Play(weak, map0, 42, RandomMode.WorstCase, 0x30ED06FAC9A70224UL, 102, new[] { -4, 40, 0 }, 102,

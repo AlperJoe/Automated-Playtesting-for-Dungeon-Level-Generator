@@ -38,22 +38,19 @@ namespace Playtester.Runtime
         static readonly Color Canvas = new Color32(0x12, 0x10, 0x16, 255);    // ink
         static readonly Color InkDeep = new Color32(0x0A, 0x09, 0x0C, 255);   // the board's frame
         static readonly Color Soot = new Color32(0x1E, 0x1A, 0x20, 255);      // the HUD and help bands
-        static readonly Color Grid = new Color32(42, 48, 66, 255);
         static readonly Color Frame = new Color32(0x2A, 0x24, 0x2B, 255);     // an empty bar
         static readonly Color Text = new Color32(0xED, 0xE3, 0xCF, 255);      // bone
         static readonly Color Muted = new Color32(0xB5, 0xAA, 0x9C, 255);
         static readonly Color Good = new Color32(0x7C, 0xC5, 0x76, 255);
         static readonly Color Brass = new Color32(0xD9, 0xA4, 0x41, 255);
         static readonly Color Blood = new Color32(0xC8, 0x35, 0x2B, 255);
-        static readonly Color HeroRing = new Color32(0xED, 0xE3, 0xCF, 255);
 
         // The board's frame and its red shadow, in tiles.
         const float FrameTiles = 0.14f, ShadowTiles = 0.24f;
 
         // Sizes in tiles, as in the window's map.
-        const float ThingRadius = 0.32f, HeroRingRadius = 0.46f, HeroRadius = 0.3f;
+        const float ThingRadius = 0.32f, HeroRadius = 0.3f;
         const float PictureShare = 0.9f;         // a thing's picture covers this part of its tile
-        const float WalkableTileScale = 0.95f;   // the gap shows the grid colour, like the window's grid lines
         const float SlideSeconds = 0.09f, PopupSeconds = 1.1f;
         const float NextLevelSeconds = 0.9f;   // Roguelite: the pause between a cleared level and the next
 
@@ -200,16 +197,11 @@ namespace Playtester.Runtime
                     int g = level.Ground[i];
                     if (g >= 0)
                     {
+                        // The same tiles as the window's map: lines on a wall,
+                        // dots and a grid line on the floor (see TileStyle).
                         ObjectDef o = game.Objects[g];
-                        if (o.Blocks)
-                        {
-                            AddSprite("Tile", Shape.Fill, ColorOf(o.Look.Color), TileCentre(i), 1f, 1);
-                        }
-                        else
-                        {
-                            AddSprite("Grid", Shape.Fill, Grid, TileCentre(i), 1f, 0);
-                            AddSprite("Tile", Shape.Fill, ColorOf(o.Look.Color), TileCentre(i), WalkableTileScale, 1);
-                        }
+                        SpriteRenderer tile = AddSprite("Tile", Shape.Fill, Color.white, TileCentre(i), 1f, 1);
+                        tile.sprite = TileStyle.GroundSprite(ColorOf(o.Look.Color), o.Blocks);
                     }
                     int t = level.Thing[i];
                     if (t >= 0 && (game.Objects[t].Look.Shape != Shape.None || game.Objects[t].Look.HasIcon))
@@ -218,11 +210,18 @@ namespace Playtester.Runtime
 
             hero = new GameObject("Hero").transform;
             hero.SetParent(board, false);
-            AddSprite("Ring", Shape.Circle, HeroRing, Vector3.zero, 2f * ShapeSprites.Extent * HeroRingRadius, 3, hero);
+            // The hero's plate, the same as in the window: a soot square with a
+            // darker edge, turned a little clockwise.
+            float plate = TileStyle.BadgeShare;
+            SpriteRenderer edge = AddSprite("Plate edge", Shape.Fill, TileStyle.BadgeEdge, Vector3.zero, plate, 3, hero);
+            edge.transform.localRotation = Quaternion.Euler(0f, 0f, -TileStyle.BadgeTurn);
+            SpriteRenderer fill = AddSprite("Plate", Shape.Fill, TileStyle.BadgeFill, Vector3.zero,
+                                            plate * (1f - 2f * TileStyle.BadgeEdgeShare), 4, hero);
+            fill.transform.localRotation = Quaternion.Euler(0f, 0f, -TileStyle.BadgeTurn);
             Look look = new Look(0xA8F0A0, Shape.Circle);
             foreach (ObjectDef o in game.Objects)
                 if (o.Category == Category.MainCharacter && o.Layer == Layer.None) { look = o.Look; break; }
-            AddIcon("Look", look, Vector3.zero, HeroRadius, 4, hero);
+            AddIcon("Look", look, Vector3.zero, HeroRadius, 5, hero);
         }
 
         // An object's icon, with half-size `radius` in tiles. A Look that names

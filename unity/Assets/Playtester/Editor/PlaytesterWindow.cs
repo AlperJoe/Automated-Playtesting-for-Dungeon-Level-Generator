@@ -476,11 +476,17 @@ namespace Playtester.Editor
             QueueRefresh();
         }
 
-        // Opens one element card, or folds it when it is open already.
+        // Opens one element card, or folds it when it is open already. An
+        // opened card shows its first object's values at once.
         public void ToggleCategory(int category)
         {
             State.OpenCategory = State.OpenCategory == category ? -1 : category;
             State.Open.Clear();
+            if (State.OpenCategory >= 0)
+            {
+                string first = ElementsPanel.FirstObjectId(State.Game, (Category)State.OpenCategory);
+                if (first != null) State.Open.Add(first);
+            }
             State.HoverObject = -1;
             QueueRefresh();
         }
@@ -666,7 +672,7 @@ namespace Playtester.Editor
         void UpdateMap()
         {
             if (map == null || State == null) return;
-            var marks = new MapMarks { Highlight = State.HoverObject };
+            var marks = HoverMarks();
             foreach (CheckResult res in State.Report.Results)
             {
                 if (!res.Ran) continue;
@@ -680,6 +686,34 @@ namespace Playtester.Editor
             if (State.HoverCheck == ToolState.RunPath && level != null && level.Solve != null)
                 marks.Path = level.Solve.Path;
             map.Show(State.Game, State.Report.Level, marks, null);
+        }
+
+        // What pointing at an object's row shows on the map. An object on the
+        // map lights its tiles, and the object the hero must reach to win also
+        // gets an arrow. The map itself (an object with no tiles) lights the
+        // map's frame. The main character lights the tile where it starts.
+        MapMarks HoverMarks()
+        {
+            var marks = new MapMarks();
+            GameDefinition g = State.Game;
+            int index = State.HoverObject;
+            if (index < 0 || index >= g.Objects.Count) return marks;
+            ObjectDef o = g.Objects[index];
+            if (o.Layer != Layer.None)
+            {
+                marks.Highlight = index;
+                foreach (Condition c in g.Goal.Win)
+                    if (c.Kind == ConditionKind.OnObject && c.Object == o.Id) marks.Arrow = true;
+            }
+            else if (o.Category == Category.MainCharacter)
+            {
+                marks.Highlight = g.HeroStartObject();
+            }
+            else
+            {
+                marks.FrameGlow = true;
+            }
+            return marks;
         }
 
         // ── Keys ────────────────────────────────────────────────────────────

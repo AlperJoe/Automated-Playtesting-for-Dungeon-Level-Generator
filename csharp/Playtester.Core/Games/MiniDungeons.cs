@@ -6,6 +6,8 @@
 // 40 HP, a monster deals 5 to 14 damage and dies, a potion heals 10 up to
 // 40, a treasure adds 1. The symbols are the characters of that repository's
 // level files. The generator limits come from measuring its 11 levels.
+// The names of the hero, the monster, the treasure and the potion are this
+// tool's own; the paper calls them hero, monster, treasure and potion.
 //
 // The game's core rules are fixed here: the designer sees them but cannot
 // change them, because changing them would make a different game. The map
@@ -40,6 +42,14 @@ namespace Playtester.Core.Games
                 Description = "A turn-based dungeon on a small grid. The hero walks from the entrance " +
                               "to the exit, fighting monsters, collecting treasure and drinking potions.",
                 Tagline = "Twelve by twelve. Eight monsters. One exit.",
+                PartLines =
+                {
+                    [Category.Environment] = "Stone walls, a way in and a way out.",
+                    [Category.MainCharacter] = "One warrior walks in alone.",
+                    [Category.Threat] = "Eight of them, and each one hits once.",
+                    [Category.Supplement] = "Something to grab, something to heal.",
+                    [Category.Goal] = "Reach the exit alive.",
+                },
             };
 
             // ── Environment ─────────────────────────────────────────────────
@@ -126,7 +136,7 @@ namespace Playtester.Core.Games
             var hero = new ObjectDef
             {
                 Id = "hero",
-                Name = "Hero",
+                Name = "Sam the Warrior",
                 Flavor = "Forty HP and a stubborn heart.",
                 Description = "Moves one tile per turn.",
                 Category = Category.MainCharacter,
@@ -146,7 +156,7 @@ namespace Playtester.Core.Games
             var monster = new ObjectDef
             {
                 Id = "monster",
-                Name = "Monster",
+                Name = "Aaron the Toxic Personality",
                 Flavor = "Hits once. Falls after.",
                 Description = "Hits once when stepped on, then dies.",
                 Category = Category.Threat,
@@ -172,8 +182,8 @@ namespace Playtester.Core.Games
             var treasure = new ObjectDef
             {
                 Id = "treasure",
-                Name = "Treasure",
-                Flavor = "Heavy, shiny, one point each.",
+                Name = "Regular Treasure",
+                Flavor = "Probably money in it.",
                 Description = "Only raises the treasure count.",
                 Category = Category.Supplement,
                 Layer = Layer.Thing,
@@ -192,7 +202,7 @@ namespace Playtester.Core.Games
             var potion = new ObjectDef
             {
                 Id = "potion",
-                Name = "Potion",
+                Name = "Heal Potion",
                 Flavor = "Ten HP back. Never past forty.",
                 Description = "Heals when stepped on, up to Max HP.",
                 Category = Category.Supplement,
