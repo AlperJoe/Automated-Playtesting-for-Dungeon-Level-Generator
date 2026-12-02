@@ -15,7 +15,7 @@
 // reach, or the whole frame for the map.
 //
 // The Goal card holds how a level is won and lost, fixed like the other
-// rules, and says where the level filters are.
+// rules.
 
 using System.Collections.Generic;
 using Playtester.Core;
@@ -315,8 +315,6 @@ namespace Playtester.Editor
             foreach (Check c in game.Goal.Checks)
                 if (c.RuleOf.Length == 0 && !c.NeedsAgents && !RulesPanel.Switchable(c)) body.Add(CheckRuleLine(c));
 
-            body.Add(Theme.Text("What every new level must have is set in RULES FOR EVERY NEW LEVEL, under the posters.",
-                                "vg-body", "vg-goal__note"));
         }
 
         static VisualElement ConditionLine(string title, Condition c, string className)

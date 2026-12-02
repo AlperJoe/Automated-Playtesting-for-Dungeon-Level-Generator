@@ -1,5 +1,5 @@
-// Part 5 in Unity, the left panel of Vanguard: the game's name, a way back to
-// all games, and two big tabs under them.
+// Part 5 in Unity, the left panel of Vanguard: two big tabs. (The game's name
+// and the way back to all games are on the expedition page.)
 //
 // GAME RULES (ElementsPanel) shows what the game is made of and its rules.
 // THE SCOUT (ScoutPanel) is the report on the level on the right. The rules
@@ -20,16 +20,6 @@ namespace Playtester.Editor
             Binder binder = window.PanelBinder;
             binder.Clear();
             left.Clear();
-
-            // The way back, and the game's name.
-            var header = Widgets.Row("vg-left__header");
-            var back = Widgets.MakeButton("ALL GAMES", window.ShowStart, "vg-back",
-                                          "Back to the list of games.");
-            back.AddToClassList("vg-heavy");
-            header.Add(back);
-            header.Add(Widgets.Spacer());
-            header.Add(Theme.Text(state.Game.Name.ToUpperInvariant(), "vg-stencil", "vg-left__game"));
-            left.Add(header);
 
             var tabs = Widgets.Row("vg-tabs");
             tabs.Add(ElementsTab(window));

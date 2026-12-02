@@ -393,12 +393,17 @@
     letter-spacing: 2px;
 }
 
+/* The cards take the height that is left, so they always fit the window. */
 .vg-cards {
-    align-items: flex-start;
+    flex-grow: 1;
+    min-height: 0;
+    align-items: stretch;
+    padding-bottom: 12px;
 }
 
 .vg-game-wrap {
-    width: 580px;
+    width: 560px;
+    flex-shrink: 1;
     margin-right: 40px;
     rotate: -1.5deg;
     cursor: link;
@@ -407,6 +412,7 @@
 }
 
 .vg-game {
+    flex-grow: 1;
     background-color: var(--soot);
 }
 
@@ -425,14 +431,17 @@
 }
 
 .vg-game__body {
+    flex-grow: 1;
+    min-height: 0;
     padding: 16px 20px;
     align-items: center;
 }
 
-/* The close-up of the game: 6 by 4 tiles, as wide as the card. */
+/* The close-up of the game: 6 by 4 tiles, as large as the card allows. */
 .vg-game__preview {
-    width: 540px;
-    height: 360px;
+    flex-grow: 1;
+    min-height: 120px;
+    align-self: stretch;
     align-items: center;
     justify-content: center;
 }
@@ -473,8 +482,7 @@
 
 .vg-new-game {
     width: 280px;
-    height: 520px;
-    margin-top: 24px;
+    margin: 24px 0 24px;
     align-items: center;
     justify-content: center;
     rotate: 1.5deg;
@@ -1429,14 +1437,16 @@
 
 /* Page 2: the level. */
 .vg-level__top {
-    align-items: flex-end;
-    margin-bottom: 18px;
+    align-items: center;
+    margin-bottom: 16px;
 }
 
 /* The poster that rose, now the banner; it lands from below. */
+/* The expedition, as a small tilted badge above the level's name. */
 .vg-banner {
-    padding: 8px 20px 4px;
-    margin-right: 22px;
+    align-self: flex-start;
+    padding: 2px 9px 0;
+    margin: 0 0 8px;
     flex-shrink: 0;
     overflow: hidden;
     rotate: -2deg;
@@ -1459,8 +1469,9 @@
 }
 
 .vg-banner__text {
-    font-size: 52px;
-    margin: -10px 0 -12px;
+    font-size: 18px;
+    letter-spacing: 1px;
+    margin: -2px 0 -2px;
     white-space: nowrap;
 }
 
@@ -1478,7 +1489,7 @@
 }
 
 .vg-level__name {
-    font-size: 36px;
+    font-size: 40px;
     color: var(--bone);
     margin: -6px 0 -4px;
 }
@@ -2205,46 +2216,90 @@
     white-space: normal;
 }
 
-/* Albert's answer in short, under the play buttons. */
-.vg-readout {
-    margin-top: 22px;
-    padding: 10px 14px 12px;
-    background-color: var(--ink);
-    border-left-width: 4px;
-    border-left-color: var(--brass);
-    cursor: link;
+/* ── The level page's top row: PLAY, PLAY IN UNITY and BACK ───────────── */
+
+.vg-level__actions {
+    flex-shrink: 0;
+    align-items: center;
 }
 
-.vg-readout:hover {
-    background-color: #19161D;
+.vg-level__actions .vg-play-wrap {
+    width: 230px;
+    margin: 0 18px 0 0;
 }
 
-.vg-readout__title {
-    font-size: 12px;
+.vg-level__actions .vg-play {
+    padding: 10px 0 2px;
+}
+
+.vg-level__actions .vg-play__text {
+    font-size: 60px;
+}
+
+.vg-level__side-buttons {
+    width: 210px;
+}
+
+.vg-root .unity-button.vg-play-unity {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    margin: 0 0 8px;
+    padding: 6px 0 4px;
+}
+
+.vg-play-unity__icon {
+    width: 18px;
+    height: 18px;
+    margin-right: 8px;
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.vg-play-unity__text {
+    font-size: 18px;
     letter-spacing: 1.5px;
-    color: var(--faint);
-}
-
-.vg-readout__verdict {
-    font-size: 34px;
-    color: var(--brass);
-    margin: -2px 0 -4px;
-}
-
-.vg-readout__verdict--died {
-    color: var(--blood);
-}
-
-.vg-readout__line {
-    font-size: 13px;
     color: var(--bone);
-    margin-top: 4px;
-    white-space: normal;
 }
 
-.vg-readout__how {
-    font-size: 11px;
-    letter-spacing: 1px;
-    color: var(--faint);
-    margin-top: 4px;
+.vg-level__side-buttons .unity-button.vg-back-big {
+    font-size: 18px;
+    padding: 5px 0 3px;
+}
+
+/* The map takes all the space under the top row. */
+.vg-page--level .vg-map-holder {
+    flex-grow: 1;
+    margin: 0;
+}
+
+/* Roguelite: the floors in one row under the top row. */
+.vg-page--level .vg-floors {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+.vg-page--level .vg-floors__title {
+    margin: 0 14px 0 0;
+}
+
+.vg-page--level .vg-floors__grid {
+    flex-wrap: nowrap;
+}
+
+/* ── The expedition page's head: the heading, the game, ALL GAMES ────── */
+
+.vg-expedition__head {
+    align-items: center;
+    margin-bottom: 22px;
+}
+
+.vg-expedition__head .vg-heading {
+    margin-bottom: 0;
+}
+
+.vg-expedition__game {
+    font-size: 26px;
+    color: var(--bone);
+    margin-right: 16px;
 }
