@@ -69,6 +69,7 @@ namespace Playtester.Editor
         public SolverResult ScoutSolve;
         public int HoverObject = -1;
         public string HoverCheck = "";
+        public bool RulesOpen;                                        // the rules for new levels are unfolded
 
         DateTime scriptTime;
         Dictionary<string, Param> defaultsByPath;

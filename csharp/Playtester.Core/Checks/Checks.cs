@@ -59,8 +59,40 @@ namespace Playtester.Core
                 case CheckKind.Distance:     return Distance(game, level, check);
                 case CheckKind.ThreatsOnWay: return Threats(game, level, check);
                 case CheckKind.Survival:     return Survival(game, level, check, seed);
+                case CheckKind.Cases:        return Cases(game, level, check, seed);
             }
             return NotRun(check, "Comes with agents.");
+        }
+
+        // The ways of counting a Cases check asks about, with their setting ids.
+        public static readonly string[] CaseIds = { "best", "average", "worst" };
+        public static readonly RandomMode[] CaseModes = { RandomMode.BestCase, RandomMode.Fixed, RandomMode.WorstCase };
+        static readonly string[] CaseNames = { "best case", "average case", "worst case" };
+
+        // Does the hero live or die as asked in each case? A case set to 0
+        // (any) is not counted. Value is how many cases were asked about.
+        static CheckResult Cases(GameDefinition game, Level level, Check check, ulong seed)
+        {
+            var r = new CheckResult { Id = check.Id, Label = check.Label, Ran = true, Passed = true, Value = 0 };
+            var said = new List<string>();
+            for (int i = 0; i < CaseIds.Length; ++i)
+            {
+                int want = Def.Setting(check, CaseIds[i], 0);
+                if (want == 0) continue;
+                SolverResult s = Solver.Solve(game, level, null, CaseModes[i], seed);
+                if (!s.Ran)
+                {
+                    r.Ran = false;
+                    r.Reason = s.Problem;
+                    return r;
+                }
+                if ((want == 1) != s.Survivable) r.Passed = false;
+                said.Add(CaseNames[i] + (s.Survivable ? " lives" : " dies"));
+                ++r.Value;
+            }
+            if (said.Count == 0) return NotRun(check, "Every case is Any.");
+            r.Reason = "The hero: " + string.Join(", ", said) + ".";
+            return r;
         }
 
         // True when every check that ran has passed.

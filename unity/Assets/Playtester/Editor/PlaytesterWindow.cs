@@ -611,6 +611,13 @@ namespace Playtester.Editor
             EditorApplication.EnterPlaymode();
         }
 
+        // Unfolds or folds the rules for new levels under the posters.
+        public void ToggleRules()
+        {
+            State.RulesOpen = !State.RulesOpen;
+            QueueRefresh();
+        }
+
         // The Scout counts monster damage another way. The level stays; only
         // the Scout walks it again.
         public void SetScoutMode(int mode)
