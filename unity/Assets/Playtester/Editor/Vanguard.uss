@@ -429,9 +429,10 @@
     align-items: center;
 }
 
+/* The close-up of the game: 6 by 4 tiles, as wide as the card. */
 .vg-game__preview {
-    width: 184px;
-    height: 184px;
+    width: 320px;
+    height: 224px;
     align-items: center;
     justify-content: center;
 }

@@ -178,7 +178,7 @@ namespace Playtester.Editor
             // Closed: the badge, the name and the flavour line in a row.
             // Open: the badge and the name stand in the middle, larger, and the
             // flavour line steps aside for the description and the values.
-            var hit = new VisualElement();
+            VisualElement hit = open ? new VisualElement() : Widgets.Row();
             hit.AddToClassList(open ? "vg-object__head" : "vg-object__hit");
             hit.tooltip = open ? "" : o.Description;
             if (hasDetails)
