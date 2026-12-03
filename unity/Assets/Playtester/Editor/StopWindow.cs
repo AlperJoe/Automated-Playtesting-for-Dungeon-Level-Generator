@@ -1,6 +1,7 @@
 // The small STOP window. While the game runs, the Game view fills the Unity
-// window. A docked Vanguard is then covered (Unity even closes it until the
-// Game view goes back), so this window shows the big red STOP instead. It is
+// window. A Vanguard docked in it is then covered (Unity even closes it until
+// the Game view goes back), and a Vanguard in a window of its own closes for
+// the game (PlaytesterWindow), so this window shows the big red STOP instead. It is
 // a utility window, and Unity keeps utility windows in front of its other
 // windows, so STOP stays in reach. PlayLayout opens and closes it.
 //
@@ -20,7 +21,7 @@ namespace Playtester.Editor
     public class StopWindow : EditorWindow
     {
         const string StylePath = "Assets/Playtester/Editor/Vanguard.uss";
-        static readonly Vector2 Size = new Vector2(300, 170);   // small, so the game stays in view
+        static readonly Vector2 Size = new Vector2(380, 260);
 
         public static void Open()
         {

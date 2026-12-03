@@ -1,6 +1,7 @@
 // Part 5 in Unity, the right side of Vanguard: two pages.
 //
-// Page 1, CHOOSE YOUR EXPEDITION: two posters, and under them the RULES FOR
+// Page 1, the expedition, headed by the game's name with the almanac (a book
+// button, AlmanacScreen) beside it: two posters, and under them the RULES FOR
 // EVERY NEW LEVEL (RulesPanel). ONE LEVEL (red) makes one level; ROGUELITE
 // (bone) makes a run of levels played one after another, with the HP carried
 // from floor to floor. A click on a poster makes the
@@ -12,7 +13,8 @@
 // that makes the level of a typed number, and a small patch for the
 // expedition; on the right two square buttons, PLAY IN UNITY (Unity's Game
 // view) and BACK (to page 1), and a big red PLAY that plays the level inside
-// the window (GameScreen). The map gets all the space under them. In
+// the window (GameScreen), in the order BACK, PLAY IN UNITY, PLAY. The map
+// gets all the space under them. In
 // Roguelite a row of floors picks which level of the run the map shows. How
 // the Scout and the agents do on the level is on the VANGUARD tab on the
 // left (ScoutPanel). The G key makes another level.
@@ -75,13 +77,12 @@ namespace Playtester.Editor
             var page = new VisualElement();
             page.AddToClassList("vg-page");
             page.AddToClassList("vg-page--expedition");
-            // The heading, and on the right the game's name with the way back
-            // to all games.
+            // The game's name as the heading, and on the right the almanac (a
+            // book) and the way back to all games.
             var headRow = Widgets.Row("vg-expedition__head");
-            headRow.Add(Heading("CHOOSE YOUR EXPEDITION", "vg-heading"));
+            headRow.Add(Heading(state.Game.Name.ToUpperInvariant(), "vg-heading"));
             headRow.Add(Widgets.Spacer());
-            headRow.Add(StartScreen.AlmanacButton());
-            headRow.Add(Theme.Text(state.Game.Name.ToUpperInvariant(), "vg-stencil", "vg-expedition__game"));
+            headRow.Add(AlmanacScreen.Button(window));
             headRow.Add(IconButton(new Glyph(Glyph.Kind.Close, 20f), null, window.ShowStart,
                                    "Close " + state.Game.Name + " and go back to all games (Esc).", "vg-icon-button--close"));
             page.Add(headRow);
@@ -218,11 +219,11 @@ namespace Playtester.Editor
             {
                 unityIcon = new Glyph(Glyph.Kind.Play, 22f);
             }
+            actions.Add(IconButton(new Glyph(Glyph.Kind.Back, 22f), "BACK", window.BackToGenerate,
+                                   "Back to the expeditions and the rules for new levels (Esc).", "vg-icon-button--square"));
             var unity = IconButton(unityIcon, "PLAY IN UNITY", window.Play, "Plays it in Unity's Game view.", "vg-icon-button--square");
             unity.SetEnabled(hasLevel && (state.Roguelite || state.Report.Passed));
             actions.Add(unity);
-            actions.Add(IconButton(new Glyph(Glyph.Kind.Back, 22f), "BACK", window.BackToGenerate,
-                                   "Back to the expeditions and the rules for new levels (Esc).", "vg-icon-button--square"));
 
             var playWrap = new VisualElement();
             playWrap.AddToClassList("vg-play-wrap");
@@ -407,8 +408,8 @@ namespace Playtester.Editor
         // A button that is an icon, with a short word under it when `label` is
         // given: the square PLAY IN UNITY and BACK, and the cross that closes
         // a game.
-        static VisualElement IconButton(VisualElement icon, string label, System.Action onClick, string tooltip,
-                                        string className)
+        public static VisualElement IconButton(VisualElement icon, string label, System.Action onClick, string tooltip,
+                                               string className)
         {
             var button = new VisualElement { tooltip = tooltip };
             button.AddToClassList("vg-icon-button");

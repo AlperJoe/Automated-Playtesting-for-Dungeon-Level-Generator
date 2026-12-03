@@ -10,10 +10,7 @@
 // GAME, opens the README section on adding a game. A red band runs across
 // the back, like paint on a wall. Everything here comes from the game
 // definitions, so a new game appears without any change to this file.
-//
-// ALMANAC, beside "CHOOSE A GAME" (and on the expedition page), opens the
-// almanac in the browser: every decision behind the tool, with its reason
-// (docs/almanac/index.html in the repository).
+
 
 using System.Collections.Generic;
 using System.IO;
@@ -71,42 +68,13 @@ namespace Playtester.Editor
             header.Add(steps);
             screen.Add(header);
 
-            VisualElement heading = Pages.Heading("CHOOSE A GAME", "vg-start__heading");
-            heading.Add(Widgets.Spacer());
-            heading.Add(AlmanacButton());
-            screen.Add(heading);
+            screen.Add(Pages.Heading("CHOOSE A GAME", "vg-start__heading"));
 
             var cards = Widgets.Row("vg-cards");
             for (int i = 0; i < state.Games.Count; ++i)
                 cards.Add(GameCard(window, i));
             cards.Add(NewGameCard());
             screen.Add(cards);
-        }
-
-        // The almanac, a page in the repository, opened in the browser.
-        public static void OpenAlmanac()
-        {
-            string path = Path.Combine(ToolState.RepoRoot, "docs", "almanac", "index.html");
-            if (!File.Exists(path))
-            {
-                Debug.LogWarning("Vanguard: cannot find the almanac at " + path);
-                return;
-            }
-            Application.OpenURL(new System.Uri(path).AbsoluteUri);
-        }
-
-        // A small brass-edged button that opens the almanac.
-        public static VisualElement AlmanacButton()
-        {
-            var button = new VisualElement
-            {
-                tooltip = "Opens the almanac in the browser: every decision behind Vanguard, with its reason.",
-            };
-            button.AddToClassList("vg-almanac");
-            button.Add(Theme.Text("ALMANAC", "vg-stencil", "vg-almanac__text"));
-            button.RegisterCallback<ClickEvent>(e => OpenAlmanac());
-            Widgets.Pressable(button);
-            return button;
         }
 
         static VisualElement GameCard(PlaytesterWindow window, int index)

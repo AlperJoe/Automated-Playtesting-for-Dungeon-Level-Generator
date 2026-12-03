@@ -1075,8 +1075,9 @@
 }
 
 /* The verdict on the portrait: a small ink plate with a brass edge, turned a
-   little, like a stamp on a photo. Red when the member died. */
-.vg-badge {
+   little, like a stamp on a photo. Red when the member died. (Not vg-badge:
+   that is the object badge on GAME RULES.) */
+.vg-photo-stamp {
     position: absolute;
     left: 8px;
     right: 8px;
@@ -1092,7 +1093,7 @@
     rotate: -4deg;
 }
 
-.vg-badge--died {
+.vg-photo-stamp--died {
     border-color: var(--blood);
     color: var(--blood-hi);
 }
@@ -1992,26 +1993,24 @@
 
 /* ── While the game runs ─────────────────────────────────────────────── */
 
-/* While the game runs, STOP is a small window at the top right, so the game
-   stays in view: a short title, a red STOP and a note. In a larger window
-   the parts keep their size and sit at the top. */
+/* While the game runs, STOP is a small window at the top right, out of the
+   game's way, and the big red STOP fills it. */
 .vg-playing {
     flex-grow: 1;
-    padding: 12px 14px;
+    padding: 20px;
     background-color: var(--ink);
 }
 
 .vg-playing__title {
-    font-size: 13px;
+    font-size: 15px;
     letter-spacing: 1.2px;
     color: var(--brass);
-    margin-bottom: 8px;
+    margin-bottom: 10px;
 }
 
 .vg-stop-wrap {
-    height: 78px;
-    max-width: 300px;
-    margin-bottom: 10px;
+    flex-grow: 1;
+    margin-bottom: 18px;
 }
 
 .vg-stop {
@@ -2028,15 +2027,14 @@
 }
 
 .vg-stop__text {
-    font-size: 54px;
-    letter-spacing: 4px;
+    font-size: 84px;
+    letter-spacing: 6px;
     color: var(--ink);
-    margin: -12px 0 -10px;
+    margin: -18px 0 -16px;
 }
 
 .vg-playing__note {
-    max-width: 300px;
-    font-size: 13px;
+    font-size: 15px;
     color: var(--muted);
     -unity-text-align: middle-center;
 }
@@ -2045,7 +2043,7 @@
    a win and red after a loss. */
 .vg-playing__title--won,
 .vg-playing__title--lost {
-    font-size: 18px;
+    font-size: 22px;
     color: var(--alive);
 }
 
@@ -2727,30 +2725,437 @@
     margin-right: 16px;
 }
 
-/* ALMANAC: a small button with a brass edge, on the start screen and the
-   expedition page. */
-.vg-almanac {
+.vg-expedition__head .vg-book-button {
+    margin-right: 4px;
+}
+
+/* The almanac's book on the expedition page: a closed book on ink with a
+   brass edge. */
+.vg-book-button {
+    width: 68px;
+    height: 68px;
     justify-content: center;
     align-items: center;
-    padding: 3px 14px 2px;
     background-color: var(--ink);
-    border-width: 2px;
+    border-width: 3px;
     border-color: var(--brass);
     cursor: link;
 }
 
-.vg-almanac:hover {
+.vg-book-button:hover {
     background-color: var(--raised);
+    border-color: var(--bone);
 }
 
-.vg-almanac__text {
-    font-size: 18px;
+/* ── The almanac (AlmanacScreen) ─────────────────────────────────────── */
+
+.vg-alm {
+    flex-grow: 1;
+    background-color: var(--ink);
+}
+
+.vg-alm__bar {
+    align-items: center;
+    padding: 12px 28px;
+    background-color: var(--soot);
+    border-bottom-width: 4px;
+    border-bottom-color: var(--blood);
+}
+
+.vg-icon-button--alm {
+    width: 64px;
+    height: 64px;
+    margin-right: 18px;
+}
+
+.vg-alm__bar-title {
+    font-size: 40px;
+    letter-spacing: 2px;
+    color: var(--bone);
+    margin: -6px 0 -6px 12px;
+}
+
+.vg-alm__bar-line {
+    font-size: 15px;
+    color: var(--muted);
+}
+
+.vg-alm__scroll {
+    flex-grow: 1;
+}
+
+.vg-alm__scroll .unity-scroll-view__content-container {
+    align-items: center;
+}
+
+.vg-alm__column {
+    width: 100%;
+    max-width: 980px;
+    padding: 28px 32px 64px;
+}
+
+.vg-alm__intro {
+    max-width: 760px;
+    margin-bottom: 24px;
+    font-size: 17px;
+    color: var(--bone);
+    white-space: normal;
+}
+
+.vg-alm__squad {
+    margin: 0 -8px 8px;
+}
+
+.vg-alm__member {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin: 0 8px;
+}
+
+.vg-alm__member-face {
+    margin-bottom: 8px;
+    border-width: 3px;
+    border-color: var(--ink-deep);
+    -unity-background-scale-mode: scale-and-crop;
+    overflow: hidden;
+}
+
+.vg-alm__member-role {
+    font-size: 13px;
     letter-spacing: 1.5px;
     color: var(--brass);
 }
 
-.vg-expedition__head .vg-almanac {
-    margin-right: 18px;
+.vg-alm__member-name {
+    margin: -4px 0 -2px;
+    font-size: 34px;
+    color: var(--bone);
+}
+
+.vg-alm__member-want {
+    font-size: 13px;
+    color: var(--muted);
+    white-space: normal;
+}
+
+.vg-alm__stage {
+    align-items: flex-end;
+    margin-top: 56px;
+    padding-bottom: 16px;
+    border-bottom-width: 4px;
+    border-bottom-color: var(--bone);
+}
+
+.vg-alm__stage-number {
+    flex-shrink: 0;
+    margin-right: 26px;
+}
+
+.vg-alm__stage-label {
+    font-size: 14px;
+    letter-spacing: 3px;
+    color: var(--bone);
+}
+
+.vg-alm__stage-value {
+    margin: -20px 0 -22px;
+    font-size: 110px;
+    color: var(--blood);
+}
+
+.vg-alm__stage-texts {
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
+.vg-alm__stage-title {
+    margin: -4px 0 6px;
+    font-size: 40px;
+    color: var(--bone);
+    white-space: normal;
+}
+
+.vg-alm__label {
+    font-size: 12px;
+    letter-spacing: 2px;
+    color: var(--blood-hi);
+}
+
+.vg-alm__label--brass {
+    color: var(--brass);
+}
+
+.vg-alm__label--why {
+    margin-top: 10px;
+}
+
+.vg-alm__motivation {
+    max-width: 700px;
+    font-size: 16px;
+    color: var(--bone);
+    white-space: normal;
+}
+
+.vg-alm__decision {
+    padding: 22px 0;
+    border-bottom-width: 1px;
+    border-bottom-color: var(--raised-hi);
+}
+
+.vg-alm__decision-id {
+    width: 84px;
+    flex-shrink: 0;
+    margin-top: -4px;
+    font-size: 30px;
+    color: var(--blood-hi);
+}
+
+.vg-alm__decision-body {
+    flex-grow: 1;
+    flex-shrink: 1;
+    max-width: 720px;
+}
+
+.vg-alm__decision-text {
+    margin-top: 4px;
+    font-size: 20px;
+    color: var(--bone);
+    white-space: normal;
+}
+
+.vg-alm__why {
+    margin-top: 4px;
+    font-size: 15px;
+    color: var(--muted);
+    white-space: normal;
+}
+
+.vg-alm__formula {
+    max-width: 720px;
+    margin: 0 0 8px 84px;
+    padding: 12px 18px;
+    background-color: var(--soot);
+}
+
+.vg-alm__formula-text {
+    font-size: 26px;
+    color: var(--bone);
+}
+
+.vg-alm__formula-line {
+    font-size: 13px;
+    color: var(--muted);
+    white-space: normal;
+}
+
+.vg-alm__rules {
+    margin-top: 20px;
+    padding: 16px 18px;
+    background-color: var(--soot);
+}
+
+.vg-alm__rules-row {
+    margin: 0 -8px;
+}
+
+.vg-alm__rule {
+    flex-grow: 1;
+    flex-basis: 0;
+    align-items: flex-start;
+    margin: 0 8px;
+}
+
+.vg-alm__rule-texts {
+    flex-shrink: 1;
+    margin-left: 10px;
+}
+
+.vg-alm__rule-name {
+    font-size: 15px;
+    letter-spacing: 1px;
+    color: var(--bone);
+}
+
+.vg-alm__rule-line {
+    font-size: 13px;
+    color: var(--muted);
+    white-space: normal;
+}
+
+.vg-alm__rules-note {
+    margin-top: 12px;
+    font-size: 13px;
+    color: var(--muted);
+    white-space: normal;
+}
+
+/* Where each agent stands: one row per weight, the agents' faces at their
+   places on a line. */
+.vg-alm__axes {
+    margin-top: 34px;
+}
+
+.vg-alm__axes-title {
+    margin-bottom: 8px;
+    font-size: 28px;
+    color: var(--bone);
+}
+
+.vg-alm__axes-lead {
+    max-width: 760px;
+    margin-bottom: 14px;
+    font-size: 15px;
+    color: var(--muted);
+    white-space: normal;
+}
+
+.vg-alm__axis {
+    align-items: center;
+    padding: 16px 0;
+    border-top-width: 1px;
+    border-top-color: var(--raised-hi);
+}
+
+.vg-alm__axis-names {
+    width: 210px;
+    flex-shrink: 0;
+    margin-right: 22px;
+}
+
+.vg-alm__axis-name {
+    margin-bottom: 2px;
+    font-size: 26px;
+    color: var(--bone);
+}
+
+.vg-alm__axis-question {
+    font-size: 14px;
+    color: var(--bone);
+    white-space: normal;
+}
+
+.vg-alm__axis-unit {
+    margin-top: 4px;
+    font-size: 11px;
+    letter-spacing: 1.5px;
+    color: var(--faint);
+    white-space: normal;
+}
+
+.vg-alm__track {
+    flex-grow: 1;
+    height: 112px;
+}
+
+.vg-alm__track-line {
+    position: absolute;
+    left: 30px;
+    right: 30px;
+    top: 29px;
+    height: 3px;
+    background-color: var(--muted);
+}
+
+.vg-alm__stop {
+    position: absolute;
+    top: 0;
+    align-items: center;
+}
+
+.vg-alm__stop--left {
+    left: 0;
+    align-items: flex-start;
+}
+
+.vg-alm__stop--middle {
+    left: 50%;
+    translate: -50% 0;
+}
+
+.vg-alm__stop--right {
+    right: 0;
+    align-items: flex-end;
+}
+
+.vg-alm__mark {
+    height: 60px;
+    align-items: center;
+}
+
+.vg-alm__dot {
+    width: 22px;
+    height: 22px;
+    margin: 0 19px;
+    border-radius: 11px;
+    border-width: 3px;
+    border-color: var(--bone);
+    background-color: var(--ink);
+}
+
+.vg-alm__off {
+    width: 60px;
+    height: 60px;
+    justify-content: center;
+    align-items: center;
+    border-radius: 30px;
+    border-width: 2px;
+    border-color: var(--faint);
+    background-color: var(--ink);
+}
+
+.vg-alm__off-text {
+    font-size: 13px;
+    letter-spacing: 1.5px;
+    color: var(--faint);
+}
+
+.vg-alm__face {
+    border-radius: 30px;
+    border-width: 3px;
+    border-color: var(--blood);
+    -unity-background-scale-mode: scale-and-crop;
+}
+
+.vg-alm__face--small {
+    margin-left: -12px;
+    border-radius: 24px;
+}
+
+.vg-alm__stop-name {
+    margin-top: 6px;
+    font-size: 15px;
+    color: var(--bone);
+    white-space: nowrap;
+}
+
+.vg-alm__stop-value {
+    font-size: 13px;
+    color: var(--muted);
+    white-space: nowrap;
+}
+
+.vg-alm__axes-note {
+    max-width: 760px;
+    margin-top: 12px;
+    font-size: 13px;
+    color: var(--muted);
+    white-space: normal;
+}
+
+.vg-alm__sources {
+    margin-top: 44px;
+}
+
+.vg-alm__source {
+    margin-top: 8px;
+    font-size: 14px;
+    color: var(--muted);
+    white-space: normal;
+    cursor: link;
+}
+
+.vg-alm__source:hover {
+    color: var(--brass);
 }
 
 /* The frame around PLAY: it grows out of PLAY and fades, every few seconds,
