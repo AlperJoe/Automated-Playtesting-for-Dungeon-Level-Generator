@@ -17,11 +17,12 @@
 // green. QUIT goes away then, so only one button leads back. Esc goes back to
 // the level page at any time.
 //
-// An agent can play instead of the designer: a click on an agent on the
-// level page gives this screen that persona's agent as its pilot. The agent
-// then chooses every move, one step every AgentStepMs, with the same rules
-// and the same dice. The HUD names the persona, Space pauses, and the keys
-// that move the hero do nothing.
+// A member of the vanguard can play instead of the designer: WATCH on the
+// Vanguard tab gives this screen a pilot, an agent that chooses its moves or
+// the Scout walking his way (IPilot). The pilot makes every move, one step
+// every AgentStepMs, with the same rules and the damage counted like the
+// damage buttons. The HUD shows who plays with a small portrait, Space
+// pauses, and the keys that move the hero do nothing.
 //
 // Nothing here knows a particular game: the names, the stats and the
 // pictures come from the game definition.
@@ -45,7 +46,8 @@ namespace Playtester.Editor
 
         readonly PlaytesterWindow window;
         readonly PlayRun play;
-        readonly Agent pilot;           // the agent that plays, or null when the designer plays
+        readonly IPilot pilot;          // who plays, or null when the designer plays
+        readonly ScoutPanel.Member who; // the pilot's name and portrait
         readonly MapMarks marks = new MapMarks();
         readonly List<Popup> popups = new List<Popup>();
         readonly HashSet<KeyCode> held = new HashSet<KeyCode>();   // one press, one step
@@ -60,11 +62,12 @@ namespace Playtester.Editor
         bool stuck;            // the agent found nowhere to go
         IVisualElementScheduledItem ticker;
 
-        public GameScreen(PlaytesterWindow window, PlayRun play, Agent pilot = null)
+        public GameScreen(PlaytesterWindow window, PlayRun play, IPilot pilot = null, ScoutPanel.Member who = null)
         {
             this.window = window;
             this.play = play;
             this.pilot = pilot;
+            this.who = who;
         }
 
         // Builds the screen into `holder`, with the first level on the board.
@@ -89,15 +92,20 @@ namespace Playtester.Editor
             levelTag = Theme.Text("", "vg-stencil", "vg-ingame__floor-value");
             floor.Add(levelTag);
             leftSide.Add(floor);
-            if (pilot != null)
+            if (pilot != null && who != null)
             {
-                // Who is playing: the persona, and what it wants.
-                var who = new VisualElement { tooltip = pilot.Persona.Description };
-                who.AddToClassList("vg-ingame__floor");
-                who.Add(Theme.Text("AGENT", "vg-heavy", "vg-ingame__floor-label"));
-                who.Add(Theme.Text(pilot.Persona.Name.ToUpperInvariant(), "vg-stencil", "vg-ingame__agent-name"));
-                who.Add(Theme.Text(pilot.Persona.Description, null, "vg-ingame__agent-wants"));
-                leftSide.Add(who);
+                // Who is playing: a small portrait, the name, and what it wants.
+                var block = new VisualElement { tooltip = who.Motto };
+                block.AddToClassList("vg-ingame__floor");
+                block.Add(Theme.Text(who.Rank, "vg-heavy", "vg-ingame__floor-label"));
+                var row = Widgets.Row("vg-ingame__who");
+                var face = Theme.Picture(who.Portrait, 54, 64, "vg-ingame__portrait");
+                face.Add(Theme.Halftone("halftone-portrait", 4));
+                row.Add(face);
+                row.Add(Theme.Text(who.Name, "vg-stencil", "vg-ingame__agent-name"));
+                block.Add(row);
+                block.Add(Theme.Text(who.Motto.Replace("\n", " "), "vg-body", "vg-ingame__agent-wants"));
+                leftSide.Add(block);
             }
             stats = new VisualElement();
             stats.AddToClassList("vg-ingame__stats");
@@ -119,7 +127,8 @@ namespace Playtester.Editor
             holder.Add(middle);
 
             holder.Add(Theme.Text(pilot != null
-                                      ? "The agent plays.   Space pauses.   R restarts.   Esc quits."
+                                      ? (who != null ? who.Short.Substring(0, 1) + who.Short.Substring(1).ToLowerInvariant() : "The agent")
+                                        + " plays.   Space pauses.   R restarts.   Esc quits."
                                       : "Arrow keys or W, A, S, D move.   R restarts.   Esc quits.",
                                   null, "vg-ingame__help"));
 
@@ -140,7 +149,7 @@ namespace Playtester.Editor
             buttons = Widgets.Row("vg-ingame__buttons");
             buttons.Add(EndButton("BACK", "Back to the level page.", window.LeaveGame, "vg-ingame__main--back"));
             buttons.Add(EndButton(pilot != null ? "WATCH AGAIN" : "PLAY AGAIN",
-                                  pilot != null ? "The agent plays the level again."
+                                  pilot != null ? "Plays the level again, the same way."
                                   : play.Roguelite ? "Starts the run again." : "Plays the level again.",
                                   Restart, "vg-ingame__main--again"));
             endLayer.Add(buttons);
@@ -383,7 +392,7 @@ namespace Playtester.Editor
             if (stuck && !play.Over)
             {
                 stamp.text = "STUCK";
-                endLine.text = "The agent found nowhere to go.";
+                endLine.text = "It found nowhere to go.";
             }
             else if (cleared)
             {

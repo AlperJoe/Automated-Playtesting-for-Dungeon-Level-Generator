@@ -5,10 +5,10 @@
 // picks a game. The tool screen then shows that game in two halves.
 //
 // The left panel (LeftPanel) has two big tabs. GAME RULES (ElementsPanel)
-// shows the game's five parts and their rules. THE SCOUT (ScoutPanel)
-// reports on the level: the Scout goes in first and comes back with the
-// truth (alive or dead, HP at the exit, steps), with monster damage counted
-// the way the designer picks. What the designer changes, the rules for new
+// shows the game's five parts and their rules. VANGUARD (ScoutPanel) is the
+// Scout and the agents: each reports on the level (alive or dead, HP at the
+// exit, steps, what it took) with monster damage counted the way the designer
+// picks, and WATCH lets it play the level inside the window. What the designer changes, the rules for new
 // levels, sits under the posters on the expedition page (RulesPanel).
 //
 // The right side (Pages) has two pages. The first asks for the expedition:
@@ -77,6 +77,7 @@ namespace Playtester.Editor
         [SerializeField] int mode = (int)ToolMode.Solo;
         [SerializeField] int runLevel;
         [SerializeField] int scoutMode;
+        [SerializeField] int member;
         [SerializeField] int gameIndex;
         [SerializeField] bool shrunkForPlay;
         [SerializeField] bool onStartScreen = true;
@@ -148,6 +149,7 @@ namespace Playtester.Editor
                 Mode = (ToolMode)mode,
                 RunLevel = runLevel,
                 ScoutMode = scoutMode,
+                Member = member,
                 Tab = (LeftTab)tab,
                 Page = (ToolPage)page,
                 OpenCategory = openCategory,
@@ -310,6 +312,7 @@ namespace Playtester.Editor
             mode = (int)State.Mode;
             runLevel = State.RunLevel;
             scoutMode = State.ScoutMode;
+            member = State.Member;
             gameIndex = State.GameIndex;
         }
 
@@ -575,13 +578,40 @@ namespace Playtester.Editor
             ShowScreen();
         }
 
-        // A click on an agent: the agent plays the level on the map inside
-        // this window (in Roguelite, the floor on the map), step by step.
-        public void WatchAgent(Persona persona)
+        // A mini button on the Vanguard tab: that member's report opens.
+        public void SelectMember(int index)
         {
-            if (EditorApplication.isPlaying || State == null || !State.HasLevel || persona == null) return;
-            var play = new PlayRun(State.Game, new[] { State.Report.Level }, new[] { State.Report.Seed }, false);
-            game = new GameScreen(this, play, new Agent(State.Game, persona));
+            if (State.Member == index) return;
+            State.Member = index;
+            State.HoverCheck = "";
+            SaveViewState();
+            QueueRefresh();
+        }
+
+        // WATCH on the Vanguard tab: the member plays the level on the map
+        // inside this window (in Roguelite, the floor on the map, from full
+        // HP), step by step, with the damage counted like the damage buttons.
+        // The Scout walks his way; an agent chooses its moves as it goes.
+        public void WatchMember(int index)
+        {
+            if (EditorApplication.isPlaying || State == null || !State.HasLevel) return;
+            List<ScoutPanel.Member> members = ScoutPanel.Members(State.Game);
+            if (index < 0 || index >= members.Count) return;
+            ScoutPanel.Member who = members[index];
+            IPilot pilot;
+            if (who.Persona == null)
+            {
+                SolverResult walk = State.ScoutWalk;
+                if (walk == null || !walk.Ran || !walk.Survivable) return;
+                pilot = new PathPilot(walk.Path);
+            }
+            else
+            {
+                pilot = new Agent(State.Game, who.Persona);
+            }
+            var play = new PlayRun(State.Game, new[] { State.Report.Level }, new[] { State.Report.Seed }, false,
+                                   new PlaySettings(State.ScoutRandomMode));
+            game = new GameScreen(this, play, pilot, who);
             ShowScreen();
         }
 
@@ -722,9 +752,14 @@ namespace Playtester.Editor
             // run with the HP carried in.
             if (State.HoverCheck == ToolState.ScoutPath)
             {
-                RunLevel level = State.CurrentRunLevel;
-                SolverResult walk = State.Roguelite ? (level != null ? level.Solve : null) : State.ScoutSolve;
+                SolverResult walk = State.ScoutWalk;
                 if (walk != null && walk.Ran && walk.Survivable) marks.Path = walk.Path;
+            }
+            // An agent's way, the same way: the tiles it walked.
+            if (State.HoverCheck.StartsWith(ToolState.AgentPathPrefix, System.StringComparison.Ordinal))
+            {
+                Playtrace t = State.AgentGameOf(State.HoverCheck.Substring(ToolState.AgentPathPrefix.Length));
+                if (t != null) marks.Path = t.Path;
             }
             map.Show(State.Game, State.Report.Level, marks, null);
         }

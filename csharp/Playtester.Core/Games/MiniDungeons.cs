@@ -375,7 +375,9 @@ namespace Playtester.Core.Games
             // 2 steps. This weight is not in the papers. All four assume the
             // worst damage (14) for monsters they have not fought, so they
             // keep a margin of HP like a careful player, and plan two targets
-            // ahead. So they differ only in their weights.
+            // ahead. So they differ only in their weights. The coward is
+            // switched off (Active = false): it stays here and can be switched
+            // on again, but the tool does not show or play it.
             g.Personas = new List<Persona>
             {
                 new Persona
@@ -388,6 +390,7 @@ namespace Playtester.Core.Games
                 {
                     Id = "coward", Name = "Coward",
                     Description = "Avoids fights. Takes a longer way to stay away from monsters.",
+                    Active = false,
                     Step = -0.01, Death = -10, Win = 0.5, HpLeft = 0.003, Depth = 2, Risk = RandomMode.WorstCase,
                     Takes = { new ObjectWeight("monster", -0.1) },
                 },

@@ -20,6 +20,8 @@
 //   vg-heavy          plain, extra bold (800)
 //   vg-body           Inter, regular, for sentences in small type
 //   (no class)        plain, bold (700)
+// Texts inside Unity's own controls (the number boxes, the buttons) get the
+// plain face too, so no text falls back to the editor's own font.
 //
 // The pictures (the five category emblems, the poster drawings, the halftone
 // dots and the Scout's portrait) were drawn for this project.
@@ -65,7 +67,21 @@ namespace Playtester.Editor
         // Sets the faces on `part` and everything inside it.
         public static void ApplyFonts(VisualElement root, VisualElement part)
         {
-            if (Plain != null) root.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromFont(Plain));
+            if (Plain != null)
+            {
+                var plainFace = new StyleFontDefinition(FontDefinition.FromFont(Plain));
+                root.style.unityFontDefinition = plainFace;
+                // The editor's theme sets its own font on its controls, which
+                // wins over the font they would take from the window. So each
+                // text without a face of its own gets the face of the nearest
+                // element around it that has one, else the plain face.
+                part.Query<TextElement>().ForEach(e =>
+                {
+                    if (HasFace(e)) return;
+                    Font around = FaceAround(e);
+                    Set(e, around != null ? new StyleFontDefinition(FontDefinition.FromFont(around)) : plainFace);
+                });
+            }
             Apply(part, "vg-stencil", Stencil);
             Apply(part, "vg-stencil-bold", StencilBold);
             Apply(part, "vg-heavy", Heavy);
@@ -78,6 +94,24 @@ namespace Playtester.Editor
             var face = new StyleFontDefinition(FontDefinition.FromFont(font));
             if (part.ClassListContains(className)) Set(part, face);
             part.Query<VisualElement>(className: className).ForEach(e => Set(e, face));
+        }
+
+        static Font FaceAround(VisualElement e)
+        {
+            for (VisualElement a = e.parent; a != null; a = a.parent)
+            {
+                if (a.ClassListContains("vg-stencil")) return Stencil;
+                if (a.ClassListContains("vg-stencil-bold")) return StencilBold;
+                if (a.ClassListContains("vg-heavy")) return Heavy;
+                if (a.ClassListContains("vg-body")) return Body;
+            }
+            return null;
+        }
+
+        static bool HasFace(VisualElement e)
+        {
+            return e.ClassListContains("vg-stencil") || e.ClassListContains("vg-stencil-bold") ||
+                   e.ClassListContains("vg-heavy") || e.ClassListContains("vg-body");
         }
 
         static void Set(VisualElement e, StyleFontDefinition face)

@@ -96,6 +96,15 @@ namespace Playtester.Core
             return null;
         }
 
+        // The personas the tool shows and plays (Persona.Active), in order.
+        public List<Persona> ActivePersonas()
+        {
+            var active = new List<Persona>();
+            foreach (var p in Personas)
+                if (p.Active) active.Add(p);
+            return active;
+        }
+
         public Param CheckSetting(string checkId, string paramId)
         {
             foreach (var c in Goal.Checks)

@@ -1,20 +1,30 @@
-// Part 5 in Unity, THE SCOUT tab: Albert the Scout's report on the level on
-// the right.
+// Part 5 in Unity, the VANGUARD tab: the Scout and the agents, each with a
+// report on the level on the right. In an army the vanguard is the group
+// that goes ahead of everyone; here it is the four who play the level before
+// any player does.
 //
-// The Scout is the one who goes in first. The solver walks every way through
-// the level and the Scout reports what it found: a stamp (SURVIVED or DIED),
-// the main stat at the goal with a bar ("HP AT EXIT"), and the steps of his
-// way (ALBERT'S WAY), the safest way he found; pointing at it shows that way
-// on the map. These numbers come right under the stamp and flash when they
-// change, so a change is seen at once.
+// At the top, one mini button per member: Albert the Scout, then one per
+// active persona (the shortcut runner, the monster killer, the treasure
+// hunter). Each shows the member's face, name and, as a coloured edge, how
+// its game ends: green when it reaches the exit, red when it dies. A click
+// opens that member's report below. Every member has the same report, so
+// they can be compared at a glance:
+//   - the portrait, the name plate and a stamp (SURVIVED, DIED or STUCK);
+//   - the HP at the exit with a bar, and the steps of its way (pointing at
+//     the steps shows that way on the map);
+//   - ON THE WAY: what it took, for each kind of thing, out of how many the
+//     level has (monsters killed, treasure, potions);
+//   - WATCH: it plays the level inside the window, step by step.
+// The Scout walks every way and takes the one that leaves the most HP (the
+// solver); an agent plays as its persona and chooses as it goes (Agent).
 //
-// Under the numbers is how he counts random amounts, for MiniDungeons the
-// monster damage: RANDOM (each monster rolled once, like the game), BEST
-// CASE, AVERAGE CASE and WORST CASE, each with the number a monster hits.
-// It is a way of looking at the level on the map: picking one never makes a
-// new level, so the designer sees how the same level goes with stronger or
-// weaker monsters (ToolState.ScoutMode). In Roguelite, the HP after each
-// floor of the run follows, and a click shows that floor.
+// Under the reports is how monster damage is counted: RANDOM (each monster
+// rolled once, like the game), BEST CASE, AVERAGE CASE and WORST CASE, each
+// with the number a monster hits. It counts for all four members and for
+// WATCH. It is a way of looking at the level: it never makes a new level
+// (ToolState.ScoutMode). In Roguelite the HP after each floor of the run
+// follows the Scout's report, and a click shows that floor; the agents play
+// only the floor on the map, from full HP.
 //
 // The report has no text boxes, so after every change it is simply built
 // again (its rebuild is in the panel's binder).
@@ -31,6 +41,54 @@ namespace Playtester.Editor
     {
         public enum Verdict { Waiting, Survived, Died, NoCheck }
 
+        // One member of the vanguard: the Scout (no persona) or an agent.
+        public class Member
+        {
+            public Persona Persona;      // null for the Scout
+            public string Short = "";    // on the mini button: "SCOUT", "RUNNER"
+            public string Rank = "";     // on the red strip: "THE SCOUT", "AGENT"
+            public string Name = "";     // big on the plate: "ALBERT", "RUNNER"
+            public string Motto = "";    // under the name: what it wants
+            public string Portrait = ""; // a picture in Editor/Art
+        }
+
+        // The Scout, then the game's active personas in order.
+        public static List<Member> Members(GameDefinition game)
+        {
+            var members = new List<Member>
+            {
+                new Member
+                {
+                    Short = "SCOUT", Rank = "THE SCOUT", Name = "ALBERT",
+                    Motto = "Goes in first.\nComes back with the truth.", Portrait = "scout",
+                },
+            };
+            foreach (Persona p in game.ActivePersonas())
+            {
+                string[] words = p.Name.Split(' ');
+                string shortName = words[words.Length - 1].ToUpperInvariant();
+                string portrait = "agent-" + p.Id;
+                members.Add(new Member
+                {
+                    Persona = p, Short = shortName, Rank = "AGENT", Name = shortName, Motto = p.Description,
+                    Portrait = Theme.Art(portrait) != null ? portrait : "scout",
+                });
+            }
+            return members;
+        }
+
+        // How one member's game on the level on the map went.
+        class Outcome
+        {
+            public bool Known;          // there is a game to report on
+            public bool Alive;          // it reached the exit
+            public bool Stuck;          // an agent found nowhere to go
+            public int Hp = -1;         // the main stat at the end
+            public int Steps;
+            public int CameIn = -1;     // Roguelite, the Scout: the HP carried in
+            public int[] Taken;         // per object: how many it took, or null
+        }
+
         // The stamp on screen now ("SURVIVED", "DIED" or none), so a new
         // verdict lands and the same one stays still.
         static string shownStamp = "";
@@ -46,7 +104,7 @@ namespace Playtester.Editor
             return s.Survivable ? Verdict.Survived : Verdict.Died;
         }
 
-        // The words on the Scout's tab.
+        // The words on the tab: the Scout's verdict on the level.
         public static string TagText(Verdict v)
         {
             switch (v)
@@ -61,11 +119,11 @@ namespace Playtester.Editor
         public static void Build(PlaytesterWindow window, VisualElement into)
         {
             into.Clear();
-            var scout = new VisualElement();
-            scout.AddToClassList("vg-scout");
-            into.Add(scout);
+            var panel = new VisualElement();
+            panel.AddToClassList("vg-scout");
+            into.Add(panel);
             var report = new VisualElement();
-            scout.Add(report);
+            panel.Add(report);
             BuildReport(window, report);
             window.PanelBinder.Add(() => BuildReport(window, report));
         }
@@ -74,27 +132,108 @@ namespace Playtester.Editor
         {
             ToolState state = window.State;
             report.Clear();
-            report.Add(Top(state));
+            List<Member> members = Members(state.Game);
+            int index = Mathf.Clamp(state.Member, 0, members.Count - 1);
+            Member who = members[index];
+            bool ready = state.HasLevel && (state.Roguelite || state.Report.Passed);
+
+            report.Add(Roster(window, members, index, ready));
+            Outcome outcome = ready ? OutcomeOf(state, who) : new Outcome();
+            report.Add(Top(state, who, outcome, ready));
             if (!state.HasLevel)
             {
-                report.Add(Theme.Text("Choose an expedition on the right.", null, "vg-scout__waiting"));
+                report.Add(Theme.Text("Choose an expedition on the right.", "vg-body", "vg-scout__waiting"));
                 return;
             }
-            if (!state.Roguelite && !state.Report.Passed)
+            if (!ready)
             {
-                report.Add(Theme.Text("No level kept the rules, so there is nothing to walk.", null, "vg-scout__waiting"));
+                report.Add(Theme.Text("No level kept the rules, so there is nothing to walk.", "vg-body", "vg-scout__waiting"));
                 return;
             }
-            // The answer first, right under the stamp; then how it was counted.
-            report.Add(Numbers(window));
+            // The answer first, right under the stamp; then what it took and
+            // the way to watch it; then how damage was counted.
+            report.Add(Numbers(window, who, outcome, index));
+            VisualElement took = Took(state, outcome);
+            if (took != null) report.Add(took);
+            report.Add(Watch(window, who, outcome, index));
             VisualElement damage = Damage(window);
             if (damage != null) report.Add(damage);
-            if (state.Roguelite && state.Run != null) report.Add(Chain(window));
+            if (who.Persona == null && state.Roguelite && state.Run != null) report.Add(Chain(window));
+            if (who.Persona != null && state.Roguelite)
+                report.Add(Theme.Text("Agents play only floor " + (state.RunLevel + 1) + ", from full HP.", "vg-body",
+                                      "vg-scout__note"));
+        }
+
+        static Outcome OutcomeOf(ToolState state, Member who)
+        {
+            var o = new Outcome();
+            int main = Solver.MainStat(state.Game, out _);
+            if (who.Persona == null)
+            {
+                SolverResult s = state.ScoutWalk;
+                o.Known = s != null && s.Ran;
+                o.Alive = o.Known && s.Survivable;
+                if (o.Alive)
+                {
+                    o.Hp = s.StatLeft;
+                    o.Steps = s.Steps;
+                    Playtrace walked = state.ScoutGame();
+                    if (walked != null) o.Taken = walked.Taken;
+                }
+                RunLevel level = state.Roguelite ? state.CurrentRunLevel : null;
+                if (level != null && main >= 0 && level.StartStats.Count > main) o.CameIn = level.StartStats[main];
+                return o;
+            }
+            Playtrace t = state.AgentGameOf(who.Persona.Id);
+            if (t == null) return o;
+            o.Known = true;
+            o.Alive = t.Result == PlayResult.Won;
+            o.Stuck = t.Stuck && t.Result != PlayResult.Lost;
+            o.Hp = main >= 0 && main < t.Stats.Count ? t.Stats[main] : -1;
+            o.Steps = t.Steps;
+            o.Taken = t.Taken;
+            return o;
+        }
+
+        // ── The mini buttons ────────────────────────────────────────────────
+
+        static VisualElement Roster(PlaytesterWindow window, List<Member> members, int selected, bool ready)
+        {
+            ToolState state = window.State;
+            var row = Widgets.Row("vg-roster");
+            for (int i = 0; i < members.Count; ++i)
+            {
+                int index = i;
+                Member m = members[i];
+                Outcome o = ready ? OutcomeOf(state, m) : new Outcome();
+                var cell = new VisualElement();
+                cell.AddToClassList("vg-roster__member");
+                if (i == selected) cell.AddToClassList("vg-roster__member--on");
+                if (o.Known) cell.AddToClassList(o.Alive ? "vg-roster__member--won" : "vg-roster__member--died");
+                var face = Theme.Picture(m.Portrait, 60, 72, "vg-roster__face");
+                face.Add(Theme.Halftone("halftone-portrait", 4));
+                cell.Add(face);
+                cell.Add(Theme.Text(m.Short, "vg-stencil-bold", "vg-roster__name"));
+                cell.tooltip = (m.Persona == null ? "Albert the Scout" : m.Persona.Name) + ". " +
+                               m.Motto.Replace("\n", " ") + (o.Known ? "\n" + Line(o) : "");
+                cell.RegisterCallback<ClickEvent>(e => window.SelectMember(index));
+                Widgets.Pressable(cell);
+                row.Add(cell);
+            }
+            return row;
+        }
+
+        // A member's game in one sentence, for the mini button's tooltip.
+        static string Line(Outcome o)
+        {
+            if (o.Alive) return "Reaches the exit in " + o.Steps + " steps with " + o.Hp + " HP.";
+            if (o.Stuck) return "Finds nowhere to go after " + o.Steps + " steps.";
+            return o.Steps > 0 ? "Dies after " + o.Steps + " steps." : "Finds no way out alive.";
         }
 
         // ── The portrait, the name plate and the stamp ──────────────────────
 
-        static VisualElement Top(ToolState state)
+        static VisualElement Top(ToolState state, Member who, Outcome o, bool ready)
         {
             var top = Widgets.Row("vg-scout__top");
 
@@ -105,7 +244,7 @@ namespace Playtester.Editor
             var shadow = new VisualElement { pickingMode = PickingMode.Ignore };
             shadow.AddToClassList("vg-portrait__shadow");
             portrait.Add(shadow);
-            var frame = Theme.Picture("scout", 118, 140, "vg-portrait__frame");
+            var frame = Theme.Picture(who.Portrait, 118, 140, "vg-portrait__frame");
             frame.Add(Theme.Halftone("halftone-portrait", 5));
             portrait.Add(frame);
             top.Add(portrait);
@@ -116,40 +255,221 @@ namespace Playtester.Editor
             texts.AddToClassList("vg-scout__texts");
             var plate = new VisualElement();
             plate.AddToClassList("vg-scout__plate");
-            plate.Add(Theme.Text("THE SCOUT", "vg-heavy", "vg-scout__rank"));
-            plate.Add(Theme.Text("ALBERT", "vg-stencil", "vg-scout__name"));
+            plate.Add(Theme.Text(who.Rank, "vg-heavy", "vg-scout__rank"));
+            plate.Add(Theme.Text(who.Name, "vg-stencil", "vg-scout__name"));
             var rule = new VisualElement { pickingMode = PickingMode.Ignore };
             rule.AddToClassList("vg-scout__rule");
             plate.Add(rule);
-            plate.Add(Theme.Text("Goes in first.\nComes back with the truth.", null, "vg-scout__motto"));
+            plate.Add(Theme.Text(who.Motto, "vg-body", "vg-scout__motto"));
             texts.Add(plate);
 
-            Verdict v = VerdictOf(state);
-            if (v == Verdict.Survived || v == Verdict.Died)
+            string word = !ready || !o.Known ? "" : o.Alive ? "SURVIVED" : o.Stuck ? "STUCK" : "DIED";
+            // The Scout in Roguelite: the stamp is about the whole run.
+            if (ready && who.Persona == null && state.Roguelite && state.Run != null)
+                word = state.Run.Survivable ? "SURVIVED" : "DIED";
+            if (word.Length > 0)
             {
-                var stamp = Theme.Text(v == Verdict.Survived ? "SURVIVED" : "DIED", "vg-stencil", "vg-stamp");
-                if (v == Verdict.Died) stamp.AddToClassList("vg-stamp--died");
-                // The stamp lands only when the verdict is new. The report is
-                // built again after every value change, and a stamp that kept
-                // landing would be noise.
-                if (stamp.text != shownStamp) Widgets.EnterSoftly(stamp, "vg-stamp--enter", "vg-stamp--from");
-                shownStamp = stamp.text;
+                var stamp = Theme.Text(word, "vg-stencil", "vg-stamp");
+                if (word != "SURVIVED") stamp.AddToClassList("vg-stamp--died");
+                // The stamp lands only when the verdict or the member is new.
+                // The report is built again after every value change, and a
+                // stamp that kept landing would be noise.
+                string key = who.Short + word;
+                if (key != shownStamp) Widgets.EnterSoftly(stamp, "vg-stamp--enter", "vg-stamp--from");
+                shownStamp = key;
                 texts.Add(stamp);
             }
             else
             {
                 shownStamp = "";
             }
-            if (v == Verdict.NoCheck)
-                texts.Add(Theme.Text("The solver could not work on this level.", null, "vg-scout__note"));
+            if (ready && !o.Known && who.Persona == null)
+                texts.Add(Theme.Text("The solver could not work on this level.", "vg-body", "vg-scout__note"));
             top.Add(texts);
             return top;
+        }
+
+        // A small title with a short red slash before it, like the page headings.
+        static VisualElement SectionTitle(string text)
+        {
+            var row = Widgets.Row("vg-section-head");
+            var slash = new VisualElement { pickingMode = PickingMode.Ignore };
+            slash.AddToClassList("vg-section-head__slash");
+            row.Add(slash);
+            row.Add(Theme.Text(text, "vg-stencil-bold", "vg-section-title"));
+            return row;
+        }
+
+        // ── HP at the goal, and the steps ───────────────────────────────────
+
+        static VisualElement Numbers(PlaytesterWindow window, Member who, Outcome o, int index)
+        {
+            ToolState state = window.State;
+            GameDefinition game = state.Game;
+            int main = Solver.MainStat(game, out _);
+            string goal = Checks.GoalName(game).ToUpperInvariant();
+
+            var row = Widgets.Row("vg-numbers");
+            if (main >= 0)
+            {
+                int max = StatMax(game, main);
+                var box = NumberBox(game.Stats[main].Label.ToUpperInvariant() + " AT " + goal,
+                                    !o.Known ? "?" : o.Alive ? o.Hp + " / " + max : "0");
+                var bar = new VisualElement();
+                bar.AddToClassList("vg-bar");
+                var fill = new VisualElement();
+                fill.AddToClassList("vg-bar__fill");
+                float share = o.Alive && max > 0 ? Mathf.Clamp01(o.Hp / (float)max) : 0f;
+                fill.style.width = new Length(share * 100f, LengthUnit.Percent);
+                fill.style.backgroundColor = share > 0.5f ? Theme.Alive : share > 0.25f ? Theme.Brass : Theme.Blood;
+                bar.Add(fill);
+                box.Add(bar);
+                if (o.CameIn >= 0) box.Add(Theme.Text("Came in with " + o.CameIn + ".", "vg-body", "vg-number__sub"));
+                row.Add(box);
+            }
+
+            // The member's way. The Scout's is the safest way, so it can be
+            // longer than the shortest way. Pointing at the box shows the way
+            // on the map; an agent that died shows the way to where it died.
+            bool hasWay = o.Known && (o.Alive || (who.Persona != null && o.Steps > 0));
+            var stepsBox = NumberBox(who.Name + "'S WAY", hasWay ? o.Steps.ToString(CultureInfo.InvariantCulture) : "–",
+                                     hasWay ? "steps" : null);
+            if (!o.Alive)
+                stepsBox.Add(Theme.Text(!o.Known ? (state.Roguelite ? "Never got this far" : "Not measured")
+                                        : o.Stuck ? "Found nowhere to go"
+                                        : who.Persona != null ? "Died on the way" : "No way out alive",
+                                        "vg-body", "vg-number__sub"));
+            if (hasWay)
+            {
+                string hover = who.Persona == null ? ToolState.ScoutPath : ToolState.AgentPathPrefix + who.Persona.Id;
+                stepsBox.tooltip = "Point here to see the way on the map.";
+                stepsBox.AddToClassList("vg-number--hover");
+                stepsBox.RegisterCallback<PointerEnterEvent>(e => window.SetHoverCheck(hover));
+                stepsBox.RegisterCallback<PointerLeaveEvent>(e => window.SetHoverCheck(""));
+            }
+            row.Add(stepsBox);
+
+            // A flash when the answer is new: the boxes light up brass and
+            // fade back, so the designer sees that something changed. Another
+            // member is not news, so it does not flash.
+            string shown = index + "|" + o.Known + "|" + o.Alive + "|" + o.Hp + "|" + o.Steps + "|" + state.ScoutMode + "|" +
+                           state.Seed;
+            if (shownNumbers.Length > 0 && shown != shownNumbers && shownMember == index)
+            {
+                row.AddToClassList("vg-numbers--changed");
+                row.schedule.Execute(() => row.RemoveFromClassList("vg-numbers--changed")).StartingIn(60);
+            }
+            shownNumbers = shown;
+            shownMember = index;
+            return row;
+        }
+
+        // The numbers on screen now, so a new answer flashes and the same one stays still.
+        static string shownNumbers = "";
+        static int shownMember = -1;
+
+        // A title over a big number, with a small unit after the number ("28 steps").
+        static VisualElement NumberBox(string title, string value, string unit = null)
+        {
+            var box = new VisualElement();
+            box.AddToClassList("vg-number");
+            box.Add(Theme.Text(title, "vg-heavy", "vg-number__title"));
+            var row = Widgets.Row("vg-number__row");
+            row.Add(Theme.Text(value, "vg-stencil", "vg-number__value"));
+            if (!string.IsNullOrEmpty(unit)) row.Add(Theme.Text(unit, "vg-body", "vg-number__unit"));
+            box.Add(row);
+            return box;
+        }
+
+        // The top of the bar: the stat's limit (Max HP) when it has one, else
+        // its start value.
+        static int StatMax(GameDefinition game, int stat)
+        {
+            Stat s = game.Stats[stat];
+            int limit = string.IsNullOrEmpty(s.MaxStat) ? -1 : game.StatIndex(s.MaxStat);
+            return StartValue(game, limit >= 0 ? limit : stat);
+        }
+
+        static int StartValue(GameDefinition game, int stat)
+        {
+            Stat s = game.Stats[stat];
+            Param p = game.FindParam(s.StartObject, s.StartParam);
+            return p != null ? p.Value : 0;
+        }
+
+        // ── What it took on the way ─────────────────────────────────────────
+
+        // One box per kind of thing the hero can take (MiniDungeons: monsters,
+        // treasure, potions): its picture and "taken / on the level".
+        static VisualElement Took(ToolState state, Outcome o)
+        {
+            GameDefinition game = state.Game;
+            Level level = state.Report.Level;
+            var block = new VisualElement();
+            block.AddToClassList("vg-took");
+            block.Add(SectionTitle("ON THE WAY"));
+            var row = Widgets.Row("vg-took__row");
+            int shown = 0;
+            for (int i = 0; i < game.Objects.Count; ++i)
+            {
+                ObjectDef obj = game.Objects[i];
+                if (!Takeable(game, obj)) continue;
+                int onLevel = 0;
+                for (int c = 0; c < level.Thing.Length; ++c)
+                    if (level.Thing[c] == i) ++onLevel;
+                if (onLevel == 0) continue;
+                int taken = o.Taken != null && i < o.Taken.Length ? o.Taken[i] : 0;
+                var item = Widgets.Row("vg-took__item");
+                item.tooltip = obj.Name + ": took " + taken + " of the " + onLevel + " on the level.";
+                item.Add(new IconElement(game.Id, obj.Look, 30f));
+                item.Add(Theme.Text(o.Taken != null ? taken.ToString(CultureInfo.InvariantCulture) : "–", "vg-stencil",
+                                    "vg-took__value"));
+                item.Add(Theme.Text("/ " + onLevel, "vg-heavy", "vg-took__of"));
+                row.Add(item);
+                ++shown;
+            }
+            if (shown == 0) return null;
+            block.Add(row);
+            return block;
+        }
+
+        // A thing on the map the hero can step on and take: not a wall, not
+        // where it starts, not the goal.
+        static bool Takeable(GameDefinition game, ObjectDef o)
+        {
+            if (o.Layer != Layer.Thing || o.HeroStart || o.Blocks) return false;
+            foreach (Condition c in game.Goal.Win)
+                if (c.Kind == ConditionKind.OnObject && c.Object == o.Id) return false;
+            return true;
+        }
+
+        // ── WATCH ───────────────────────────────────────────────────────────
+
+        static VisualElement Watch(PlaytesterWindow window, Member who, Outcome o, int index)
+        {
+            bool can = o.Known && (who.Persona != null || o.Alive);
+            var button = new VisualElement
+            {
+                tooltip = who.Persona == null
+                    ? "Albert walks his way here, step by step. Space pauses, Esc goes back."
+                    : "The " + who.Persona.Name.ToLowerInvariant() + " plays the level here, step by step. Space pauses, Esc goes back.",
+            };
+            button.AddToClassList("vg-watch");
+            button.Add(new Glyph(Glyph.Kind.Play, 18f));
+            button.Add(Theme.Text("WATCH " + who.Name, "vg-stencil", "vg-watch__text"));
+            button.RegisterCallback<ClickEvent>(e =>
+            {
+                if (button.enabledInHierarchy) window.WatchMember(index);
+            });
+            button.SetEnabled(can);
+            Widgets.Pressable(button);
+            return button;
         }
 
         // ── How monsters hit ────────────────────────────────────────────────
 
         // Four buttons: the way of counting, with the number a monster hits
-        // that way. It changes only how the Scout counts, never the level.
+        // that way. It changes only how the level is counted, never the level.
         static VisualElement Damage(PlaytesterWindow window)
         {
             ToolState state = window.State;
@@ -161,7 +481,7 @@ namespace Playtester.Editor
 
             var block = new VisualElement();
             block.AddToClassList("vg-filter");
-            block.Add(Theme.Text(title.ToUpperInvariant(), "vg-heavy", "vg-section-title"));
+            block.Add(SectionTitle(title.ToUpperInvariant()));
             var row = Widgets.Row("vg-filter__row");
             for (int i = 0; i < Checks.SurvivalModes.Length; ++i)
             {
@@ -171,7 +491,7 @@ namespace Playtester.Editor
                 string name = named ? setting.Options[i] : ModeName(mode);
                 string help = setting != null && i < setting.OptionHelp.Count && setting.OptionHelp[i].Length > 0
                     ? setting.OptionHelp[i] : ModeHelp(mode);
-                var button = new VisualElement { tooltip = help };
+                var button = new VisualElement { tooltip = help + " It counts for the Scout, the agents and WATCH." };
                 button.AddToClassList("vg-mode");
                 if (i == state.ScoutMode) button.AddToClassList("vg-mode--on");
                 if (amount != null)
@@ -233,112 +553,6 @@ namespace Playtester.Editor
             return "";
         }
 
-        // ── HP at the goal, and the steps ───────────────────────────────────
-
-        static VisualElement Numbers(PlaytesterWindow window)
-        {
-            ToolState state = window.State;
-            GameDefinition game = state.Game;
-            int main = Solver.MainStat(game, out _);
-            string goal = Checks.GoalName(game).ToUpperInvariant();
-
-            // What to show: the level alone (One level), or this floor with
-            // the HP carried in (Roguelite).
-            SolverResult s;
-            int cameIn = -1;
-            if (state.Roguelite && state.Run != null)
-            {
-                RunLevel level = state.CurrentRunLevel;
-                s = level != null ? level.Solve : null;
-                if (level != null && main >= 0 && level.StartStats.Count > main) cameIn = level.StartStats[main];
-            }
-            else
-            {
-                s = state.ScoutSolve;
-            }
-            bool known = s != null && s.Ran;
-            bool alive = known && s.Survivable;
-            int left = alive ? s.StatLeft : -1, steps = alive ? s.Steps : -1;
-
-            var row = Widgets.Row("vg-numbers");
-            if (main >= 0)
-            {
-                int max = StatMax(game, main);
-                var box = NumberBox(game.Stats[main].Label.ToUpperInvariant() + " AT " + goal,
-                                    !known ? "?" : alive ? left + " / " + max : "0");
-                var bar = new VisualElement();
-                bar.AddToClassList("vg-bar");
-                var fill = new VisualElement();
-                fill.AddToClassList("vg-bar__fill");
-                float share = alive && max > 0 ? Mathf.Clamp01(left / (float)max) : 0f;
-                fill.style.width = new Length(share * 100f, LengthUnit.Percent);
-                fill.style.backgroundColor = share > 0.5f ? Theme.Alive : share > 0.25f ? Theme.Brass : Theme.Blood;
-                bar.Add(fill);
-                box.Add(bar);
-                if (cameIn >= 0) box.Add(Theme.Text("Came in with " + cameIn + ".", null, "vg-number__sub"));
-                row.Add(box);
-            }
-
-            // Albert's way is the safest way, so it can be longer than the
-            // shortest way. Pointing at the box shows it on the map.
-            var stepsBox = NumberBox("ALBERT'S WAY", alive ? steps.ToString(CultureInfo.InvariantCulture) : "–",
-                                     alive ? "steps" : null);
-            if (!alive)
-                stepsBox.Add(Theme.Text(!known ? (state.Roguelite ? "Never got this far" : "Not measured")
-                                               : "No way out alive", null, "vg-number__sub"));
-            else
-            {
-                stepsBox.tooltip = "Point here to see Albert's way on the map.";
-                stepsBox.AddToClassList("vg-number--hover");
-                stepsBox.RegisterCallback<PointerEnterEvent>(e => window.SetHoverCheck(ToolState.ScoutPath));
-                stepsBox.RegisterCallback<PointerLeaveEvent>(e => window.SetHoverCheck(""));
-            }
-            row.Add(stepsBox);
-
-            // A flash when the answer is new: the boxes light up brass and
-            // fade back, so the designer sees that something changed.
-            string shown = known + "|" + alive + "|" + left + "|" + steps + "|" + state.ScoutMode + "|" + state.Seed;
-            if (shownNumbers.Length > 0 && shown != shownNumbers)
-            {
-                row.AddToClassList("vg-numbers--changed");
-                row.schedule.Execute(() => row.RemoveFromClassList("vg-numbers--changed")).StartingIn(60);
-            }
-            shownNumbers = shown;
-            return row;
-        }
-
-        // The numbers on screen now, so a new answer flashes and the same one stays still.
-        static string shownNumbers = "";
-
-        // A title over a big number, with a small unit after the number ("28 steps").
-        static VisualElement NumberBox(string title, string value, string unit = null)
-        {
-            var box = new VisualElement();
-            box.AddToClassList("vg-number");
-            box.Add(Theme.Text(title, "vg-heavy", "vg-number__title"));
-            var row = Widgets.Row("vg-number__row");
-            row.Add(Theme.Text(value, "vg-stencil", "vg-number__value"));
-            if (!string.IsNullOrEmpty(unit)) row.Add(Theme.Text(unit, null, "vg-number__unit"));
-            box.Add(row);
-            return box;
-        }
-
-        // The top of the bar: the stat's limit (Max HP) when it has one, else
-        // its start value.
-        static int StatMax(GameDefinition game, int stat)
-        {
-            Stat s = game.Stats[stat];
-            int limit = string.IsNullOrEmpty(s.MaxStat) ? -1 : game.StatIndex(s.MaxStat);
-            return StartValue(game, limit >= 0 ? limit : stat);
-        }
-
-        static int StartValue(GameDefinition game, int stat)
-        {
-            Stat s = game.Stats[stat];
-            Param p = game.FindParam(s.StartObject, s.StartParam);
-            return p != null ? p.Value : 0;
-        }
-
         // ── The run (Roguelite) ─────────────────────────────────────────────
 
         static VisualElement Chain(PlaytesterWindow window)
@@ -349,7 +563,7 @@ namespace Playtester.Editor
 
             var block = new VisualElement();
             block.AddToClassList("vg-chain");
-            block.Add(Theme.Text(stat + " AFTER EACH FLOOR", "vg-heavy", "vg-section-title"));
+            block.Add(SectionTitle(stat + " AFTER EACH FLOOR"));
             var row = Widgets.Row("vg-chain__row");
             for (int i = 0; i < run.Levels.Count; ++i)
             {

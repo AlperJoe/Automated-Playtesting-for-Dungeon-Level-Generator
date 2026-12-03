@@ -1145,11 +1145,146 @@
     margin-bottom: 10px;
 }
 
+/* A small section title: a short red slash and stencil letters in brass,
+   like the page headings in small. */
+.vg-section-head {
+    align-items: center;
+    margin-bottom: 6px;
+}
+
+.vg-section-head__slash {
+    width: 14px;
+    height: 6px;
+    margin-right: 8px;
+    background-color: var(--blood);
+    rotate: -16deg;
+}
+
 .vg-section-title {
-    font-size: 13px;
+    font-size: 15px;
     letter-spacing: 1.5px;
+    color: var(--brass);
+}
+
+/* The Vanguard's mini buttons: one per member, the face over the name. The
+   bottom edge says how its game ends: green out, red dead. The open one is
+   on ink with a brass frame. */
+.vg-roster {
+    margin: 0 -3px 14px;
+}
+
+.vg-roster__member {
+    flex-grow: 1;
+    flex-basis: 0;
+    align-items: center;
+    margin: 0 3px;
+    padding: 6px 0 5px;
+    background-color: var(--raised);
+    border-width: 2px;
+    border-color: var(--raised);
+    border-bottom-width: 5px;
+    border-bottom-color: var(--line);
+    cursor: link;
+}
+
+.vg-roster__member:hover {
+    background-color: var(--raised-hi);
+    border-color: var(--raised-hi);
+}
+
+.vg-roster__member--won {
+    border-bottom-color: var(--alive);
+}
+
+.vg-roster__member--died {
+    border-bottom-color: var(--blood);
+}
+
+.vg-roster__member--on,
+.vg-roster__member--on:hover {
+    background-color: var(--ink);
+    border-left-color: var(--brass);
+    border-right-color: var(--brass);
+    border-top-color: var(--brass);
+}
+
+.vg-roster__face {
+    border-width: 2px;
+    border-color: var(--ink-deep);
+    -unity-background-scale-mode: scale-and-crop;
+    overflow: hidden;
+}
+
+.vg-roster__name {
+    margin-top: 4px;
+    font-size: 15px;
+    letter-spacing: 1px;
+    color: var(--muted);
+    white-space: nowrap;
+}
+
+.vg-roster__member--on .vg-roster__name {
+    color: var(--bone);
+}
+
+/* ON THE WAY: what the member took, one box per kind of thing. */
+.vg-took {
+    margin-bottom: 10px;
+}
+
+.vg-took__row {
+    margin: 0 -3px;
+}
+
+.vg-took__item {
+    flex-grow: 1;
+    flex-basis: 0;
+    align-items: center;
+    margin: 0 3px;
+    padding: 6px 8px;
+    background-color: var(--ink);
+}
+
+.vg-took__value {
+    margin: -2px 0 -2px 8px;
+    font-size: 28px;
+    color: var(--bone);
+}
+
+.vg-took__of {
+    margin: 0 0 0 4px;
+    font-size: 13px;
     color: var(--faint);
-    margin-bottom: 4px;
+    white-space: nowrap;
+}
+
+/* WATCH: the member plays the level here. A printed block in red. */
+.vg-watch {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 14px;
+    padding: 7px 12px;
+    background-color: var(--blood);
+    border-bottom-width: 4px;
+    border-bottom-color: var(--blood-dark);
+    cursor: link;
+}
+
+.vg-watch:hover {
+    background-color: var(--blood-hi);
+}
+
+.vg-watch:disabled {
+    opacity: 0.4;
+}
+
+.vg-watch__text {
+    margin-left: 10px;
+    font-size: 24px;
+    letter-spacing: 1.5px;
+    color: var(--bone);
+    white-space: nowrap;
 }
 
 /* HP at the goal, and the steps. */
@@ -1618,7 +1753,27 @@
 
 .vg-level__number {
     width: 76px;
-    margin: 0 8px 0 0;
+    margin: 0 6px 0 0;
+}
+
+/* GO beside the number: makes the level of the typed number. */
+.vg-level__go {
+    justify-content: center;
+    align-items: center;
+    height: 26px;
+    padding: 0 8px;
+    background-color: var(--brass);
+    cursor: link;
+}
+
+.vg-level__go:hover {
+    background-color: var(--bone);
+}
+
+.vg-level__go-text {
+    font-size: 17px;
+    letter-spacing: 1px;
+    color: var(--ink);
 }
 
 .vg-level__number .unity-base-text-field__input {
@@ -2497,66 +2652,21 @@
     flex-wrap: nowrap;
 }
 
-/* The agents: one tile per persona, in one row under the top row (or under
-   the floors). The left edge is green when the agent reaches the exit and
-   red when it dies. */
-.vg-agents {
-    flex-direction: row;
+/* In the game: who is playing, when the Scout or an agent plays: a small
+   portrait beside the name. */
+.vg-ingame__who {
     align-items: center;
-    margin-bottom: 12px;
+    margin-top: 6px;
 }
 
-.vg-agents__title {
-    font-size: 18px;
-    letter-spacing: 1px;
-    color: var(--bone);
-    margin: 0 14px 0 0;
-}
-
-.vg-agents__grid {
-    flex-direction: row;
-    flex-wrap: nowrap;
-}
-
-.vg-agent {
-    min-width: 150px;
-    margin: 0 6px 0 0;
-    padding: 5px 10px 4px;
-    background-color: var(--soot);
+.vg-ingame__portrait {
+    margin-right: 12px;
     border-width: 2px;
-    border-left-width: 6px;
-    border-color: var(--alive);
-    cursor: link;
+    border-color: var(--ink-deep);
+    -unity-background-scale-mode: scale-and-crop;
+    overflow: hidden;
 }
 
-.vg-agent:hover {
-    background-color: var(--raised);
-}
-
-.vg-agent--died {
-    border-color: var(--blood);
-}
-
-.vg-agent__name {
-    font-size: 18px;
-    letter-spacing: 1px;
-    color: var(--bone);
-    white-space: nowrap;
-}
-
-.vg-agent__result {
-    margin-top: 1px;
-    font-size: 11px;
-    letter-spacing: 1px;
-    color: var(--muted);
-    white-space: nowrap;
-}
-
-.vg-agent--died .vg-agent__result {
-    color: var(--blood-hi);
-}
-
-/* In the game: who is playing, when an agent plays. */
 .vg-ingame__agent-name {
     margin: -2px 0 0;
     font-size: 30px;

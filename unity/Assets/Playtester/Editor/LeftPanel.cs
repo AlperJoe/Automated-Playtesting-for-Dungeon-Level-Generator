@@ -2,11 +2,16 @@
 // and the way back to all games are on the expedition page.)
 //
 // GAME RULES (ElementsPanel) shows what the game is made of and its rules.
-// THE SCOUT (ScoutPanel) is the report on the level on the right. The rules
-// for new levels are under the posters on the expedition page (RulesPanel).
-// The open tab sits on the panel's dark ink with a red line under it; the other one is a raised button. The Scout's tab carries a small tag
-// with the verdict ("Waiting for a level", "Survived", "Died"), so the answer
+// VANGUARD (ScoutPanel) is the Scout and the agents, each with a report on
+// the level on the right. The rules for new levels are under the posters on
+// the expedition page (RulesPanel). The open tab sits on the panel's dark ink
+// with a red line under it; the other one is a raised button. The Vanguard
+// tab shows the face of the member that is open, and a small tag with the
+// Scout's verdict ("Waiting for a level", "Survived", "Died"), so the answer
 // shows even while the elements are open.
+//
+// Both tabs scroll only as a safety net for a small window, so their scroll
+// bars stay hidden; the mouse wheel still scrolls.
 
 using UnityEngine.UIElements;
 
@@ -40,6 +45,7 @@ namespace Playtester.Editor
             var scroll = new ScrollView(ScrollViewMode.Vertical);
             scroll.AddToClassList("vg-scout-scroll");
             scroll.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
+            scroll.verticalScrollerVisibility = ScrollerVisibility.Hidden;
             content.Add(scroll);
             ScoutPanel.Build(window, scroll);   // it adds its own updates to the binder
         }
@@ -69,12 +75,14 @@ namespace Playtester.Editor
         static VisualElement ScoutTab(PlaytesterWindow window)
         {
             ToolState state = window.State;
-            var tab = Tab(window, LeftTab.Scout, "Albert the Scout's report on this level.");
+            var tab = Tab(window, LeftTab.Scout, "The Scout and the agents: how each of them does on this level.");
             tab.AddToClassList("vg-tab--scout");
-            tab.Add(Theme.Picture("scout", 40, 48, "vg-tab__avatar"));
+            var members = ScoutPanel.Members(state.Game);
+            string face = members[UnityEngine.Mathf.Clamp(state.Member, 0, members.Count - 1)].Portrait;
+            tab.Add(Theme.Picture(face, 40, 48, "vg-tab__avatar"));
             var texts = new VisualElement();
             texts.AddToClassList("vg-tab__texts");
-            texts.Add(Theme.Text("THE SCOUT", "vg-stencil", "vg-tab__title"));
+            texts.Add(Theme.Text("VANGUARD", "vg-stencil", "vg-tab__title"));
             var tag = Theme.Text("", "vg-heavy", "vg-tag");
             SetTag(tag, state);
             window.PanelBinder.Add(() => SetTag(tag, state));

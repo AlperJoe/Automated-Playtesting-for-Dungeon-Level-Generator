@@ -64,6 +64,9 @@ namespace Playtester.Tests
             CheckEq(game.FindPersona("killer").WeightOf("monster"), 1.0, "the killer gets 1 a monster");
             CheckEq(game.FindPersona("hunter").WeightOf("treasure"), 1.0, "the hunter gets 1 a treasure");
             CheckEq(game.FindPersona("hunter").WeightOf("potion"), 0.0, "potions have no weight");
+            CheckList(game.ActivePersonas().Select(p => p.Id).ToList(), new[] { "runner", "killer", "hunter" },
+                      "the coward is switched off, the others are on");
+            Check(!game.Clone().FindPersona("coward").Active, "a copy keeps the switch");
 
             // A copy of the definition copies the personas.
             GameDefinition copy = game.Clone();
@@ -298,6 +301,59 @@ namespace Playtester.Tests
             }
             CheckEq(moves, alone.Steps, "the same game through PlayRun");
             CheckEq(run.State.Result, alone.Result, "the same end through PlayRun");
+        }
+
+        // The Scout's way can be played as a game (the window's WATCH uses
+        // this): walked with the damage the Scout counted, it ends at the exit
+        // with the HP and the steps the Scout reports. Agents and play-throughs
+        // can count damage the way the damage buttons do.
+        static void TestPilots()
+        {
+            Console.WriteLine("the Scout's way plays as a game, and games can count damage like the damage buttons");
+            GameDefinition game = MiniDungeons.Create();
+            int hp = game.StatIndex("hp"), walked = 0;
+            for (int i = 0; i <= 10; ++i)
+            {
+                LevelLoad load = LevelFile.Load(game, PaperLevel(i));
+                if (!load.Ok) continue;
+                foreach (RandomMode mode in Checks.SurvivalModes)
+                {
+                    SolverResult way = Solver.Solve(game, load.Level, null, mode, (ulong)i);
+                    if (!way.Ran || !way.Survivable) continue;
+                    Playtrace t = Agents.Replay(game, load.Level, (ulong)i, way.Path, mode);
+                    string where = "map" + i + " " + mode;
+                    CheckEq(t.Result, PlayResult.Won, where + ": the Scout's way reaches the exit");
+                    CheckEq(t.Steps, way.Steps, where + ": with the Scout's steps");
+                    CheckEq(t.Stats[hp], way.StatLeft, where + ": with the Scout's HP");
+                    ++walked;
+                }
+            }
+            Check(walked >= 30, "most paper levels have a way for each damage");
+
+            // A pilot on the way starts it again when the game starts again.
+            var level = LevelFile.Parse(game, "E.mX\n").Level;
+            var pilot = new PathPilot(new[] { 0, 1, 2, 3 });
+            var run = new PlayRun(game, new[] { level }, new ulong[] { 1 }, false, new PlaySettings(RandomMode.WorstCase));
+            for (int k = 0; k < 2; ++k)
+            {
+                pilot.Reset();
+                run.Restart();
+                while (!run.Over)
+                {
+                    Dir? d = pilot.NextMove(run.Level, run.State);
+                    if (d == null) break;
+                    run.Move(d.Value);
+                }
+                CheckEq(run.State.Result, PlayResult.Won, "the pilot walks the way, game " + (k + 1));
+                CheckEq(run.State.Stats[hp], 26, "a play-through can count the worst damage");
+            }
+
+            // The runner on a one-way map: the damage it meets follows the mode.
+            Level one = LevelFile.Parse(game, "EmX\n").Level;
+            CheckEq(Agents.Play(game, one, 1, game.FindPersona("runner"), damage: RandomMode.BestCase).Stats[hp], 35,
+                    "an agent's game with the best damage");
+            CheckEq(Agents.Play(game, one, 1, game.FindPersona("runner"), damage: RandomMode.WorstCase).Stats[hp], 26,
+                    "an agent's game with the worst damage");
         }
 
         // On generated levels each persona does most of what it values.

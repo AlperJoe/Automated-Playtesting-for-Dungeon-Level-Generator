@@ -34,6 +34,10 @@
 //
 // It has no randomness of its own, so the same level and seed always give the
 // same game.
+//
+// A PathPilot walks a way given as tiles instead, for example the Scout's way,
+// so the tool can show that way as a game too. Both are pilots (IPilot):
+// something that gives the hero's next move.
 
 using System;
 using System.Collections.Generic;
@@ -64,7 +68,18 @@ namespace Playtester.Core
         }
     }
 
-    public class Agent
+    // Something that chooses the hero's moves: an agent, or a fixed way.
+    public interface IPilot
+    {
+        // The next move in the game `state` on `level`, or null when there is
+        // none. It does not change the state: the caller plays the move.
+        Dir? NextMove(Level level, PlayState state);
+
+        // Forgets what it did, for a new game.
+        void Reset();
+    }
+
+    public class Agent : IPilot
     {
         const double Tie = 1e-9;   // scores closer than this count as equal
 
@@ -443,21 +458,77 @@ namespace Playtester.Core
         }
     }
 
+    // Walks a way given as tiles, start included, one tile a move: for
+    // example the Scout's way (SolverResult.Path), so it can be watched like
+    // an agent's game. It finds the hero on the way, so a game that starts
+    // again starts the way again.
+    public class PathPilot : IPilot
+    {
+        readonly List<int> path;
+        int at;   // where on the way the hero should be
+
+        public PathPilot(IList<int> path)
+        {
+            this.path = new List<int>(path);
+        }
+
+        public void Reset()
+        {
+            at = 0;
+        }
+
+        public Dir? NextMove(Level level, PlayState state)
+        {
+            if (state.Result != PlayResult.Playing || state.Hero < 0) return null;
+            int here = -1;
+            for (int k = at; k < path.Count; ++k)
+                if (path[k] == state.Hero)
+                {
+                    here = k;
+                    break;
+                }
+            if (here < 0 || here + 1 >= path.Count) return null;
+            at = here + 1;
+            return Agent.DirTo(level, state.Hero, path[here + 1]);
+        }
+    }
+
     public static class Agents
     {
         // One game of `level`, played by an agent as `persona`. The monsters'
         // damage is rolled from `seed`, like the real game, and the agent
-        // learns it only in the fight.
-        public static Playtrace Play(GameDefinition game, Level level, ulong seed, Persona persona, int turnLimit = 1000)
+        // learns it only in the fight. With another `damage`, every monster
+        // hits the best case, the middle or the worst case instead, the way
+        // the tool's damage buttons count it; the agent still does not know
+        // the number before the fight.
+        public static Playtrace Play(GameDefinition game, Level level, ulong seed, Persona persona, int turnLimit = 1000,
+                                     RandomMode damage = RandomMode.Seeded)
         {
             var agent = new Agent(game, persona);
-            var trace = new Playtrace { Persona = persona.Id, Taken = new int[game.Objects.Count] };
-            var real = new PlaySettings(RandomMode.Seeded, turnLimit);
+            Playtrace trace = Run(game, level, seed, agent, persona, new PlaySettings(damage, turnLimit));
+            trace.Decisions = agent.Decisions;
+            return trace;
+        }
+
+        // The game of walking `path` (for example the Scout's way) with the
+        // damage counted as `damage`. It has no persona, so its score is 0.
+        public static Playtrace Replay(GameDefinition game, Level level, ulong seed, IList<int> path,
+                                       RandomMode damage = RandomMode.Seeded, int turnLimit = 1000)
+        {
+            return Run(game, level, seed, new PathPilot(path), null, new PlaySettings(damage, turnLimit));
+        }
+
+        static Playtrace Run(GameDefinition game, Level level, ulong seed, IPilot pilot, Persona persona, PlaySettings real)
+        {
+            var trace = new Playtrace { Persona = persona != null ? persona.Id : "", Taken = new int[game.Objects.Count] };
+            int hpStat = -1;
+            foreach (Condition c in game.Goal.Lose)
+                if (c.Kind == ConditionKind.StatAtMost && hpStat < 0) hpStat = game.StatIndex(c.Stat);
             PlayState s = Rules.Start(game, level, seed);
             trace.Path.Add(s.Hero);
             while (s.Result == PlayResult.Playing)
             {
-                Dir? d = agent.NextMove(level, s);
+                Dir? d = pilot.NextMove(level, s);
                 if (d == null)
                 {
                     trace.Stuck = true;
@@ -470,20 +541,23 @@ namespace Playtester.Core
                 if (events.Count == 0 && s.Hero != cell) break;   // the move could not be made
                 trace.Moves.Add(d.Value);
                 trace.Path.Add(s.Hero);
-                trace.Score += persona.Step;
+                if (persona != null) trace.Score += persona.Step;
                 if (there && s.Removed[cell])
                 {
                     ++trace.Taken[thing];
-                    trace.Score += persona.WeightOf(game.Objects[thing].Id);
+                    if (persona != null) trace.Score += persona.WeightOf(game.Objects[thing].Id);
                 }
                 foreach (PlayEvent e in events)
                     if (e.Stat < 0) trace.EndText = e.Text;
             }
             trace.Result = s.Result;
-            if (s.Result == PlayResult.Lost) trace.Score += persona.Death;
-            if (s.Result == PlayResult.Won) trace.Score += persona.Win + persona.HpLeft * agent.HpOf(s);
+            if (persona != null)
+            {
+                int hp = hpStat >= 0 && hpStat < s.Stats.Count ? s.Stats[hpStat] : 0;
+                if (s.Result == PlayResult.Lost) trace.Score += persona.Death;
+                if (s.Result == PlayResult.Won) trace.Score += persona.Win + persona.HpLeft * hp;
+            }
             trace.Stats = new List<int>(s.Stats);
-            trace.Decisions = agent.Decisions;
             return trace;
         }
     }

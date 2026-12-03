@@ -48,6 +48,10 @@ namespace Playtester.Core
         public string Name = "";
         public string Description = "";   // what it wants, in words, for the designer
 
+        // False keeps the persona in the definition but out of the tool's
+        // screens: it is not played there, and it can be switched on again.
+        public bool Active = true;
+
         public double Step;      // added for every step; it must be below 0, or the agent never ends the game
         public double Death;     // added when the game is lost
         public double Win;       // added when the game is won
