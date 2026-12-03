@@ -27,18 +27,21 @@ namespace Playtester.Tests
             return game;
         }
 
-        static Playtrace PlayAs(GameDefinition game, Level level, string persona, int depth = 1,
-                                RandomMode risk = RandomMode.Fixed, ulong seed = 1)
+        // One game as the persona; `depth` 0 keeps the persona's own depth,
+        // and `death` NaN keeps its own death weight.
+        static Playtrace PlayAs(GameDefinition game, Level level, string persona, int depth = 0,
+                                RandomMode risk = RandomMode.Fixed, ulong seed = 1, double death = double.NaN)
         {
             Persona p = game.FindPersona(persona).Clone();
-            p.Depth = depth;
+            if (depth > 0) p.Depth = depth;
+            if (!double.IsNaN(death)) p.Death = death;
             p.Risk = risk;
             return Agents.Play(game, level, seed, p);
         }
 
         static void TestPersonas()
         {
-            Console.WriteLine("the personas are weight lists that the validator checks");
+            Console.WriteLine("the personas are ends of axes on one careful base, and the validator checks them");
             GameDefinition game = MiniDungeons.Create();
             CheckList(game.Personas.Select(p => p.Id).ToList(), new[] { "runner", "coward", "killer", "hunter" },
                       "the four personas");
@@ -46,11 +49,12 @@ namespace Playtester.Tests
             {
                 Check(p.Step < 0, p.Id + " loses points for each step");
                 CheckEq(p.Win, 0.5, p.Id + " gets 0.5 for the exit");
-                CheckEq(p.Risk, RandomMode.Fixed, p.Id + " assumes the middle damage");
-                CheckEq(p.Depth, 1, p.Id + " plans one target ahead");
+                CheckEq(p.Death, -10.0, p.Id + " loses more for dying than a level can give");
+                CheckEq(p.Risk, RandomMode.WorstCase, p.Id + " assumes the worst damage");
+                CheckEq(p.Depth, 2, p.Id + " plans two targets ahead");
             }
             CheckEq(game.FindPersona("runner").Step, -0.02, "the runner loses twice as much for a step");
-            CheckEq(game.FindPersona("coward").Death, -1.0, "the coward loses 1 for dying");
+            CheckEq(game.FindPersona("coward").WeightOf("monster"), -0.1, "the coward pays 0.1 a fight");
             CheckEq(game.FindPersona("killer").WeightOf("monster"), 1.0, "the killer gets 1 a monster");
             CheckEq(game.FindPersona("hunter").WeightOf("treasure"), 1.0, "the hunter gets 1 a treasure");
             CheckEq(game.FindPersona("hunter").WeightOf("potion"), 0.0, "potions have no weight");
@@ -87,6 +91,7 @@ namespace Playtester.Tests
             }
 
             // A monster two steps off the way: only the monster killer fights it.
+            // (The others pass it by; the coward would even walk around it.)
             Level beast = LevelFile.Parse(game, "#m###\nE...X\n").Level;
             foreach (string id in new[] { "runner", "coward", "killer", "hunter" })
             {
@@ -97,10 +102,13 @@ namespace Playtester.Tests
             }
 
             // Three monsters of 14 kill the hero on the short way; the safe way
-            // is 30 steps. The coward walks the 30 steps. For the runner, 30
-            // steps cost 0.6 and the exit gives only 0.5, so its weights prefer
-            // the short way, and it dies there; the killer dies there too, with
-            // three monsters killed.
+            // is 30 steps. Dying costs every persona more than anything else,
+            // so the runner, the coward and the hunter walk the 30 steps. The
+            // killer kills the two monsters it survives, goes back and takes
+            // the safe way. Without a death weight (the reckless end of the
+            // care axis) the runner takes the short way and dies, because 30
+            // steps cost it 0.6 and the exit gives only 0.5; the reckless
+            // killer dies with all three monsters killed.
             GameDefinition deadly = FixedDamage(14);
             Level detour = LevelFile.Parse(deadly,
                 "EmmmX#######\n" +
@@ -110,16 +118,29 @@ namespace Playtester.Tests
                 ".##########.\n" +
                 ".##########.\n" +
                 "............\n").Level;
-            Playtrace coward = PlayAs(deadly, detour, "coward");
-            CheckEq(coward.Result, PlayResult.Won, "the coward survives");
-            CheckEq(coward.Steps, 30, "the coward takes the long way");
-            CheckEq(coward.TakenOf(deadly, "monster"), 0, "the coward fights nothing");
-            Playtrace runner = PlayAs(deadly, detour, "runner");
-            CheckEq(runner.Result, PlayResult.Lost, "the runner takes the short way and dies");
-            CheckEq(runner.Steps, 3, "the runner dies on the third monster");
+            foreach (string id in new[] { "runner", "coward", "hunter" })
+            {
+                Playtrace safe = PlayAs(deadly, detour, id);
+                CheckEq(safe.Result, PlayResult.Won, id + " survives");
+                CheckEq(safe.Steps, 30, id + " takes the long way");
+                CheckEq(safe.TakenOf(deadly, "monster"), 0, id + " fights nothing");
+            }
             Playtrace killer = PlayAs(deadly, detour, "killer");
-            CheckEq(killer.TakenOf(deadly, "monster"), 3, "the killer kills all three");
-            CheckEq(PlayAs(deadly, detour, "hunter").Result, PlayResult.Won, "the hunter takes the long way too");
+            CheckEq(killer.Result, PlayResult.Won, "the killer survives");
+            CheckEq(killer.TakenOf(deadly, "monster"), 2, "the killer kills the two it survives");
+            CheckEq(killer.Steps, 34, "two monsters, back, and the long way");
+            Playtrace reckless = PlayAs(deadly, detour, "runner", death: 0);
+            CheckEq(reckless.Result, PlayResult.Lost, "a reckless runner takes the short way and dies");
+            CheckEq(reckless.Steps, 3, "it dies on the third monster");
+            CheckEq(PlayAs(deadly, detour, "killer", death: 0).TakenOf(deadly, "monster"), 3,
+                    "a reckless killer kills all three and dies");
+
+            // The coward walks around a monster when the way around is short.
+            Level around = LevelFile.Parse(game, "E.m.X\n.###.\n.....\n").Level;
+            Playtrace aside = PlayAs(game, around, "coward");
+            CheckEq(aside.TakenOf(game, "monster"), 0, "the coward walks around the monster");
+            CheckEq(aside.Steps, 8, "the way around is 8 steps");
+            CheckEq(PlayAs(game, around, "runner").TakenOf(game, "monster"), 1, "the runner walks through it");
 
             // Depth: 8 HP, a monster of 9 in front of a treasure, a potion one
             // step away and the exit one step away. With depth 1 the hunter sees
@@ -140,10 +161,10 @@ namespace Playtester.Tests
                       "depth 2: potion, treasure, exit");
 
             // Cornered: every way passes four monsters. Counted with the worst
-            // case (14) every way kills, so the coward hopes and walks on.
+            // case (14) every way kills, so the runner hopes and walks on.
             GameDefinition random = MiniDungeons.Create();
             Level gauntlet = LevelFile.Parse(random, "EmmmmX\n").Level;
-            Playtrace hope = PlayAs(random, gauntlet, "coward", 1, RandomMode.WorstCase, 3);
+            Playtrace hope = PlayAs(random, gauntlet, "runner", 1, RandomMode.WorstCase, 3);
             Check(!hope.Stuck, "a cornered agent still moves");
             Check(hope.Moves.All(d => d == Dir.Right), "it walks toward the exit");
             Check(hope.Result != PlayResult.Playing, "the game ends");
@@ -235,7 +256,7 @@ namespace Playtester.Tests
             using (var gen = new GeneratorSource())
             {
                 Check(gen.Load(System.IO.Path.Combine(ScriptDir, game.Generator.Script)), "script loads");
-                var sums = PersonaReport.Measure(game, gen, 1000, 60, 1);
+                var sums = PersonaReport.Measure(game, gen, 1000, 60, 0);
                 PersonaReport.Row runner = sums["runner"], coward = sums["coward"];
                 PersonaReport.Row killer = sums["killer"], hunter = sums["hunter"];
                 foreach (PersonaReport.Row other in new[] { runner, coward, killer })
@@ -245,6 +266,8 @@ namespace Playtester.Tests
                 foreach (PersonaReport.Row other in new[] { killer, hunter })
                     Check(runner.Steps < other.Steps - 10, "the runner walks the fewest steps");
                 Check(coward.Won >= killer.Won && coward.Won >= hunter.Won, "the coward survives at least as often");
+                Check(coward.Kills < runner.Kills, "the coward fights fewer monsters than the runner");
+                Check(killer.Potions > runner.Potions + 1, "the killer drinks more potions than the runner");
             }
         }
     }

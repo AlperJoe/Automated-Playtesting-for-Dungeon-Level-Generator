@@ -52,15 +52,26 @@ as a persona. A persona is a weight list in the game definition
 (`Definition/Persona.cs`): how much it values a step, taking each kind of
 thing (killing a monster, picking up a treasure), dying and winning. A
 game's score for the persona is the count of each event times its weight,
-added up. MiniDungeons has four personas with the weights of Holmgård et al.
-(2014), "Evolving Personas for Player Decision Modeling":
+added up.
 
-| Persona | Step | Monster | Treasure | Death | Exit |
-|---|---|---|---|---|---|
-| Shortcut Runner | −0.02 | | | | 0.5 |
-| Coward | −0.01 | | | −1 | 0.5 |
-| Monster Killer | −0.01 | 1 | | | 0.5 |
-| Treasure Hunter | −0.01 | | 1 | | 0.5 |
+The MiniDungeons personas all start from one neutral player, the Exit
+persona of Holmgård et al. (2014), "Evolving Personas for Player Decision
+Modeling": it loses 0.01 a step and gets 0.5 for the exit. Dying costs 10,
+more than anything a level can give, so no persona trades its life for
+points (Holmgård et al. 2018 give every persona a death penalty too). Each
+persona then moves one weight to one end of an axis:
+
+| Persona | Axis | Step | Monster | Treasure | Death | Exit |
+|---|---|---|---|---|---|---|
+| Shortcut Runner | hurry | −0.02 | | | −10 | 0.5 |
+| Coward | fight, avoiding end | −0.01 | −0.1 | | −10 | 0.5 |
+| Monster Killer | fight, seeking end | −0.01 | 1 | | −10 | 0.5 |
+| Treasure Hunter | treasure | −0.01 | | 1 | −10 | 0.5 |
+
+On its own, the hurry axis changes almost nothing, because a player who
+wants nothing else already takes the shortest way; the death weight alone
+changes nothing either. They change how much a persona pays for what it
+wants. Potions have no weight: they only help the other goals.
 
 All personas use the same agent (`Agents/Agent.cs`). It sees the whole map
 and the hero's stats, but not the damage rolled for a monster. It picks a
@@ -70,13 +81,15 @@ the way with the fewest monsters; the exit, by both ways), tries each on a
 copy of the game, walks on to the exit, and scores what happened with the
 persona's weights. The copy counts a monster's damage the way the persona
 assumes (`Persona.Risk`: the best case, the middle of the range or the worst
-case), never with the rolled number. When every way ends in death with that
-damage, the hero is cornered and counts the damage one step more hopefully,
-until some way can be survived with luck. `Persona.Depth` is how many
-targets it plans before the exit (1 or 2). It picks again when it reaches its
-target or takes anything on the way. It has no randomness of its own, so the
-same level and number always give the same game. `Agents.Play` plays one
-game and returns its `Playtrace`.
+case), never with the rolled number. The MiniDungeons personas assume the
+worst case, so they keep a margin of HP. When every way ends in death with
+that damage, the hero is cornered and counts the damage one step more
+hopefully, until some way can be survived with luck. `Persona.Depth` is how
+many targets it plans before the exit; the MiniDungeons personas plan two,
+so the monster killer can drink a potion before its next fights. It picks
+again when it reaches its target or takes anything on the way. It has no
+randomness of its own, so the same level and number always give the same
+game. `Agents.Play` plays one game and returns its `Playtrace`.
 
 ## Measuring the personas
 
@@ -85,6 +98,7 @@ game and returns its `Playtrace`.
 It makes the levels the way the tool does (300 by default, from level
 numbers 1000, 1097, 1194 and so on), lets every persona play each level once
 with the damage rolled like the game, and prints how often each persona won
-and died and what it took on average, with depth 1 and 2, with each damage
-the agents can assume, and for a few mixed weight lists. It also counts the
-levels where the runner and the coward walked the same path.
+and died and what it took on average: as the personas are defined, with
+depth 1, with the other damages the agents can assume, without a death
+weight, and for a mixed weight list. It also counts the levels where the
+runner and the coward walked the same path.
