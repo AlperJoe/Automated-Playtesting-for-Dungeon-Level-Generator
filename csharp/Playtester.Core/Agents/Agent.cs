@@ -25,9 +25,10 @@
 // the better of the two ways, and scores what happened with the persona's
 // weights. With Depth 2 it can also go to a second target before the win.
 // It takes the candidate with the highest score. When two candidates score
-// the same, its goal does not care which, so it takes the one that leaves the
-// hero more HP (no player takes damage for nothing), and then the one listed
-// first. Holmgård et al. trained a network to choose between the strategies.
+// the same, its goal does not care which, so it takes the one where the hero
+// loses less HP (no player takes damage for nothing, and a potion drunk later
+// does not undo the damage), then the one that leaves the hero more HP, and
+// then the one listed first. Holmgård et al. trained a network to choose between the strategies.
 // This agent needs no training, because trying each one on a copy turns the
 // weights into a choice directly.
 //
@@ -151,20 +152,25 @@ namespace Playtester.Core
 
         // ── Choosing a target ───────────────────────────────────────────────
 
-        // A plan's score, whether the plan ends in the hero's death, and the
-        // hero's HP at its end (the stat the lose condition watches).
+        // A plan's score, whether the plan ends in the hero's death, the HP
+        // the hero loses on the way (potions do not count against it), and
+        // the hero's HP at its end (the stat the lose condition watches).
         struct Outcome
         {
             public double Score;
             public bool Dies;
+            public int Lost;
             public int Hp;
         }
 
-        // A higher score wins; on the same score, more HP left wins.
+        // A higher score wins; on the same score, less HP lost wins, and then
+        // more HP left.
         static bool Better(Outcome a, Outcome b)
         {
             if (a.Score > b.Score + Tie) return true;
-            return a.Score >= b.Score - Tie && a.Hp > b.Hp;
+            if (a.Score < b.Score - Tie) return false;
+            if (a.Lost != b.Lost) return a.Lost < b.Lost;
+            return a.Hp > b.Hp;
         }
 
         // Tries every candidate with the persona's damage and takes the one
@@ -211,7 +217,7 @@ namespace Playtester.Core
             Outcome o = Walk(level, s, way, settings);
             if (s.Result != PlayResult.Playing) return o;
             Outcome next = Follow(level, s, depth - 1, settings);
-            return new Outcome { Score = o.Score + next.Score, Dies = next.Dies, Hp = next.Hp };
+            return new Outcome { Score = o.Score + next.Score, Dies = next.Dies, Lost = o.Lost + next.Lost, Hp = next.Hp };
         }
 
         // The best that can follow from `s`: the way to the win, or, with
@@ -237,19 +243,23 @@ namespace Playtester.Core
         Outcome Walk(Level level, PlayState s, List<int> way, PlaySettings settings)
         {
             double score = 0;
+            int lost = 0;
             foreach (int cell in way)
             {
                 Dir? d = DirTo(level, s.Hero, cell);
                 if (d == null) break;
                 int thing = level.Thing[cell];
                 bool there = thing >= 0 && !s.Removed[cell];
+                int hpBefore = HpOf(s);
                 Rules.Step(Game, level, s, d.Value, settings);
+                if (HpOf(s) < hpBefore) lost += hpBefore - HpOf(s);
                 score += Persona.Step;
                 if (there && s.Removed[cell]) score += takeWeight[thing];
-                if (s.Result == PlayResult.Lost) return new Outcome { Score = score + Persona.Death, Dies = true, Hp = HpOf(s) };
-                if (s.Result == PlayResult.Won) return new Outcome { Score = score + Persona.Win, Hp = HpOf(s) };
+                if (s.Result == PlayResult.Lost)
+                    return new Outcome { Score = score + Persona.Death, Dies = true, Lost = lost, Hp = HpOf(s) };
+                if (s.Result == PlayResult.Won) return new Outcome { Score = score + Persona.Win, Lost = lost, Hp = HpOf(s) };
             }
-            return new Outcome { Score = score, Hp = HpOf(s) };
+            return new Outcome { Score = score, Lost = lost, Hp = HpOf(s) };
         }
 
         // The stat the lose condition watches (HP), or 0 when there is none.

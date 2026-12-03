@@ -81,7 +81,9 @@ the way with the fewest monsters; the exit, by both ways), tries each on a
 copy of the game, walks on to the exit, and scores what happened with the
 persona's weights. The copy counts a monster's damage the way the persona
 assumes (`Persona.Risk`: the best case, the middle of the range or the worst
-case), never with the rolled number. The MiniDungeons personas assume the
+case), never with the rolled number. When two plans score the same, it
+takes the one where the hero loses less HP (a potion drunk later does not
+undo the damage), and then the one that leaves more HP. The MiniDungeons personas assume the
 worst case, so they keep a margin of HP. When every way ends in death with
 that damage, the hero is cornered and counts the damage one step more
 hopefully, until some way can be survived with luck. `Persona.Depth` is how
