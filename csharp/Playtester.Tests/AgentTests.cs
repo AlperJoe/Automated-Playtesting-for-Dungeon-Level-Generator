@@ -143,7 +143,7 @@ namespace Playtester.Tests
             CheckEq(PlayAs(game, around, "runner").TakenOf(game, "monster"), 1, "the runner walks through it");
 
             // Two ways of the same length, one past a monster. Every persona's
-            // goal scores them the same, so it takes the one that leaves more HP.
+            // goal scores them the same, so it takes the one that costs no HP.
             Level twin = LevelFile.Parse(game, "..m..\nE#.#X\n.....\n").Level;
             foreach (string id in new[] { "runner", "coward", "hunter" })
             {
@@ -152,6 +152,14 @@ namespace Playtester.Tests
                 CheckEq(t.Steps, 6, id + ": the same length");
             }
             CheckEq(PlayAs(game, twin, "killer").TakenOf(game, "monster"), 1, "the killer takes the way with the monster");
+
+            // The same, with a potion behind the monster: after the fight the
+            // potion heals the hero back to 40, so both ways end with 40 HP.
+            // The fight still cost HP, so the agent takes the way without it.
+            Level healed = LevelFile.Parse(game, "..mp.\nE#.#X\n.....\n").Level;
+            foreach (string id in new[] { "runner", "coward", "hunter" })
+                CheckEq(PlayAs(game, healed, id).TakenOf(game, "monster"), 0,
+                        id + " does not fight when a potion would heal the damage");
 
             // Depth: 8 HP, a monster of 9 in front of a treasure, a potion one
             // step away and the exit one step away. With depth 1 the hunter sees
