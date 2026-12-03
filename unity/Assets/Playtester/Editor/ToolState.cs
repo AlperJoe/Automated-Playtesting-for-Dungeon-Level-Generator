@@ -12,6 +12,9 @@
 // The screen has two pages on the right (choose the expedition, then the
 // level) and two tabs on the left (the game's elements, and the Scout's
 // report on the level).
+//
+// The agents: each of the game's personas plays the level on the map once,
+// with the level's dice, when the level page first asks (AgentGames).
 
 using System;
 using System.Collections.Generic;
@@ -111,6 +114,36 @@ namespace Playtester.Editor
             Run = null;
             ScoutSolve = null;
             Measured.Clear();
+            agentGames.Clear();
+            agentsLevel = null;
+        }
+
+        // ── The agents ──────────────────────────────────────────────────────
+
+        Level agentsLevel;
+        ulong agentsSeed;
+        readonly List<Playtrace> agentGames = new List<Playtrace>();
+
+        // Each persona's game on the level on the map (in Roguelite, the
+        // floor on the map, from full HP), in the order of the game's
+        // personas. Played when first asked for and kept until the level
+        // changes. Empty when there is no level.
+        public List<Playtrace> AgentGames()
+        {
+            if (Report.Level.Empty)
+            {
+                agentGames.Clear();
+                agentsLevel = null;
+                return agentGames;
+            }
+            if (agentsLevel == Report.Level && agentsSeed == Report.Seed && agentGames.Count == Game.Personas.Count)
+                return agentGames;
+            agentGames.Clear();
+            foreach (Persona p in Game.Personas)
+                agentGames.Add(Agents.Play(Game, Report.Level, Report.Seed, p));
+            agentsLevel = Report.Level;
+            agentsSeed = Report.Seed;
+            return agentGames;
         }
 
         // Every value of the current game back to the programmer's.

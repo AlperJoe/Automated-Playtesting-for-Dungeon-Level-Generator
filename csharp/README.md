@@ -44,3 +44,47 @@ limit. It also gives the find rate of each option of a choice (Monster
 cases). Check ids after `--calibrate` (for example `distance`) measure only
 those rules. The numbers are copied into the game definition by hand, so run
 it again after a change to the generator script.
+
+## The agents
+
+An agent plays a level in the designer's place, with the same rules. It plays
+as a persona. A persona is a weight list in the game definition
+(`Definition/Persona.cs`): how much it values a step, taking each kind of
+thing (killing a monster, picking up a treasure), dying and winning. A
+game's score for the persona is the count of each event times its weight,
+added up. MiniDungeons has four personas with the weights of Holmgård et al.
+(2014), "Evolving Personas for Player Decision Modeling":
+
+| Persona | Step | Monster | Treasure | Death | Exit |
+|---|---|---|---|---|---|
+| Shortcut Runner | −0.02 | | | | 0.5 |
+| Coward | −0.01 | | | −1 | 0.5 |
+| Monster Killer | −0.01 | 1 | | | 0.5 |
+| Treasure Hunter | −0.01 | | 1 | | 0.5 |
+
+All personas use the same agent (`Agents/Agent.cs`). It sees the whole map
+and the hero's stats, but not the damage rolled for a monster. It picks a
+target from the seven strategies of Holmgård et al. (the nearest monster;
+the nearest treasure and the nearest potion, each by the shortest way and by
+the way with the fewest monsters; the exit, by both ways), tries each on a
+copy of the game, walks on to the exit, and scores what happened with the
+persona's weights. The copy counts a monster's damage the way the persona
+assumes (`Persona.Risk`: the best case, the middle of the range or the worst
+case), never with the rolled number. When every way ends in death with that
+damage, the hero is cornered and counts the damage one step more hopefully,
+until some way can be survived with luck. `Persona.Depth` is how many
+targets it plans before the exit (1 or 2). It picks again when it reaches its
+target or takes anything on the way. It has no randomness of its own, so the
+same level and number always give the same game. `Agents.Play` plays one
+game and returns its `Playtrace`.
+
+## Measuring the personas
+
+    LS_BRIDGE_DIR=build dotnet run --project csharp/Playtester.Tests -- --personas [levels] [first number]
+
+It makes the levels the way the tool does (300 by default, from level
+numbers 1000, 1097, 1194 and so on), lets every persona play each level once
+with the damage rolled like the game, and prints how often each persona won
+and died and what it took on average, with depth 1 and 2, with each damage
+the agents can assume, and for a few mixed weight lists. It also counts the
+levels where the runner and the coward walked the same path.

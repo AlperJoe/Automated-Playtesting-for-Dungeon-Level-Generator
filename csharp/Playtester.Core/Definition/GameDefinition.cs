@@ -27,7 +27,10 @@ namespace Playtester.Core
         public Goal Goal = new Goal();
         public Generator Generator = new Generator();
 
-        public string LevelDir = "";                            // ready-made level files, relative to the levels folder
+        // The kinds of player an agent can play as (Persona.cs).
+        public List<Persona> Personas = new List<Persona>();
+
+        public string LevelDir = "";                          // ready-made level files, relative to the levels folder
         public List<string> LevelFiles = new List<string>();
 
         // ── Lookups. They return -1 or null when nothing matches. ───────────
@@ -86,6 +89,13 @@ namespace Playtester.Core
             return null;
         }
 
+        public Persona FindPersona(string id)
+        {
+            foreach (var p in Personas)
+                if (p.Id == id) return p;
+            return null;
+        }
+
         public Param CheckSetting(string checkId, string paramId)
         {
             foreach (var c in Goal.Checks)
@@ -106,6 +116,8 @@ namespace Playtester.Core
             foreach (var s in Stats) g.Stats.Add(s.Clone());
             g.Goal = Goal.Clone();
             g.Generator = Generator.Clone();
+            g.Personas = new List<Persona>();
+            foreach (var p in Personas) g.Personas.Add(p.Clone());
             g.LevelFiles = new List<string>(LevelFiles);
             g.PartLines = new Dictionary<Category, string>(PartLines);
             return g;

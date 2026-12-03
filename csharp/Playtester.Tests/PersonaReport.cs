@@ -1,0 +1,170 @@
+// Measures the personas on generated MiniDungeons levels
+// (Playtester.Tests --personas [levels] [first number]).
+//
+// It makes the levels the way the tool does (the generation loop, from level
+// numbers first, first + 97, first + 2 * 97, ...), lets every persona play
+// each level once, with the damage rolled like the real game, and prints for
+// each persona how often it won and died and what it took on average. It
+// does this with depth 1 and depth 2, and with each damage the agents can
+// assume, and counts the levels where two personas walked the same path.
+// The tests use Measure to check that each persona does most of what it
+// values.
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using Playtester.Core;
+using Playtester.Core.Games;
+
+namespace Playtester.Tests
+{
+    static class PersonaReport
+    {
+        const ulong Step = 97;
+
+        public class Row
+        {
+            public string Name = "";
+            public int Games, Won, Died, Stuck;
+            public double Treasures, Kills, Potions, Steps;   // averages over all games
+            public double HpLeft;                            // average over the won games
+            public double Ms;                                // time per game
+        }
+
+        public static List<(Level Level, ulong Seed)> Levels(GameDefinition game, ILevelSource source, ulong first, int count)
+        {
+            var levels = new List<(Level, ulong)>();
+            for (int i = 0; i < count; ++i)
+            {
+                GenerationReport r = GenerationLoop.GenerateUntilPass(game, source, first + (ulong)i * Step);
+                if (r.Passed) levels.Add((r.Level, r.Seed));
+            }
+            return levels;
+        }
+
+        public static Row Play(GameDefinition game, List<(Level Level, ulong Seed)> levels, Persona p)
+        {
+            var row = new Row { Name = p.Name };
+            int hp = game.StatIndex("hp");
+            var clock = Stopwatch.StartNew();
+            foreach (var (level, seed) in levels)
+            {
+                Playtrace t = Agents.Play(game, level, seed, p);
+                ++row.Games;
+                if (t.Result == PlayResult.Won)
+                {
+                    ++row.Won;
+                    row.HpLeft += t.Stats[hp];
+                }
+                else if (t.Result == PlayResult.Lost) ++row.Died;
+                if (t.Stuck) ++row.Stuck;
+                row.Treasures += t.TakenOf(game, "treasure");
+                row.Kills += t.TakenOf(game, "monster");
+                row.Potions += t.TakenOf(game, "potion");
+                row.Steps += t.Steps;
+            }
+            row.Ms = row.Games > 0 ? clock.Elapsed.TotalMilliseconds / row.Games : 0;
+            if (row.Games > 0)
+            {
+                row.Treasures /= row.Games;
+                row.Kills /= row.Games;
+                row.Potions /= row.Games;
+                row.Steps /= row.Games;
+            }
+            if (row.Won > 0) row.HpLeft /= row.Won;
+            return row;
+        }
+
+        // Every persona of the game on `count` levels, with the given depth.
+        public static Dictionary<string, Row> Measure(GameDefinition game, ILevelSource source, ulong first, int count,
+                                                      int depth)
+        {
+            var levels = Levels(game, source, first, count);
+            var rows = new Dictionary<string, Row>();
+            foreach (Persona p0 in game.Personas)
+            {
+                Persona p = p0.Clone();
+                p.Depth = depth;
+                rows[p.Id] = Play(game, levels, p);
+            }
+            return rows;
+        }
+
+        public static void Run(string scriptDir, int count, ulong first)
+        {
+            GameDefinition game = MiniDungeons.Create();
+            using (var gen = new GeneratorSource())
+            {
+                if (!gen.Load(Path.Combine(scriptDir, game.Generator.Script)))
+                {
+                    Console.WriteLine("The script did not load: " + gen.Error);
+                    return;
+                }
+                var levels = Levels(game, gen, first, count);
+                Console.WriteLine(levels.Count + " generated levels, numbers " + first + " + i * " + Step +
+                                  ". Each persona plays each level once, with the damage rolled like the game.");
+
+                foreach (int depth in new[] { 1, 2 })
+                {
+                    Console.WriteLine();
+                    Console.WriteLine("Depth " + depth + ", middle damage assumed (Fair fight, 9):");
+                    Header("persona");
+                    foreach (Persona p0 in game.Personas)
+                    {
+                        Persona p = p0.Clone();
+                        p.Depth = depth;
+                        Print(p.Name, Play(game, levels, p));
+                    }
+                }
+
+                Console.WriteLine();
+                Console.WriteLine("Depth 1, each damage the agent can assume:");
+                Header("persona / damage");
+                foreach (Persona p0 in game.Personas)
+                    foreach (RandomMode risk in new[] { RandomMode.BestCase, RandomMode.Fixed, RandomMode.WorstCase })
+                    {
+                        Persona p = p0.Clone();
+                        p.Risk = risk;
+                        Print(p.Name + " / " + RiskName(risk), Play(game, levels, p));
+                    }
+
+                Console.WriteLine();
+                Console.WriteLine("Mixed weight lists, depth 1, Fair fight:");
+                Header("weights");
+                foreach (double death in new[] { -0.5, -1.0 })
+                {
+                    Persona k = game.FindPersona("killer").Clone();
+                    k.Death = death;
+                    Print("killer, death " + death, Play(game, levels, k));
+                }
+                Persona both = game.FindPersona("killer").Clone();
+                both.Takes = new List<ObjectWeight> { new ObjectWeight("monster", 0.5), new ObjectWeight("treasure", 0.5) };
+                Print("monster 0.5, treasure 0.5", Play(game, levels, both));
+
+                Console.WriteLine();
+                Persona runner = game.FindPersona("runner"), coward = game.FindPersona("coward");
+                int same = levels.Count(l => Agents.Play(game, l.Level, l.Seed, runner).Path
+                                             .SequenceEqual(Agents.Play(game, l.Level, l.Seed, coward).Path));
+                Console.WriteLine("The runner and the coward walk the same path in " + same + " of " + levels.Count + " levels.");
+            }
+        }
+
+        static string RiskName(RandomMode m) =>
+            m == RandomMode.BestCase ? "Fortune" : m == RandomMode.WorstCase ? "Doom" : "Fair fight";
+
+        static void Header(string first)
+        {
+            Console.WriteLine(first.PadRight(28) + "  won  died  treasures  kills  potions  steps  HP left  ms/game");
+        }
+
+        static void Print(string name, Row r)
+        {
+            Console.WriteLine(name.PadRight(28) + r.Won.ToString().PadLeft(5) + r.Died.ToString().PadLeft(6) +
+                              r.Treasures.ToString("F2").PadLeft(11) + r.Kills.ToString("F2").PadLeft(7) +
+                              r.Potions.ToString("F2").PadLeft(9) + r.Steps.ToString("F1").PadLeft(7) +
+                              r.HpLeft.ToString("F1").PadLeft(9) + r.Ms.ToString("F2").PadLeft(9));
+        }
+    }
+}

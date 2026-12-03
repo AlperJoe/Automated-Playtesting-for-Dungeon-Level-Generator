@@ -354,6 +354,41 @@ namespace Playtester.Core.Games
 
             g.Goal.Checks = new List<Check> { connectivity, distance, threats, survival, cases, testGoals };
 
+            // ── Personas ────────────────────────────────────────────────────
+            // The weights of Holmgård et al. (2014), Table I (the evolved
+            // personas): every persona gets 0.5 for the exit and loses 0.01 a
+            // step, the runner 0.02. The coward is their Survivalist. Potions
+            // have no weight: they only help the other goals. All four assume
+            // the middle damage (9) for monsters they have not fought, so
+            // they differ only in their weights.
+            g.Personas = new List<Persona>
+            {
+                new Persona
+                {
+                    Id = "runner", Name = "Shortcut Runner",
+                    Description = "Wants the exit in as few steps as possible.",
+                    Step = -0.02, Win = 0.5,
+                },
+                new Persona
+                {
+                    Id = "coward", Name = "Coward",
+                    Description = "Wants to reach the exit alive. Dying costs it the most.",
+                    Step = -0.01, Death = -1, Win = 0.5,
+                },
+                new Persona
+                {
+                    Id = "killer", Name = "Monster Killer",
+                    Description = "Wants to kill monsters.",
+                    Step = -0.01, Win = 0.5, Takes = { new ObjectWeight("monster", 1) },
+                },
+                new Persona
+                {
+                    Id = "hunter", Name = "Treasure Hunter",
+                    Description = "Wants treasure.",
+                    Step = -0.01, Win = 0.5, Takes = { new ObjectWeight("treasure", 1) },
+                },
+            };
+
             // ── Generator and level files ───────────────────────────────────
             g.Generator.Script = "minidungeons.lvs";
             g.Generator.TryLimit = Number("tries", "Tries", 50, 1, 500,

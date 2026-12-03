@@ -3,6 +3,8 @@
 // code, so the two versions are known to behave the same.
 //
 //   dotnet run --project csharp/Playtester.Tests [repo folder]
+//   dotnet run --project csharp/Playtester.Tests -- --personas [levels] [first number]
+//     measures the personas on generated levels instead (PersonaReport.cs).
 //
 // The repo folder is found by itself when the tests run inside the repo.
 // Tests that need the native LevelScript bridge are skipped when it cannot be
@@ -22,7 +24,7 @@ using Playtester.Core.Games;
 
 namespace Playtester.Tests
 {
-    public static class Program
+    public static partial class Program
     {
         static int failures;
         static string root = "";
@@ -1213,6 +1215,25 @@ namespace Playtester.Tests
 
         public static int Main(string[] args)
         {
+            // --personas [levels] [first number] measures the personas on
+            // generated levels instead of running the tests (PersonaReport.cs).
+            int personas = Array.IndexOf(args, "--personas");
+            if (personas >= 0)
+            {
+                string[] rest = args.Skip(personas + 1).ToArray();
+                root = FindRoot(args.Take(personas).ToArray());
+                SetupBridgeSearch();
+                if (!GeneratorSource.BridgeAvailable(out string missing))
+                {
+                    Console.WriteLine(missing);
+                    return 1;
+                }
+                int count = rest.Length > 0 && int.TryParse(rest[0], out int c) ? c : 300;
+                ulong first = rest.Length > 1 && ulong.TryParse(rest[1], out ulong f) ? f : 1000;
+                PersonaReport.Run(ScriptDir, count, first);
+                return 0;
+            }
+
             // --calibrate [check ids] measures the limits of the designer's
             // rules instead of running the tests (Calibrate.cs).
             int flag = Array.IndexOf(args, "--calibrate");
@@ -1258,6 +1279,11 @@ namespace Playtester.Tests
             TestIcons();
             TestFlavorLines();
             TestPlayRun();
+            TestPersonas();
+            TestAgentChoices();
+            TestAgentsDoNotSeeDamage();
+            TestAgentsOnPaperLevels();
+            TestPersonasPlayAsIntended();
 
             if (failures == 0)
             {

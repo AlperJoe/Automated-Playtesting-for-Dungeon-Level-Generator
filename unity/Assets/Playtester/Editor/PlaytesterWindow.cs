@@ -575,6 +575,16 @@ namespace Playtester.Editor
             ShowScreen();
         }
 
+        // A click on an agent: the agent plays the level on the map inside
+        // this window (in Roguelite, the floor on the map), step by step.
+        public void WatchAgent(Persona persona)
+        {
+            if (EditorApplication.isPlaying || State == null || !State.HasLevel || persona == null) return;
+            var play = new PlayRun(State.Game, new[] { State.Report.Level }, new[] { State.Report.Seed }, false);
+            game = new GameScreen(this, play, new Agent(State.Game, persona));
+            ShowScreen();
+        }
+
         // Esc, QUIT or DONE: the level page comes back.
         public void LeaveGame()
         {
