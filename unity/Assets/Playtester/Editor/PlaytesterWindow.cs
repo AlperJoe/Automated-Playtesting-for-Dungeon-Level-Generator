@@ -59,7 +59,21 @@ namespace Playtester.Editor
         const string StylePath = "Assets/Playtester/Editor/Vanguard.uss";
 
         static readonly Vector2 FullMinSize = new Vector2(1180, 740);
-        static readonly Vector2 PlayingSize = new Vector2(300, 170);   // small, so the game stays in view
+        static readonly Vector2 PlayingSize = new Vector2(380, 260);
+
+        // A Vanguard in a window of its own closes while the game runs and
+        // comes back after it. What it showed waits here in the meantime.
+        const string ReopenKey = "Vanguard.ReopenView";
+
+        [System.Serializable]
+        class ViewState
+        {
+            public long seed;
+            public int tab, page, openCategory, mode, runLevel, scoutMode, member, gameIndex;
+            public List<string> openObjects = new List<string>();
+            public string designerValues = "";
+            public bool onStartScreen;
+        }
 
         // How long a poster takes to rise before the level page appears, in
         // milliseconds. Vanguard.uss uses the same time for the rise, and the
@@ -87,7 +101,8 @@ namespace Playtester.Editor
         public Binder PanelBinder { get; } = new Binder();   // the controls in the left panel
         public Binder PageBinder { get; } = new Binder();    // the controls on the right page
 
-        VisualElement start, tool, playing, gameRoot, left, right;
+        VisualElement start, tool, playing, gameRoot, almanacRoot, left, right;
+        bool almanacOpen;           // the almanac is on screen (AlmanacScreen)
         MapView map;                // on the level page, else null
         GameScreen game;            // the game inside the window, while it runs; not kept over a reload
         bool refreshQueued;
@@ -141,6 +156,13 @@ namespace Playtester.Editor
             // While it is shrunk for Play, it keeps the small size.
             minSize = EditorApplication.isPlaying && shrunkForPlay ? PlayingSize : FullMinSize;
             titleContent = new GUIContent("Vanguard");
+            // Back after a game that it closed for: the same level and view.
+            string saved = SessionState.GetString(ReopenKey, "");
+            if (saved.Length > 0 && !EditorApplication.isPlaying)
+            {
+                SessionState.EraseString(ReopenKey);
+                Restore(JsonUtility.FromJson<ViewState>(saved));
+            }
 
             State?.Dispose();
             State = new ToolState
@@ -187,6 +209,10 @@ namespace Playtester.Editor
             gameRoot = new VisualElement();
             gameRoot.AddToClassList("vg-ingame");
             root.Add(gameRoot);
+
+            almanacRoot = new VisualElement();
+            almanacRoot.AddToClassList("vg-alm");
+            root.Add(almanacRoot);
 
             // Reload the script when its file changes, so edits show up at once.
             // A script error appears on the level page, so the screen is built again.
@@ -244,7 +270,20 @@ namespace Playtester.Editor
                 // Unity's own Play button during the window's game: the game
                 // here ends, and the level goes to the Game view.
                 CloseGame();
+                almanacOpen = false;
                 SaveViewState();
+                if (!InMainWindow())
+                {
+                    // In a window of its own, Vanguard would cover the game,
+                    // and Unity cannot always make that window smaller. So it
+                    // closes for the game and comes back after it with the same
+                    // view (PlayLayout); the small STOP window stands in for it.
+                    WriteSession();
+                    SessionState.SetString(ReopenKey, JsonUtility.ToJson(CurrentView()));
+                    PlayLayout.Begin(false, true);
+                    Close();
+                    return;
+                }
                 bool isDocked = docked;
                 // Unity needs its normal layout to show the Game view, so a
                 // maximized Vanguard gives the other windows back first.
@@ -253,8 +292,6 @@ namespace Playtester.Editor
                 // cannot, and the full Game view covers it, so PlayLayout
                 // opens a separate STOP window for it.
                 shrunkForPlay = !isDocked;
-                // Shrink now, not after the reload that starts Play mode, so a
-                // full-size STOP never covers the game while it loads.
                 if (shrunkForPlay) Shrink();
                 WriteSession();
                 PlayLayout.Begin(isDocked);
@@ -295,6 +332,53 @@ namespace Playtester.Editor
             }
         }
 
+        // True when Vanguard is a tab in Unity's main window, not in a window
+        // of its own. Unity keeps this in internal classes, so it is read by
+        // name; when that fails, Vanguard counts as a window of its own.
+        bool InMainWindow()
+        {
+            try
+            {
+                const System.Reflection.BindingFlags any = System.Reflection.BindingFlags.Instance |
+                    System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+                object host = typeof(EditorWindow).GetField("m_Parent", any)?.GetValue(this);
+                object container = host?.GetType().GetProperty("window", any)?.GetValue(host);
+                object showMode = container?.GetType().GetProperty("showMode", any)?.GetValue(container);
+                return showMode != null && showMode.ToString() == "MainWindow";
+            }
+            catch (System.Exception)
+            {
+                return false;
+            }
+        }
+
+        ViewState CurrentView()
+        {
+            return new ViewState
+            {
+                seed = seed, tab = tab, page = page, openCategory = openCategory, mode = mode, runLevel = runLevel,
+                scoutMode = scoutMode, member = member, gameIndex = gameIndex,
+                openObjects = new List<string>(openObjects), designerValues = designerValues, onStartScreen = onStartScreen,
+            };
+        }
+
+        void Restore(ViewState v)
+        {
+            if (v == null) return;
+            seed = v.seed;
+            tab = v.tab;
+            page = v.page;
+            openCategory = v.openCategory;
+            mode = v.mode;
+            runLevel = v.runLevel;
+            scoutMode = v.scoutMode;
+            member = v.member;
+            gameIndex = v.gameIndex;
+            openObjects = v.openObjects ?? new List<string>();
+            designerValues = v.designerValues ?? "";
+            onStartScreen = v.onStartScreen;
+        }
+
         // A small window at the top right of Unity, out of the game's way.
         void Shrink()
         {
@@ -326,14 +410,16 @@ namespace Playtester.Editor
             if (playing == null) return;   // not built yet; CreateGUI shows the screen when it is
             bool gameRuns = EditorApplication.isPlaying;
             bool playsHere = !gameRuns && game != null;
-            bool other = gameRuns || playsHere;
+            bool reading = !gameRuns && !playsHere && almanacOpen && !onStartScreen;
+            bool other = gameRuns || playsHere || reading;
             playing.style.display = gameRuns ? DisplayStyle.Flex : DisplayStyle.None;
             gameRoot.style.display = playsHere ? DisplayStyle.Flex : DisplayStyle.None;
+            almanacRoot.style.display = reading ? DisplayStyle.Flex : DisplayStyle.None;
             start.style.display = !other && onStartScreen ? DisplayStyle.Flex : DisplayStyle.None;
             tool.style.display = !other && !onStartScreen ? DisplayStyle.Flex : DisplayStyle.None;
 
             // Another screen than before comes in softly.
-            int screen = gameRuns ? 2 : playsHere ? 3 : onStartScreen ? 0 : 1;
+            int screen = gameRuns ? 2 : playsHere ? 3 : reading ? 4 : onStartScreen ? 0 : 1;
             bool screenEnters = screen != shownScreen;
             shownScreen = screen;
 
@@ -341,6 +427,17 @@ namespace Playtester.Editor
             {
                 Theme.ApplyFonts(rootVisualElement, playing);
                 if (screenEnters) Widgets.EnterSoftly(playing);
+                return;
+            }
+            if (reading)
+            {
+                if (screenEnters)
+                {
+                    AlmanacScreen.Build(this, almanacRoot);
+                    Theme.ApplyFonts(rootVisualElement, almanacRoot);
+                    Widgets.EnterSoftly(almanacRoot);
+                }
+                rootVisualElement.Focus();   // Esc goes back
                 return;
             }
             if (playsHere)
@@ -377,6 +474,7 @@ namespace Playtester.Editor
 
         public void ShowStart()
         {
+            almanacOpen = false;
             onStartScreen = true;
             ShowScreen();
         }
@@ -618,6 +716,22 @@ namespace Playtester.Editor
             ShowScreen();
         }
 
+        // The book on the expedition page: the almanac fills the window.
+        public void OpenAlmanac()
+        {
+            if (EditorApplication.isPlaying || game != null) return;
+            almanacOpen = true;
+            ShowScreen();
+        }
+
+        // BACK or Esc on the almanac: the tool comes back.
+        public void CloseAlmanac()
+        {
+            if (!almanacOpen) return;
+            almanacOpen = false;
+            ShowScreen();
+        }
+
         // Esc, QUIT or DONE: the level page comes back.
         public void LeaveGame()
         {
@@ -833,6 +947,15 @@ namespace Playtester.Editor
             if (game != null && !EditorApplication.isPlaying)
             {
                 if (game.KeyDown(e.keyCode)) e.StopPropagation();
+                return;
+            }
+            if (almanacOpen && !EditorApplication.isPlaying)
+            {
+                if (e.keyCode == KeyCode.Escape)
+                {
+                    e.StopPropagation();
+                    CloseAlmanac();
+                }
                 return;
             }
             if (State == null || onStartScreen || InTextField(e.target as VisualElement)) return;

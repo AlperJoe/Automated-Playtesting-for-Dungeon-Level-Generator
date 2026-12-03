@@ -270,8 +270,8 @@ namespace Playtester.Editor
                 word = state.Run.Survivable ? "SURVIVED" : "DIED";
             if (word.Length > 0)
             {
-                var stamp = Theme.Text(word, "vg-stencil", "vg-badge");
-                if (word != "SURVIVED") stamp.AddToClassList("vg-badge--died");
+                var stamp = Theme.Text(word, "vg-stencil", "vg-photo-stamp");
+                if (word != "SURVIVED") stamp.AddToClassList("vg-photo-stamp--died");
                 // The stamp lands only when the verdict or the member is new.
                 // The report is built again after every value change, and a
                 // stamp that kept landing would be noise.
