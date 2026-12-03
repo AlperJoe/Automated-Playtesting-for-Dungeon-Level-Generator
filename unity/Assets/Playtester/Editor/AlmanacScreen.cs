@@ -20,6 +20,9 @@ namespace Playtester.Editor
 {
     public static class AlmanacScreen
     {
+        // A decision and its reason. Each can have several paragraphs, split
+        // by an empty line; the first paragraph of the decision is its
+        // headline. A paragraph "[strategies]" or "[depth]" is a table.
         class Decision
         {
             public string Id, Text, Why;
@@ -47,8 +50,8 @@ namespace Playtester.Editor
                 {
                     new Decision("1.1", "Use MiniDungeons as the test game.",
                         "I wanted common ground with earlier research. The task was simple, but I still checked the published work, and every article I checked used MiniDungeons."),
-                    new Decision("1.2", "Add a solver that checks whether monsters and items block the way to the exit.",
-                        "Bojan's generator always makes a way to the exit, but monsters and items can still block it. The solver checks this, so the tool follows the game's mechanics."),
+                    new Decision("1.2", "Add a solver that checks whether a level can be completed alive.",
+                        "The generator guarantees a path to the exit, but having a path does not mean the player can survive it. The solver checks whether the player can reach the exit under the game's rules."),
                     new Decision("1.3", "Keep the game's rules, and let the solver count damage in four ways: random, best case (5), average case (9) and worst case (14).",
                         "The tool is made for MiniDungeons, so I kept its rules. Damage is random, so one roll shows only one possible game. The four ways show how much a level depends on luck."),
                 },
@@ -99,10 +102,25 @@ namespace Playtester.Editor
                 Motivation = "Turn the weights into moves without training, fast enough to test many levels.",
                 Decisions = new[]
                 {
-                    new Decision("5.1", "The agent picks its next target by trying the seven strategies of Holmgård et al. (2014) on a copy of the game, and it scores each result with its weights.",
-                        "The seven strategies are the nearest monster, and the nearest treasure, potion and exit, each by the shortest way and by the way with the fewest monsters. Holmgård et al. (2014) turned the weights into play by training, and I do not train agents. Trying each strategy on a copy turns the weights into a choice directly, in a few milliseconds per game. A choice is needed in most levels, because 61% of the treasures in the generated levels are behind at least one monster."),
-                    new Decision("5.2", "Every persona plans two targets ahead.",
-                        "With one target ahead, the monster killer could not see \"a potion first, then more fights\". It killed 5.3 of 8 monsters and drank 2.2 of 4 potions. With two targets ahead, it kills 6.9 and drinks 3.7."),
+                    new Decision("5.1",
+                        "Before moving, the agent evaluates different targets in the dungeon. A target can be a monster, a treasure, a potion or the exit.\n\n" +
+                        "However, choosing a target is not enough. There can be different ways to reach the same target. For example, the shortest path to a treasure may pass through a monster, while a longer path may avoid it.\n\n" +
+                        "To consider these possibilities, the agent uses seven strategies:\n\n" +
+                        "[strategies]\n\n" +
+                        "The agent simulates each strategy on a copy of the current game without changing the real game. It then evaluates the predicted outcome using its persona weights.",
+                        "The same path can have a different value for each persona. Fighting a monster may be beneficial for the monster killer, but the runner may prefer to avoid spending extra steps.\n\n" +
+                        "This approach allows the same decision-making system to produce different play styles by changing the weights rather than creating a separate algorithm for each persona.\n\n" +
+                        "The seven strategies come from Holmgård et al. (2014). Instead of training agents, I evaluate the possible outcomes directly."),
+                    new Decision("5.2",
+                        "The agent evaluates sequences of two targets instead of evaluating each target in isolation.\n\n" +
+                        "For example, rather than only considering whether to collect a potion, the agent also considers what it could do after collecting that potion.",
+                        "An action may not be particularly valuable on its own, but it can make another action possible.\n\n" +
+                        "Consider a monster killer with 10 HP. There is a potion nearby and a monster that could deal 14 damage.\n\n" +
+                        "Fighting the monster immediately would be too dangerous. Collecting the potion restores 10 HP, but does not directly contribute to the monster killer's main goal of killing monsters.\n\n" +
+                        "By planning two targets ahead, the agent can evaluate collecting the potion and then fighting the monster as a single plan. It can recognise that collecting the potion helps it achieve its main goal.\n\n" +
+                        "This improvement was also visible in the test results:\n\n" +
+                        "[depth]\n\n" +
+                        "Planning two targets ahead allows the agent to consider not only the immediate value of an action, but also what that action makes possible."),
                     new Decision("5.3", "When two plans score the same, the agent takes the one that loses less HP.",
                         "The agent's goal does not care which plan it takes, and no player takes damage for nothing. Without this rule, the runner and the hunter sometimes took a way past a monster when a way of the same length had none."),
                 },
@@ -223,11 +241,98 @@ namespace Playtester.Editor
             var body = new VisualElement();
             body.AddToClassList("vg-alm__decision-body");
             body.Add(Theme.Text("DECISION", "vg-heavy", "vg-alm__label"));
-            body.Add(Theme.Text(d.Text, null, "vg-alm__decision-text"));
+            string[] text = d.Text.Split(new[] { "\n\n" }, System.StringSplitOptions.None);
+            body.Add(Theme.Text(text[0], null, "vg-alm__decision-text"));
+            for (int i = 1; i < text.Length; ++i) body.Add(Paragraph(text[i], "vg-alm__para"));
             body.Add(Theme.Text("WHY", "vg-heavy", "vg-alm__label", "vg-alm__label--brass", "vg-alm__label--why"));
-            body.Add(Theme.Text(d.Why, "vg-body", "vg-alm__why"));
+            string[] why = d.Why.Split(new[] { "\n\n" }, System.StringSplitOptions.None);
+            for (int i = 0; i < why.Length; ++i)
+            {
+                VisualElement p = Paragraph(why[i], "vg-alm__why");
+                if (i > 0) p.AddToClassList("vg-alm__why--next");
+                body.Add(p);
+            }
             row.Add(body);
             return row;
+        }
+
+        // A paragraph, or a table when it names one.
+        static VisualElement Paragraph(string text, string className)
+        {
+            if (text == "[strategies]")
+                return Table(new[] { "TARGET", "SHORTEST PATH", "PATH WITH THE FEWEST MONSTERS" }, new[]
+                {
+                    new[] { "Nearest monster", "yes", "no" },
+                    new[] { "Nearest treasure", "yes", "yes" },
+                    new[] { "Nearest potion", "yes", "yes" },
+                    new[] { "Exit", "yes", "yes" },
+                });
+            if (text == "[depth]")
+                return Table(new[] { "", "ONE TARGET AHEAD", "TWO TARGETS AHEAD" }, new[]
+                {
+                    new[] { "Average monsters killed (out of 8)", "5.3", "6.9" },
+                    new[] { "Average potions consumed (out of 4)", "2.2", "3.7" },
+                });
+            return Theme.Text(text, "vg-body", className);
+        }
+
+        // A small table: a header row, then rows. "yes" is a brass tick and
+        // "no" a dash.
+        static VisualElement Table(string[] head, string[][] rows)
+        {
+            var table = new VisualElement();
+            table.AddToClassList("vg-alm__table");
+            var top = Widgets.Row("vg-alm__table-row");
+            top.AddToClassList("vg-alm__table-row--head");
+            for (int c = 0; c < head.Length; ++c) top.Add(Cell(head[c], c, true));
+            table.Add(top);
+            foreach (string[] r in rows)
+            {
+                var row = Widgets.Row("vg-alm__table-row");
+                for (int c = 0; c < r.Length; ++c) row.Add(Cell(r[c], c, false));
+                table.Add(row);
+            }
+            return table;
+        }
+
+        static VisualElement Cell(string text, int column, bool head)
+        {
+            var cell = new VisualElement();
+            cell.AddToClassList("vg-alm__table-cell");
+            if (column == 0) cell.AddToClassList("vg-alm__table-cell--first");
+            if (!head && text == "yes") cell.Add(new TickGlyph(16f));
+            else if (!head && text == "no") cell.Add(Theme.Text("–", "vg-heavy", "vg-alm__table-dash"));
+            else cell.Add(Theme.Text(text, head ? "vg-heavy" : (column == 0 ? "vg-body" : "vg-stencil-bold"),
+                                     head ? "vg-alm__table-head" : column == 0 ? "vg-alm__table-text" : "vg-alm__table-number"));
+            return cell;
+        }
+
+        // A brass tick for a yes in a table.
+        class TickGlyph : VisualElement
+        {
+            public TickGlyph(float size)
+            {
+                style.width = size;
+                style.height = size;
+                style.flexShrink = 0;
+                pickingMode = PickingMode.Ignore;
+                generateVisualContent += ctx =>
+                {
+                    Rect r = contentRect;
+                    if (r.width <= 0 || r.height <= 0) return;
+                    Painter2D p = ctx.painter2D;
+                    float s = Mathf.Min(r.width, r.height);
+                    p.strokeColor = Theme.Brass;
+                    p.lineWidth = Mathf.Max(2f, s * 0.16f);
+                    p.lineCap = LineCap.Round;
+                    p.lineJoin = LineJoin.Round;
+                    p.BeginPath();
+                    p.MoveTo(new Vector2(r.x + s * 0.15f, r.y + s * 0.55f));
+                    p.LineTo(new Vector2(r.x + s * 0.40f, r.y + s * 0.80f));
+                    p.LineTo(new Vector2(r.x + s * 0.88f, r.y + s * 0.22f));
+                    p.Stroke();
+                };
+            }
         }
 
         // The score of a game, under decision 2.2.

@@ -181,6 +181,16 @@ h1, h2, h3 { margin: 0; text-wrap: balance; }
 .stop--r .faces { justify-content: flex-end; }
 .axes__note { font-size: 0.92rem; color: var(--ink-soft); max-width: var(--measure); }
 
+/* Small tables inside a decision */
+.table-wrap { overflow-x: auto; margin-block: 6px; }
+table.small { border-collapse: collapse; width: 100%; max-width: 560px; font-variant-numeric: tabular-nums; }
+table.small th, table.small td { padding: 8px 10px; border-bottom: 1px solid var(--rule); text-align: left; }
+table.small thead th { font-family: var(--f-head); font-weight: 700; font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-soft); border-bottom: 2px solid var(--ink); }
+table.small .mid { text-align: center; }
+table.small .num { text-align: right; }
+table.small .yes { color: var(--brass-text); font-weight: 700; }
+table.small .no { color: var(--ink-soft); }
+
 /* Sources */
 .sources ol { margin: 0; padding-left: 1.2em; display: grid; gap: 12px; max-width: var(--measure); }
 .sources li { color: var(--ink-soft); }
@@ -302,9 +312,9 @@ h1, h2, h3 { margin: 0; text-wrap: balance; }
       <div class="dec__id">1.2</div>
       <div class="dec__body">
         <span class="label">Decision</span>
-        <p class="dec__text">Add a solver that checks whether monsters and items block the way to the exit.</p>
+        <p class="dec__text">Add a solver that checks whether a level can be completed alive.</p>
         <span class="label why">Why</span>
-        <p>Bojan’s generator always makes a way to the exit, but monsters and items can still block it. The solver checks this, so the tool follows the game’s mechanics.</p>
+        <p>The generator guarantees a path to the exit, but having a path does not mean the player can survive it. The solver checks whether the player can reach the exit under the game’s rules.</p>
       </div>
     </article>
     <article class="dec" id="d1-3">
@@ -481,18 +491,45 @@ h1, h2, h3 { margin: 0; text-wrap: balance; }
       <div class="dec__id">5.1</div>
       <div class="dec__body">
         <span class="label">Decision</span>
-        <p class="dec__text">The agent picks its next target by trying the seven strategies of Holmgård et al. (2014) on a copy of the game, and it scores each result with its weights.</p>
+        <p class="dec__text">Before moving, the agent evaluates different targets in the dungeon. A target can be a monster, a treasure, a potion or the exit.</p>
+        <p>However, choosing a target is not enough. There can be different ways to reach the same target. For example, the shortest path to a treasure may pass through a monster, while a longer path may avoid it.</p>
+        <p>To consider these possibilities, the agent uses seven strategies:</p>
+        <div class="table-wrap"><table class="small">
+          <thead><tr><th scope="col">Target</th><th scope="col" class="mid">Shortest path</th><th scope="col" class="mid">Path with the fewest monsters</th></tr></thead>
+          <tbody>
+            <tr><td>Nearest monster</td><td class="mid yes">✓</td><td class="mid no">—</td></tr>
+            <tr><td>Nearest treasure</td><td class="mid yes">✓</td><td class="mid yes">✓</td></tr>
+            <tr><td>Nearest potion</td><td class="mid yes">✓</td><td class="mid yes">✓</td></tr>
+            <tr><td>Exit</td><td class="mid yes">✓</td><td class="mid yes">✓</td></tr>
+          </tbody>
+        </table></div>
+        <p>The agent simulates each strategy on a copy of the current game without changing the real game. It then evaluates the predicted outcome using its persona weights.</p>
         <span class="label why">Why</span>
-        <p>The seven strategies are the nearest monster, and the nearest treasure, potion and exit, each by the shortest way and by the way with the fewest monsters. Holmgård et al. (2014) turned the weights into play by training, and I do not train agents. Trying each strategy on a copy turns the weights into a choice directly, in a few milliseconds per game. A choice is needed in most levels, because 61% of the treasures in the generated levels are behind at least one monster.</p>
+        <p>The same path can have a different value for each persona. Fighting a monster may be beneficial for the monster killer, but the runner may prefer to avoid spending extra steps.</p>
+        <p>This approach allows the same decision-making system to produce different play styles by changing the weights rather than creating a separate algorithm for each persona.</p>
+        <p>The seven strategies come from Holmgård et al. (2014). Instead of training agents, I evaluate the possible outcomes directly.</p>
       </div>
     </article>
     <article class="dec" id="d5-2">
       <div class="dec__id">5.2</div>
       <div class="dec__body">
         <span class="label">Decision</span>
-        <p class="dec__text">Every persona plans two targets ahead.</p>
+        <p class="dec__text">The agent evaluates sequences of two targets instead of evaluating each target in isolation.</p>
+        <p>For example, rather than only considering whether to collect a potion, the agent also considers what it could do after collecting that potion.</p>
         <span class="label why">Why</span>
-        <p>With one target ahead, the monster killer could not see “a potion first, then more fights”. It killed 5.3 of 8 monsters and drank 2.2 of 4 potions. With two targets ahead, it kills 6.9 and drinks 3.7.</p>
+        <p>An action may not be particularly valuable on its own, but it can make another action possible.</p>
+        <p>Consider a monster killer with 10 HP. There is a potion nearby and a monster that could deal 14 damage.</p>
+        <p>Fighting the monster immediately would be too dangerous. Collecting the potion restores 10 HP, but does not directly contribute to the monster killer’s main goal of killing monsters.</p>
+        <p>By planning two targets ahead, the agent can evaluate collecting the potion and then fighting the monster as a single plan. It can recognise that collecting the potion helps it achieve its main goal.</p>
+        <p>This improvement was also visible in the test results:</p>
+        <div class="table-wrap"><table class="small">
+          <thead><tr><th scope="col"></th><th scope="col" class="num">One target ahead</th><th scope="col" class="num">Two targets ahead</th></tr></thead>
+          <tbody>
+            <tr><td>Average monsters killed (out of 8)</td><td class="num">5.3</td><td class="num">6.9</td></tr>
+            <tr><td>Average potions consumed (out of 4)</td><td class="num">2.2</td><td class="num">3.7</td></tr>
+          </tbody>
+        </table></div>
+        <p>Planning two targets ahead allows the agent to consider not only the immediate value of an action, but also what that action makes possible.</p>
       </div>
     </article>
     <article class="dec" id="d5-3">

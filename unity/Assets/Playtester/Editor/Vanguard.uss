@@ -2930,6 +2930,72 @@
     white-space: normal;
 }
 
+.vg-alm__para {
+    margin-top: 8px;
+    font-size: 15px;
+    color: var(--bone);
+    white-space: normal;
+}
+
+.vg-alm__why--next {
+    margin-top: 8px;
+}
+
+.vg-alm__table {
+    max-width: 640px;
+    margin: 10px 0 4px;
+    border-top-width: 2px;
+    border-top-color: var(--bone);
+}
+
+.vg-alm__table-row {
+    align-items: center;
+    padding: 7px 0;
+    border-bottom-width: 1px;
+    border-bottom-color: var(--raised-hi);
+}
+
+.vg-alm__table-cell {
+    flex-grow: 1;
+    flex-basis: 0;
+    align-items: center;
+    padding: 0 6px;
+}
+
+.vg-alm__table-cell--first {
+    flex-grow: 1.6;
+    align-items: flex-start;
+    padding-left: 0;
+}
+
+.vg-alm__table-head {
+    font-size: 12px;
+    letter-spacing: 1.5px;
+    color: var(--faint);
+    white-space: normal;
+    -unity-text-align: middle-center;
+}
+
+.vg-alm__table-cell--first .vg-alm__table-head {
+    -unity-text-align: middle-left;
+}
+
+.vg-alm__table-text {
+    font-size: 14px;
+    color: var(--bone);
+    white-space: normal;
+}
+
+.vg-alm__table-number {
+    font-size: 22px;
+    color: var(--bone);
+}
+
+.vg-alm__table-dash {
+    font-size: 18px;
+    color: var(--faint);
+}
+
 .vg-alm__formula {
     max-width: 720px;
     margin: 0 0 8px 84px;
