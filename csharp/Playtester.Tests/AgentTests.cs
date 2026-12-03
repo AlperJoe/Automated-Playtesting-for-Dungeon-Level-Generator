@@ -159,6 +159,18 @@ namespace Playtester.Tests
             }
             CheckEq(PlayAs(game, twin, "killer").TakenOf(game, "monster"), 1, "the killer takes the way with the monster");
 
+            // A fight of 14 costs 14 HP, worth 0.042: more than 2 of the
+            // runner's steps (0.04) and less than 4 (0.08). So the runner
+            // walks around a monster when the way around is 2 steps longer,
+            // and walks through it when the way around is 4 steps longer.
+            GameDefinition hard = FixedDamage(14);
+            Playtrace near = PlayAs(hard, LevelFile.Parse(hard, "EmX\n...\n").Level, "runner");
+            CheckEq(near.TakenOf(hard, "monster"), 0, "the runner walks around when it costs 2 steps");
+            CheckEq(near.Steps, 4, "the way around is 4 steps");
+            Playtrace far = PlayAs(hard, LevelFile.Parse(hard, "EmX\n.#.\n...\n").Level, "runner");
+            CheckEq(far.TakenOf(hard, "monster"), 1, "the runner fights when the way around costs 4 steps");
+            CheckEq(far.Steps, 2, "through the monster is 2 steps");
+
             // A potion one tile off the way, with the hero at 25 HP. Its 10 HP
             // are worth 0.03, more than the 2 extra steps cost the base (0.02)
             // and less than they cost the runner (0.04). At full HP the potion
