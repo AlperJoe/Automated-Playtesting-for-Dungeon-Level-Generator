@@ -1,0 +1,516 @@
+<title>Vanguard Almanac</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: a dark poster band with the four members of the vanguard, then one
+   airy reading column on bone paper. Each stage opens with a stencil plate
+   and its motivation; each decision is an ID beside its Decision and Why. */
+@font-face { font-family: "VG Stencil"; src: url(data:font/ttf;base64,{{FONT_STENCIL}}) format("truetype"); font-weight: 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "VG Shoulders"; src: url(data:font/ttf;base64,{{FONT_XB}}) format("truetype"); font-weight: 800; font-style: normal; font-display: swap; }
+@font-face { font-family: "VG Shoulders"; src: url(data:font/ttf;base64,{{FONT_B}}) format("truetype"); font-weight: 700; font-style: normal; font-display: swap; }
+
+:root {
+  --paper: #EDE3CF;        /* Bone */
+  --panel: #E4D8BF;
+  --ink: #121016;          /* Ink */
+  --ink-soft: #4B434A;
+  --rule: #CDBFA5;
+  --blood: #C8352B;        /* Blood */
+  --blood-text: #A3271E;
+  --brass: #D9A441;        /* Brass */
+  --brass-text: #7A5512;
+  --alive: #3F8A3A;
+  --poster: #121016;
+  --poster-fg: #EDE3CF;
+  --poster-soft: #BDB29C;
+  --poster-line: #3A333B;
+
+  --f-stencil: "VG Stencil", "Big Shoulders Stencil", Impact, "Arial Narrow", sans-serif;
+  --f-head: "VG Shoulders", "Big Shoulders", "Arial Narrow", Impact, sans-serif;
+  --f-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --measure: 66ch;
+  --gutter-l: max(16px, env(safe-area-inset-left, 0px));
+  --gutter-r: max(16px, env(safe-area-inset-right, 0px));
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #121016; --panel: #1E1A20; --ink: #EDE3CF; --ink-soft: #B4A98F; --rule: #352E36;
+    --blood: #D24236; --blood-text: #EE6A5D; --brass: #D9A441; --brass-text: #E0B354; --alive: #7CC576;
+    --poster: #1E1A20; --poster-fg: #EDE3CF; --poster-soft: #B4A98F; --poster-line: #3A333B;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #121016; --panel: #1E1A20; --ink: #EDE3CF; --ink-soft: #B4A98F; --rule: #352E36;
+  --blood: #D24236; --blood-text: #EE6A5D; --brass: #D9A441; --brass-text: #E0B354; --alive: #7CC576;
+  --poster: #1E1A20; --poster-fg: #EDE3CF; --poster-soft: #B4A98F; --poster-line: #3A333B;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--f-body);
+  font-size: 17px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: inherit; text-decoration-color: var(--blood); text-underline-offset: 3px; }
+a:focus-visible { outline: 3px solid var(--brass); outline-offset: 3px; border-radius: 2px; }
+p { margin: 0; }
+h1, h2, h3 { margin: 0; text-wrap: balance; }
+.label {
+  font-family: var(--f-head); font-weight: 700; font-size: 0.82rem;
+  letter-spacing: 0.16em; text-transform: uppercase;
+}
+
+/* ── Poster band ───────────────────────────────────── */
+.hero { background: var(--poster); color: var(--poster-fg); }
+.hero__inner {
+  max-width: 1080px; margin: 0 auto;
+  padding-left: var(--gutter-l); padding-right: var(--gutter-r); padding-block: 52px 48px;
+  display: grid; gap: 26px;
+}
+.hero__eyebrow { color: var(--brass); }
+.hero__title {
+  font-family: var(--f-stencil); font-weight: 900;
+  font-size: clamp(3.4rem, 9vw, 6.4rem); line-height: 0.86; text-transform: uppercase;
+}
+.hero__title span { color: var(--blood); }
+.hero__aim { font-size: 1.12rem; line-height: 1.6; max-width: 60ch; }
+.hero__nav { display: flex; flex-wrap: wrap; gap: 8px 10px; }
+.hero__nav a {
+  font-family: var(--f-head); font-weight: 700; font-size: 0.86rem; letter-spacing: 0.14em;
+  text-transform: uppercase; text-decoration: none; padding: 7px 12px;
+  border: 1.5px solid var(--poster-line); color: var(--poster-fg);
+}
+.hero__nav a:hover { border-color: var(--brass); color: var(--brass); }
+
+.squad { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; margin-top: 8px; }
+.member { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.member img { display: block; width: 100%; height: auto; aspect-ratio: 5 / 6; border: 3px solid #0A090C; }
+.member__role { color: var(--brass); }
+.member__name { font-family: var(--f-stencil); font-weight: 900; font-size: 2rem; line-height: 0.9; text-transform: uppercase; }
+.member__want { font-size: 0.92rem; line-height: 1.45; color: var(--poster-soft); }
+
+/* ── Reading column ────────────────────────────────── */
+.page {
+  max-width: 1080px; margin: 0 auto;
+  padding-left: var(--gutter-l); padding-right: var(--gutter-r); padding-block: 8px 72px;
+}
+.block { padding-block: 60px 0; display: grid; gap: 18px; }
+.block__kicker { color: var(--blood-text); }
+.block__title { font-family: var(--f-head); font-weight: 800; font-size: 2rem; line-height: 1.05; text-transform: uppercase; letter-spacing: 0.02em; }
+.prose { max-width: var(--measure); display: grid; gap: 12px; }
+.legend { display: flex; flex-wrap: wrap; gap: 12px 28px; }
+.legend div { display: grid; gap: 2px; max-width: 34ch; align-content: start; }
+.legend .label { color: var(--blood-text); }
+.legend .label.why { color: var(--brass-text); }
+
+/* Stages */
+.stage { padding-block: 84px 0; }
+.stage__head {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 28px; align-items: end;
+  padding-bottom: 22px; border-bottom: 4px solid var(--ink);
+}
+.stage__num { font-family: var(--f-stencil); font-weight: 900; color: var(--blood); font-size: clamp(4.6rem, 12vw, 8rem); line-height: 0.8; }
+.stage__num small { display: block; font-family: var(--f-head); font-weight: 800; font-size: 0.95rem; letter-spacing: 0.24em; color: var(--ink); margin-bottom: 8px; }
+.stage__title { font-family: var(--f-head); font-weight: 800; font-size: clamp(1.9rem, 4.4vw, 2.8rem); line-height: 1; text-transform: uppercase; }
+.stage__why { margin-top: 12px; display: grid; gap: 2px; max-width: 60ch; }
+.stage__why .label { color: var(--brass-text); }
+.stage__why p { font-weight: 500; }
+
+/* Decisions */
+.dec { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 20px; padding-block: 28px; border-bottom: 1px solid var(--rule); }
+.dec__id { font-family: var(--f-head); font-weight: 800; font-size: 2rem; line-height: 1; color: var(--blood); font-variant-numeric: tabular-nums; }
+.dec__body { display: grid; gap: 8px; max-width: var(--measure); min-width: 0; }
+.dec__body .label { color: var(--blood-text); }
+.dec__body .label.why { color: var(--brass-text); margin-top: 10px; }
+.dec__text { font-size: 1.18rem; line-height: 1.45; font-weight: 600; }
+
+.math { margin-top: 12px; padding-block: 14px; padding-inline: 20px; background: var(--panel); display: grid; gap: 6px; }
+.math math { font-size: 1.5rem; color: var(--ink); }
+.math p { font-size: 0.94rem; color: var(--ink-soft); }
+
+/* The game's rules, with the game's own pictures */
+.rules { margin-top: 26px; background: var(--panel); padding-block: 20px; padding-inline: 22px; display: grid; gap: 14px; }
+.rules__row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 18px; }
+.rule { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 10px; align-items: start; }
+.rule img { width: 44px; height: 44px; }
+.rule b { display: block; font-family: var(--f-head); font-weight: 800; font-size: 1.05rem; text-transform: uppercase; letter-spacing: 0.04em; line-height: 1.2; }
+.rule span { font-size: 0.9rem; line-height: 1.45; color: var(--ink-soft); }
+.rules__note { font-size: 0.92rem; color: var(--ink-soft); }
+
+/* The axes: where each agent stands */
+.axes { margin-top: 34px; display: grid; gap: 18px; }
+.axes__title { font-family: var(--f-head); font-weight: 800; font-size: 1.5rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.axes__lead { max-width: var(--measure); }
+.axes__list { border-top: 2px solid var(--ink); }
+.axis { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 22px; padding-block: 20px; border-bottom: 1px solid var(--rule); align-items: center; }
+.axis__name b { display: block; font-family: var(--f-head); font-weight: 800; font-size: 1.3rem; letter-spacing: 0.06em; text-transform: uppercase; }
+.axis__name span { display: block; font-size: 0.9rem; line-height: 1.4; color: var(--ink-soft); }
+.axis__name em { display: block; font-style: normal; font-size: 0.78rem; margin-top: 4px; }
+.track { position: relative; height: 118px; }
+.track__line { position: absolute; left: 32px; right: 32px; top: 31px; height: 3px; background: var(--ink); }
+.stop { position: absolute; top: 0; width: 64px; display: grid; justify-items: center; gap: 6px; text-align: center; }
+.stop--l { left: 0; } .stop--m { left: calc(50% - 32px); } .stop--r { right: 0; }
+.dot { width: 22px; height: 22px; margin-block: 21px; border-radius: 50%; background: var(--paper); border: 3px solid var(--ink); }
+.face { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; object-position: 50% 30%; border: 3px solid var(--blood); background: var(--blood); }
+.face--off { border-style: dashed; border-color: var(--ink-soft); background: transparent; display: grid; place-items: center; font-family: var(--f-head); font-weight: 800; font-size: 0.7rem; letter-spacing: 0.1em; color: var(--ink-soft); }
+.faces { display: flex; height: 64px; align-items: center; }
+.faces .face + .face { margin-left: -14px; }
+.faces--three .face { width: 54px; height: 54px; }
+.faces .face:first-child { margin-left: 0; }
+.stop b { font-weight: 600; font-size: 0.86rem; line-height: 1.2; white-space: nowrap; }
+.stop span { font-size: 0.78rem; line-height: 1.2; color: var(--ink-soft); white-space: nowrap; }
+.stop--r { width: auto; min-width: 60px; justify-items: end; text-align: right; }
+.stop--r .faces { justify-content: flex-end; }
+.axes__note { font-size: 0.92rem; color: var(--ink-soft); max-width: var(--measure); }
+
+/* Sources */
+.sources ol { margin: 0; padding-left: 1.2em; display: grid; gap: 12px; max-width: var(--measure); }
+.sources li { color: var(--ink-soft); }
+.sources li b { color: var(--ink); font-weight: 600; }
+
+.foot { margin-top: 72px; padding-top: 18px; border-top: 4px solid var(--ink); display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; color: var(--ink-soft); font-size: 0.9rem; }
+
+/* ── Narrow screens ────────────────────────────────── */
+@media (max-width: 900px) {
+  .rules__row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .squad { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .dec { grid-template-columns: 1fr; gap: 8px; }
+  .dec__id { font-size: 1.5rem; }
+  .stage__head { grid-template-columns: 1fr; }
+  .stage { padding-block: 60px 0; }
+  .axis { grid-template-columns: 1fr; gap: 12px; }
+}
+@media (max-width: 460px) {
+  .rules__row { grid-template-columns: 1fr; }
+  .member__name { font-size: 1.6rem; }
+  .stop b, .stop span { white-space: normal; }
+  .track { height: 132px; }
+}
+@media print {
+  .hero__nav { display: none; }
+  .hero, .rules, .math { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .dec, .axis, .member { break-inside: avoid; }
+}
+</style>
+
+<header class="hero">
+  <div class="hero__inner">
+    <p class="label hero__eyebrow">Vanguard · How the tool decides</p>
+    <h1 class="hero__title">Alma<span>nac</span></h1>
+    <p class="hero__aim">In an army, the vanguard is the group that goes ahead of everyone else. Vanguard does the same for a dungeon level: a scout and three agents play it before any player does. This almanac keeps every decision behind the tool, with its reason.</p>
+    <div class="squad" aria-label="The vanguard">
+      <div class="member">
+        <img src="data:image/webp;base64,{{IMG_SCOUT}}" width="300" height="360" alt="Albert the Scout: a hooded figure holding up a lantern.">
+        <p class="label member__role">The Scout</p>
+        <p class="member__name">Albert</p>
+        <p class="member__want">Tries every way, and takes the one that leaves the most HP.</p>
+      </div>
+      <div class="member">
+        <img src="data:image/webp;base64,{{IMG_AGENT_RUNNER}}" width="300" height="360" alt="Rosa the runner: a hooded figure holding up a stopwatch.">
+        <p class="label member__role">The Runner</p>
+        <p class="member__name">Rosa</p>
+        <p class="member__want">Wants the exit in as few steps as possible.</p>
+      </div>
+      <div class="member">
+        <img src="data:image/webp;base64,{{IMG_AGENT_KILLER}}" width="300" height="360" alt="Bruno the killer: a helmeted figure holding up a sword.">
+        <p class="label member__role">The Killer</p>
+        <p class="member__name">Bruno</p>
+        <p class="member__want">Wants to kill monsters, and drinks potions to keep fighting.</p>
+      </div>
+      <div class="member">
+        <img src="data:image/webp;base64,{{IMG_AGENT_HUNTER}}" width="300" height="360" alt="Greta the hunter: a figure in a wide hat holding up a gem.">
+        <p class="label member__role">The Hunter</p>
+        <p class="member__name">Greta</p>
+        <p class="member__want">Wants every treasure it can reach.</p>
+      </div>
+    </div>
+    <nav class="hero__nav" aria-label="Stages">
+      <a href="#stage-1">1 The game</a>
+      <a href="#stage-2">2 One agent</a>
+      <a href="#stage-3">3 Personas</a>
+      <a href="#stage-4">4 Staying alive</a>
+      <a href="#stage-5">5 Choosing</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <section class="block" id="how">
+    <p class="label block__kicker">How to read</p>
+    <h2 class="block__title">Five stages, each with its decisions</h2>
+    <div class="prose">
+      <p>The tool was built in stages. Each stage says what it had to build, and then the decisions made for it. The numbers in the reasons come from 300 levels made by the generator, where each persona plays each level once.</p>
+    </div>
+    <div class="legend">
+      <div><span class="label">Decision</span><span>What I chose.</span></div>
+      <div><span class="label why">Why</span><span>How I got there, and what my motivation was.</span></div>
+    </div>
+  </section>
+
+  <!-- ── Stage 1 ─────────────────────────────────────────── -->
+  <section class="stage" id="stage-1">
+    <header class="stage__head">
+      <div class="stage__num"><small>Stage</small>01</div>
+      <div>
+        <h2 class="stage__title">The game</h2>
+        <div class="stage__why"><span class="label">Motivation</span><p>The generator only makes maps. Turn them into a game that the agents can play and a solver can check.</p></div>
+      </div>
+    </header>
+
+    <div class="rules" aria-label="MiniDungeons rules">
+      <div class="rules__row">
+        <div class="rule"><img src="data:image/png;base64,{{ICON_HERO}}" alt="" width="44" height="44"><div><b>Hero</b><span>Starts with 40 HP. The game is lost at 0 HP.</span></div></div>
+        <div class="rule"><img src="data:image/png;base64,{{ICON_MONSTER}}" alt="" width="44" height="44"><div><b>Monster</b><span>Hits for 5 to 14 HP, rolled once for each monster when the level loads.</span></div></div>
+        <div class="rule"><img src="data:image/png;base64,{{ICON_POTION}}" alt="" width="44" height="44"><div><b>Potion</b><span>Heals 10 HP, never above 40.</span></div></div>
+        <div class="rule"><img src="data:image/png;base64,{{ICON_TREASURE}}" alt="" width="44" height="44"><div><b>Treasure</b><span>Gives 1 point.</span></div></div>
+        <div class="rule"><img src="data:image/png;base64,{{ICON_EXIT}}" alt="" width="44" height="44"><div><b>Exit</b><span>Reaching it alive wins the level.</span></div></div>
+      </div>
+      <p class="rules__note">Every level is 12 × 12 tiles, with 8 monsters, 7 treasures and 4 potions. The player sees the whole map, but learns a monster’s damage only in the fight.</p>
+    </div>
+
+    <article class="dec" id="d1-1">
+      <div class="dec__id">1.1</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">Use MiniDungeons as the test game.</p>
+        <span class="label why">Why</span>
+        <p>I wanted common ground with earlier research. The task was simple, but I still checked the published work, and every article I checked used MiniDungeons.</p>
+      </div>
+    </article>
+    <article class="dec" id="d1-2">
+      <div class="dec__id">1.2</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">Add a solver that checks whether monsters and items block the way to the exit.</p>
+        <span class="label why">Why</span>
+        <p>Bojan’s generator always makes a way to the exit, but monsters and items can still block it. The solver checks this, so the tool follows the game’s mechanics.</p>
+      </div>
+    </article>
+    <article class="dec" id="d1-3">
+      <div class="dec__id">1.3</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">Keep the game’s rules, and let the solver count damage in four ways: random, best case (5), average case (9) and worst case (14).</p>
+        <span class="label why">Why</span>
+        <p>The tool is made for MiniDungeons, so I kept its rules. Damage is random, so one roll shows only one possible game. The four ways show how much a level depends on luck.</p>
+      </div>
+    </article>
+  </section>
+
+  <!-- ── Stage 2 ─────────────────────────────────────────── -->
+  <section class="stage" id="stage-2">
+    <header class="stage__head">
+      <div class="stage__num"><small>Stage</small>02</div>
+      <div>
+        <h2 class="stage__title">One agent for every player</h2>
+        <div class="stage__why"><span class="label">Motivation</span><p>Build one agent that plays a level the way a kind of player would.</p></div>
+      </div>
+    </header>
+    <article class="dec" id="d2-1">
+      <div class="dec__id">2.1</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">The agent sees the whole map, but not the monsters’ damage rolls.</p>
+        <span class="label why">Why</span>
+        <p>The agent should play with the same view as the player. The player sees the whole map, but learns a monster’s damage only in the fight. Liapis et al. (2015) give their personas the same view.</p>
+      </div>
+    </article>
+    <article class="dec" id="d2-2">
+      <div class="dec__id">2.2</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">One agent plays every persona. A persona is one kind of player, written as a list of weights.</p>
+        <span class="label why">Why</span>
+        <p>A weight says how much a player values one event, such as a step, killing a monster, taking a treasure, dying or reaching the exit. A player’s play sits somewhere between the game’s motivations, like a colour mixed from red, green and blue. Mixing the weights in one list gives a mixed player. Mixing the moves of separate agents does not.</p>
+        <div class="math">
+          <math display="block" aria-label="U equals the sum over i of w i times n i"><mi>U</mi><mo>=</mo><munder><mo>∑</mo><mi>i</mi></munder><msub><mi>w</mi><mi>i</mi></msub><mspace width="0.12em"></mspace><msub><mi>n</mi><mi>i</mi></msub></math>
+          <p>The score of a game. Each event’s count <i>n</i><sub>i</sub> is multiplied by its weight <i>w</i><sub>i</sub>, and the results are added up. This follows Holmgård et al. (2014).</p>
+        </div>
+      </div>
+    </article>
+  </section>
+
+  <!-- ── Stage 3 ─────────────────────────────────────────── -->
+  <section class="stage" id="stage-3">
+    <header class="stage__head">
+      <div class="stage__num"><small>Stage</small>03</div>
+      <div>
+        <h2 class="stage__title">Personas on axes</h2>
+        <div class="stage__why"><span class="label">Motivation</span><p>Give each agent one clear want, so its result says one thing about the level.</p></div>
+      </div>
+    </header>
+    <article class="dec" id="d3-1">
+      <div class="dec__id">3.1</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">The personas are the ends of axes. All of them start from one neutral player, and each moves one weight to one end of an axis.</p>
+        <span class="label why">Why</span>
+        <p>I want to turn the motivations into spectra, with opposite players at the two ends. On the generated levels, two weights change the play on their own, the fight weight and the treasure weight. The step weight and the death weight change almost nothing on their own, because a player who wants nothing else already takes the shortest way. They change how much a player pays for what it wants. Each axis can later become a designer parameter, tested by its two ends.</p>
+      </div>
+    </article>
+    <article class="dec" id="d3-2">
+      <div class="dec__id">3.2</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">Start with three personas from Holmgård et al. (2014): the shortcut runner, the monster killer and the treasure hunter. The neutral player is their Exit persona, which loses 0.01 for each step and gets 0.5 for the exit.</p>
+        <span class="label why">Why</span>
+        <p>These are the motivations I see in MiniDungeons, and the weights come from published work. The coward, the other end of the fight axis, is switched off and kept for later.</p>
+      </div>
+    </article>
+    <article class="dec" id="d3-3">
+      <div class="dec__id">3.3</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">Each agent cares only about its own axis and about staying alive. Everything else costs it nothing.</p>
+        <span class="label why">Why</span>
+        <p>Each agent then tests one thing about a level. If the runner also avoided fights, its result would mix speed and fights, and I could not tell which one caused it. A player who cares about two things is a mix of weights.</p>
+      </div>
+    </article>
+
+    <div class="axes" id="axes">
+      <h3 class="axes__title">Where each agent stands</h3>
+      <p class="axes__lead">Every agent starts as the same neutral player, who only wants to reach the exit. Each agent then changes one weight. Each row below is one weight: the neutral player sits on the left or in the middle, and the agent sits where its weight is. The question under the weight’s name is what that agent tests in a level.</p>
+      <div class="axes__list">
+        <div class="axis">
+          <div class="axis__name"><b>Fight</b><span>How many fights does the level offer?</span><em class="label">Points for each monster</em></div>
+          <div class="track">
+            <div class="track__line"></div>
+            <div class="stop stop--l"><div class="face face--off">OFF</div><b>Coward</b><span>−0.1 a fight</span></div>
+            <div class="stop stop--m"><div class="dot"></div><b>Neutral</b><span>0</span></div>
+            <div class="stop stop--r"><div class="faces"><img class="face" src="data:image/webp;base64,{{IMG_AGENT_KILLER}}" alt=""></div><b>Bruno, the killer</b><span>+1 a kill</span></div>
+          </div>
+        </div>
+        <div class="axis">
+          <div class="axis__name"><b>Treasure</b><span>How much treasure can be reached?</span><em class="label">Points for each treasure</em></div>
+          <div class="track">
+            <div class="track__line"></div>
+            <div class="stop stop--l"><div class="dot"></div><b>Neutral</b><span>0</span></div>
+            <div class="stop stop--r"><div class="faces"><img class="face" src="data:image/webp;base64,{{IMG_AGENT_HUNTER}}" alt=""></div><b>Greta, the hunter</b><span>+1 a treasure</span></div>
+          </div>
+        </div>
+        <div class="axis">
+          <div class="axis__name"><b>Hurry</b><span>How fast can the exit be reached?</span><em class="label">Points for each step</em></div>
+          <div class="track">
+            <div class="track__line"></div>
+            <div class="stop stop--l"><div class="dot"></div><b>Neutral</b><span>−0.01 a step</span></div>
+            <div class="stop stop--r"><div class="faces"><img class="face" src="data:image/webp;base64,{{IMG_AGENT_RUNNER}}" alt=""></div><b>Rosa, the runner</b><span>−0.02 a step</span></div>
+          </div>
+        </div>
+        <div class="axis">
+          <div class="axis__name"><b>Care</b><span>Can it be done alive?</span><em class="label">Points for dying and for HP left</em></div>
+          <div class="track">
+            <div class="track__line"></div>
+            <div class="stop stop--l"><div class="dot"></div><b>Reckless</b><span>dying costs 0</span></div>
+            <div class="stop stop--r"><div class="faces faces--three"><img class="face" src="data:image/webp;base64,{{IMG_AGENT_RUNNER}}" alt=""><img class="face" src="data:image/webp;base64,{{IMG_AGENT_KILLER}}" alt=""><img class="face" src="data:image/webp;base64,{{IMG_AGENT_HUNTER}}" alt=""></div><b>Careful, all three</b><span>dying costs 10, +0.003 a HP</span></div>
+          </div>
+        </div>
+      </div>
+      <p class="axes__note">Fight and treasure change where an agent goes. Hurry and care change how much it pays for what it wants, so on their own they change almost nothing.</p>
+    </div>
+  </section>
+
+  <!-- ── Stage 4 ─────────────────────────────────────────── -->
+  <section class="stage" id="stage-4">
+    <header class="stage__head">
+      <div class="stage__num"><small>Stage</small>04</div>
+      <div>
+        <h2 class="stage__title">Staying alive</h2>
+        <div class="stage__why"><span class="label">Motivation</span><p>Make every agent play like a careful player who wants to live.</p></div>
+      </div>
+    </header>
+    <article class="dec" id="d4-1">
+      <div class="dec__id">4.1</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">Dying costs every persona 10, more than anything a level can give.</p>
+        <span class="label why">Why</span>
+        <p>No persona should trade its life for points. Holmgård et al. (2018) also give every persona a death penalty. On the generated levels, −10 and −1 gave the same results, and −10 also covers a level where a persona could gain more than 1 before dying.</p>
+      </div>
+    </article>
+    <article class="dec" id="d4-2">
+      <div class="dec__id">4.2</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">Every persona gets 0.003 for each HP left at the exit.</p>
+        <span class="label why">Why</span>
+        <p>Without it, the HP left at the exit counted for nothing, so the agents walked past potions while they were hurt. A player keeps HP as a margin for what comes later. With 0.003, a potion’s 10 HP is worth more than a detour of one tile for the neutral player, and less than that detour for the runner, so the runner keeps its hurry. The treasure hunter then walked past a potion while hurt in 36 of 300 games instead of 84, and no measured result got worse. This weight is my addition.</p>
+      </div>
+    </article>
+    <article class="dec" id="d4-3">
+      <div class="dec__id">4.3</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">Every persona assumes the worst damage, 14, for a monster it has not fought.</p>
+        <span class="label why">Why</span>
+        <p>With the average damage, 9, the monster killer died in 118 of 300 levels, every time from a monster that hit harder than 9. Assuming the worst keeps a margin of HP, like a careful player. The killer then died in 5 levels and still killed 6.9 of 8 monsters. All personas keep the same assumption, so they differ only in their weights.</p>
+      </div>
+    </article>
+  </section>
+
+  <!-- ── Stage 5 ─────────────────────────────────────────── -->
+  <section class="stage" id="stage-5">
+    <header class="stage__head">
+      <div class="stage__num"><small>Stage</small>05</div>
+      <div>
+        <h2 class="stage__title">Choosing a move</h2>
+        <div class="stage__why"><span class="label">Motivation</span><p>Turn the weights into moves without training, fast enough to test many levels.</p></div>
+      </div>
+    </header>
+    <article class="dec" id="d5-1">
+      <div class="dec__id">5.1</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">The agent picks its next target by trying the seven strategies of Holmgård et al. (2014) on a copy of the game, and it scores each result with its weights.</p>
+        <span class="label why">Why</span>
+        <p>The seven strategies are the nearest monster, and the nearest treasure, potion and exit, each by the shortest way and by the way with the fewest monsters. Holmgård et al. (2014) turned the weights into play by training, and I do not train agents. Trying each strategy on a copy turns the weights into a choice directly, in a few milliseconds per game. A choice is needed in most levels, because 61% of the treasures in the generated levels are behind at least one monster.</p>
+      </div>
+    </article>
+    <article class="dec" id="d5-2">
+      <div class="dec__id">5.2</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">Every persona plans two targets ahead.</p>
+        <span class="label why">Why</span>
+        <p>With one target ahead, the monster killer could not see “a potion first, then more fights”. It killed 5.3 of 8 monsters and drank 2.2 of 4 potions. With two targets ahead, it kills 6.9 and drinks 3.7.</p>
+      </div>
+    </article>
+    <article class="dec" id="d5-3">
+      <div class="dec__id">5.3</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">When two plans score the same, the agent takes the one that loses less HP.</p>
+        <span class="label why">Why</span>
+        <p>The agent’s goal does not care which plan it takes, and no player takes damage for nothing. Without this rule, the runner and the hunter sometimes took a way past a monster when a way of the same length had none.</p>
+      </div>
+    </article>
+  </section>
+
+  <section class="block sources" id="sources">
+    <p class="label block__kicker">Sources</p>
+    <h2 class="block__title">Published work</h2>
+    <ol>
+      <li><b>Holmgård, Liapis, Togelius and Yannakakis (2014).</b> Evolving Personas for Player Decision Modeling. <a href="https://mail.antoniosliapis.com/papers/evolving_personas_for_player_decision_modeling.pdf">PDF</a></li>
+      <li><b>Liapis, Holmgård, Yannakakis and Togelius (2015).</b> Procedural Personas as Critics for Dungeon Generation. <a href="https://mail.antoniosliapis.com/papers/procedural_personas_as_critics_for_dungeon_generation.pdf">PDF</a></li>
+      <li><b>Holmgård, Green, Liapis and Togelius (2018).</b> Automated Playtesting with Procedural Personas through MCTS with Evolved Heuristics. <a href="https://arxiv.org/pdf/1802.06881">arXiv</a></li>
+    </ol>
+  </section>
+
+  <footer class="foot">
+    <span>Vanguard · Almanac</span>
+    <span>Last updated 3 December 2026</span>
+  </footer>
+</main>
