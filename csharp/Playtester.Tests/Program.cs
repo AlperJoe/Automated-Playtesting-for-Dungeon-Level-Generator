@@ -1283,6 +1283,7 @@ namespace Playtester.Tests
             TestAgentChoices();
             TestAgentsDoNotSeeDamage();
             TestAgentsOnPaperLevels();
+            TestPilots();
             TestPersonasPlayAsIntended();
 
             if (failures == 0)

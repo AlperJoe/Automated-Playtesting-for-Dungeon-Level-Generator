@@ -97,7 +97,14 @@ many targets it plans before the exit; the MiniDungeons personas plan two,
 so the monster killer can drink a potion before its next fights. It picks
 again when it reaches its target or takes anything on the way. It has no
 randomness of its own, so the same level and number always give the same
-game. `Agents.Play` plays one game and returns its `Playtrace`.
+game. `Agents.Play` plays one game and returns its `Playtrace`; its `damage`
+counts monster damage like the tool's damage buttons (rolled like the game by
+default). `Agents.Replay` plays a given way instead, for example the Scout's
+way, so the tool can say what he takes and show his way as a game; a
+`PathPilot` walks it. An agent and a path pilot are both an `IPilot`, so the
+tool's game screen can be driven by either. A persona with `Active = false`
+stays in the definition but the tool does not show or play it; the MiniDungeons
+coward is switched off this way.
 
 ## Measuring the personas
 

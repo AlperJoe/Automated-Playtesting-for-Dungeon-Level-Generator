@@ -37,6 +37,7 @@ namespace Playtester.Editor
             var page = new ScrollView(ScrollViewMode.Vertical);
             page.AddToClassList("vg-elements");
             page.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
+            page.verticalScrollerVisibility = ScrollerVisibility.Hidden;
             for (int i = 0; i < Categories.Length; ++i) page.Add(Group(window, i));
             content.Add(page);
         }

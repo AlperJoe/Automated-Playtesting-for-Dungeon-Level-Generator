@@ -10,11 +10,13 @@
 // Playing happens in Unity's Game view, not here.
 //
 // The screen has two pages on the right (choose the expedition, then the
-// level) and two tabs on the left (the game's elements, and the Scout's
-// report on the level).
+// level) and two tabs on the left (the game's elements, and the Vanguard: the
+// Scout and the agents, with their report on the level).
 //
-// The agents: each of the game's personas plays the level on the map once,
-// with the level's dice, when the level page first asks (AgentGames).
+// The agents: each active persona plays the level on the map once, with the
+// damage counted the way the Scout counts it (ScoutMode), when the screen
+// first asks (AgentGames). The Scout's way is played as a game too
+// (ScoutGame), so his report can say what he takes on the way.
 
 using System;
 using System.Collections.Generic;
@@ -29,7 +31,8 @@ namespace Playtester.Editor
     // names must not change.
     public enum ToolMode { Solo, Roguelite }
 
-    // The left panel's two tabs.
+    // The left panel's two tabs. Scout is the Vanguard tab: the Scout and
+    // the agents.
     public enum LeftTab { Elements, Scout }
 
     // The right side's two pages: choosing the expedition (One level or
@@ -58,6 +61,13 @@ namespace Playtester.Editor
         // check's id, or ScoutPath for the Scout's way through the level on the
         // map (in Roguelite, through this floor with the HP carried in).
         public const string ScoutPath = "@scout";
+
+        // HoverCheck for an agent's way: this, then the persona's id.
+        public const string AgentPathPrefix = "@agent:";
+
+        // Who the Vanguard tab shows: 0 is the Scout, 1 and on are the
+        // active personas in order (Game.ActivePersonas()).
+        public int Member;
 
         // How the Scout counts random amounts (monster damage) when he walks
         // the level: an index into Checks.SurvivalModes (random, best case,
@@ -116,17 +126,21 @@ namespace Playtester.Editor
             Measured.Clear();
             agentGames.Clear();
             agentsLevel = null;
+            scoutGame = null;
+            scoutGameOf = null;
         }
 
         // ── The agents ──────────────────────────────────────────────────────
 
         Level agentsLevel;
         ulong agentsSeed;
+        int agentsMode = -1;
         readonly List<Playtrace> agentGames = new List<Playtrace>();
 
-        // Each persona's game on the level on the map (in Roguelite, the
-        // floor on the map, from full HP), in the order of the game's
-        // personas. Played when first asked for and kept until the level
+        // Each active persona's game on the level on the map (in Roguelite,
+        // the floor on the map, from full HP), in the order of
+        // Game.ActivePersonas(), with the damage counted like ScoutMode.
+        // Played when first asked for and kept until the level or ScoutMode
         // changes. Empty when there is no level.
         public List<Playtrace> AgentGames()
         {
@@ -136,14 +150,48 @@ namespace Playtester.Editor
                 agentsLevel = null;
                 return agentGames;
             }
-            if (agentsLevel == Report.Level && agentsSeed == Report.Seed && agentGames.Count == Game.Personas.Count)
+            List<Persona> personas = Game.ActivePersonas();
+            if (agentsLevel == Report.Level && agentsSeed == Report.Seed && agentsMode == ScoutMode &&
+                agentGames.Count == personas.Count)
                 return agentGames;
             agentGames.Clear();
-            foreach (Persona p in Game.Personas)
-                agentGames.Add(Agents.Play(Game, Report.Level, Report.Seed, p));
+            foreach (Persona p in personas)
+                agentGames.Add(Agents.Play(Game, Report.Level, Report.Seed, p, 1000, ScoutRandomMode));
             agentsLevel = Report.Level;
             agentsSeed = Report.Seed;
+            agentsMode = ScoutMode;
             return agentGames;
+        }
+
+        // The game of the active persona with this id, or null.
+        public Playtrace AgentGameOf(string personaId)
+        {
+            List<Persona> personas = Game.ActivePersonas();
+            List<Playtrace> games = AgentGames();
+            for (int i = 0; i < personas.Count && i < games.Count; ++i)
+                if (personas[i].Id == personaId) return games[i];
+            return null;
+        }
+
+        // The Scout's walk on the level on the map: in One Level the level, in
+        // Roguelite this floor with the HP carried in. Null when there is none.
+        public SolverResult ScoutWalk => Roguelite ? (CurrentRunLevel != null ? CurrentRunLevel.Solve : null) : ScoutSolve;
+
+        SolverResult scoutGameOf;
+        Playtrace scoutGame;
+
+        // The Scout's way played as a game, with the damage he counted, so his
+        // report can say what he takes on the way. Null when he has no way
+        // out alive. (In Roguelite it starts from full HP; the HP he reports
+        // is the solver's, with the HP carried in.)
+        public Playtrace ScoutGame()
+        {
+            SolverResult walk = ScoutWalk;
+            if (walk == null || !walk.Ran || !walk.Survivable || Report.Level.Empty) return null;
+            if (walk == scoutGameOf && scoutGame != null) return scoutGame;
+            scoutGame = Agents.Replay(Game, Report.Level, Report.Seed, walk.Path, ScoutRandomMode);
+            scoutGameOf = walk;
+            return scoutGame;
         }
 
         // Every value of the current game back to the programmer's.

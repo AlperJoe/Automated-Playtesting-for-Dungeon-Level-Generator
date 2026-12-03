@@ -19,6 +19,7 @@ namespace Playtester.Core
         readonly List<Level> levels;
         readonly List<ulong> seeds;
         readonly bool roguelite;
+        readonly PlaySettings settings;
 
         public GameDefinition Game { get; }
         public int LevelIndex { get; private set; }
@@ -32,9 +33,14 @@ namespace Playtester.Core
         // `levels` and `seeds` go together: the seed starts the level's dice.
         // With `roguelite` and more than one level, the levels are a run;
         // otherwise only the first level is played.
-        public PlayRun(GameDefinition game, IList<Level> levels, IList<ulong> seeds, bool roguelite)
+        // `settings` counts random amounts (null: rolled from the seed, like
+        // the game); the tool can show a game with the best, middle or worst
+        // damage this way.
+        public PlayRun(GameDefinition game, IList<Level> levels, IList<ulong> seeds, bool roguelite,
+                       PlaySettings settings = null)
         {
             Game = game;
+            this.settings = settings;
             this.levels = new List<Level>(levels);
             this.seeds = new List<ulong>(seeds);
             this.roguelite = roguelite;
@@ -74,7 +80,7 @@ namespace Playtester.Core
         public List<PlayEvent> Move(Dir d)
         {
             if (State.Result != PlayResult.Playing) return new List<PlayEvent>();
-            List<PlayEvent> events = Rules.Step(Game, Level, State, d);
+            List<PlayEvent> events = Rules.Step(Game, Level, State, d, settings);
             foreach (PlayEvent e in events)
                 if (State.Result != PlayResult.Playing && e.Stat < 0) EndText = WithoutResult(e.Text);
             return events;

@@ -8,14 +8,14 @@
 // the same poster as its banner, landing from below.
 //
 // Page 2, the level: its name, and under it its number ("THE DROWNED VAULT
-// #42"; the same number always gives the same level) with a small patch for
-// the expedition; on the right two square buttons, PLAY IN UNITY (Unity's
-// Game view) and BACK (to page 1), and a big red PLAY that plays the level
-// inside the window (GameScreen). The
-// map gets all the space under them. In Roguelite a row of floors picks
-// which level of the run the map shows. A row of AGENTS shows how each
-// persona's agent does on the level on the map; a click on one plays its
-// game inside the window. The G key makes another level.
+// #42"; the same number always gives the same level) with a small GO button
+// that makes the level of a typed number, and a small patch for the
+// expedition; on the right two square buttons, PLAY IN UNITY (Unity's Game
+// view) and BACK (to page 1), and a big red PLAY that plays the level inside
+// the window (GameScreen). The map gets all the space under them. In
+// Roguelite a row of floors picks which level of the run the map shows. How
+// the Scout and the agents do on the level is on the VANGUARD tab on the
+// left (ScoutPanel). The G key makes another level.
 //
 // The posters' pictures and the halftone dots are drawn for this project
 // (Editor/Art). The words are the tool's; numbers come from the game.
@@ -174,6 +174,20 @@ namespace Playtester.Editor
             number.RegisterValueChangedCallback(e => window.SeedChanged(e.newValue));
             binder.Add(() => number.SetValueWithoutNotify(state.Seed));
             numberRow.Add(number);
+            // GO: makes the level of the number typed in the box. (Enter, or a
+            // click anywhere else, does the same.)
+            var go = new VisualElement
+            {
+                tooltip = state.Roguelite ? "Makes the run of the number in the box." : "Makes the level of the number in the box.",
+            };
+            go.AddToClassList("vg-level__go");
+            go.Add(Theme.Text("GO", "vg-stencil", "vg-level__go-text"));
+            go.RegisterCallback<ClickEvent>(e =>
+            {
+                if (long.TryParse(number.text, out long typed) && typed != state.Seed) window.SeedChanged(typed);
+            });
+            Widgets.Pressable(go);
+            numberRow.Add(go);
             var badge = new VisualElement { pickingMode = PickingMode.Ignore };
             badge.AddToClassList("vg-banner");
             badge.AddToClassList(state.Roguelite ? "vg-banner--run" : "vg-banner--solo");
@@ -239,10 +253,6 @@ namespace Playtester.Editor
 
             // Roguelite: the floors of the run in one row.
             if (state.Roguelite && state.Run != null) page.Add(Floors(window));
-
-            // The agents: how each persona does on the level on the map.
-            if (!state.Report.Level.Empty && (state.Roguelite || state.Report.Passed) && state.Game.Personas.Count > 0)
-                page.Add(AgentsRow(window, binder));
 
             // The map, with all the space that is left. When no level kept the
             // rules there is no map: a pop-up says so and offers two ways on.
@@ -467,70 +477,6 @@ namespace Playtester.Editor
             }
             block.Add(grid);
             return block;
-        }
-
-        // The agents in one row: one tile per persona, green when its game on
-        // the level on the map reaches the exit, red when it dies there. A
-        // click on a tile plays that game here, step by step (WatchAgent).
-        // The tiles are made again when another level is on the map.
-        static VisualElement AgentsRow(PlaytesterWindow window, Binder binder)
-        {
-            ToolState state = window.State;
-            var block = new VisualElement();
-            block.AddToClassList("vg-agents");
-            block.Add(Theme.Text("AGENTS", "vg-stencil-bold", "vg-agents__title"));
-            var grid = Widgets.Row("vg-agents__grid");
-            Level shown = null;
-            void Fill()
-            {
-                if (state.Report.Level == shown) return;
-                shown = state.Report.Level;
-                grid.Clear();
-                List<Playtrace> games = state.AgentGames();
-                for (int i = 0; i < state.Game.Personas.Count && i < games.Count; ++i)
-                {
-                    Persona persona = state.Game.Personas[i];
-                    Playtrace t = games[i];
-                    bool won = t.Result == PlayResult.Won;
-                    var tile = new VisualElement();
-                    tile.AddToClassList("vg-agent");
-                    tile.AddToClassList(won ? "vg-agent--won" : "vg-agent--died");
-                    tile.Add(Theme.Text(persona.Name.ToUpperInvariant(), "vg-stencil", "vg-agent__name"));
-                    tile.Add(Theme.Text((won ? "EXIT IN " : "DIES AFTER ") + t.Steps + " STEPS", "vg-heavy",
-                                        "vg-agent__result"));
-                    tile.tooltip = persona.Name + ". " + persona.Description + "\n" + AgentLine(state.Game, t) +
-                                   "\nClick to watch it play.";
-                    tile.RegisterCallback<ClickEvent>(e => window.WatchAgent(persona));
-                    Widgets.Pressable(tile);
-                    grid.Add(tile);
-                }
-            }
-            Fill();
-            binder.Add(Fill);
-            block.Add(grid);
-            return block;
-        }
-
-        // An agent's game in one sentence: "It reaches the exit in 21 steps
-        // with 25 HP, taking 1 treasure and 2 monsters."
-        static string AgentLine(GameDefinition game, Playtrace t)
-        {
-            string line = t.Result == PlayResult.Won ? "It reaches the exit in " + t.Steps + " steps"
-                        : t.Stuck ? "It finds nowhere to go after " + t.Steps + " steps"
-                        : "It dies after " + t.Steps + " steps";
-            for (int i = 0; i < game.Stats.Count && i < t.Stats.Count; ++i)
-                if (!string.IsNullOrEmpty(game.Stats[i].MaxStat) && t.Result == PlayResult.Won)
-                {
-                    line += " with " + t.Stats[i] + " " + game.Stats[i].Label;
-                    break;
-                }
-            var took = new List<string>();
-            for (int i = 0; i < game.Objects.Count && i < t.Taken.Length; ++i)
-                if (t.Taken[i] > 0) took.Add(t.Taken[i] + " " + game.Objects[i].Id + (t.Taken[i] == 1 ? "" : "s"));
-            if (took.Count > 0)
-                line += ", taking " + (took.Count == 1 ? took[0]
-                                       : string.Join(", ", took.GetRange(0, took.Count - 1)) + " and " + took[took.Count - 1]);
-            return line + ".";
         }
 
         // The name of the first rule a floor broke, or null.
