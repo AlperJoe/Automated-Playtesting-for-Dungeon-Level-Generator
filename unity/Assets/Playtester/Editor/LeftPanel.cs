@@ -6,9 +6,8 @@
 // the level on the right. The rules for new levels are under the posters on
 // the expedition page (RulesPanel). The open tab sits on the panel's dark ink
 // with a red line under it; the other one is a raised button. The Vanguard
-// tab shows the face of the member that is open, and a small tag with the
-// Scout's verdict ("Waiting for a level", "Survived", "Died"), so the answer
-// shows even while the elements are open.
+// tab shows the face of the member that is open. The tabs are kept short, so
+// the reports below fit the window.
 //
 // Both tabs scroll only as a safety net for a small window, so their scroll
 // bars stay hidden; the mouse wheel still scrolls.
@@ -67,7 +66,6 @@ namespace Playtester.Editor
             var texts = new VisualElement();
             texts.AddToClassList("vg-tab__texts");
             texts.Add(Theme.Text("GAME RULES", "vg-stencil", "vg-tab__title"));
-            texts.Add(Theme.Text("All game elements", null, "vg-tab__sub"));
             tab.Add(texts);
             return tab;
         }
@@ -79,24 +77,12 @@ namespace Playtester.Editor
             tab.AddToClassList("vg-tab--scout");
             var members = ScoutPanel.Members(state.Game);
             string face = members[UnityEngine.Mathf.Clamp(state.Member, 0, members.Count - 1)].Portrait;
-            tab.Add(Theme.Picture(face, 40, 48, "vg-tab__avatar"));
+            tab.Add(Theme.Picture(face, 30, 36, "vg-tab__avatar"));
             var texts = new VisualElement();
             texts.AddToClassList("vg-tab__texts");
             texts.Add(Theme.Text("VANGUARD", "vg-stencil", "vg-tab__title"));
-            var tag = Theme.Text("", "vg-heavy", "vg-tag");
-            SetTag(tag, state);
-            window.PanelBinder.Add(() => SetTag(tag, state));
-            texts.Add(tag);
             tab.Add(texts);
             return tab;
-        }
-
-        static void SetTag(Label tag, ToolState state)
-        {
-            ScoutPanel.Verdict v = ScoutPanel.VerdictOf(state);
-            tag.text = ScoutPanel.TagText(v);
-            tag.EnableInClassList("vg-tag--died", v == ScoutPanel.Verdict.Died);
-            tag.EnableInClassList("vg-tag--plain", v == ScoutPanel.Verdict.NoCheck);
         }
     }
 }

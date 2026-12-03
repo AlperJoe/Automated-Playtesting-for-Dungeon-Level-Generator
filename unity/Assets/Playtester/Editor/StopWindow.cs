@@ -20,7 +20,7 @@ namespace Playtester.Editor
     public class StopWindow : EditorWindow
     {
         const string StylePath = "Assets/Playtester/Editor/Vanguard.uss";
-        static readonly Vector2 Size = new Vector2(380, 260);
+        static readonly Vector2 Size = new Vector2(300, 170);   // small, so the game stays in view
 
         public static void Open()
         {

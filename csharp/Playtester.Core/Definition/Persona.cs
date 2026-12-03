@@ -47,6 +47,7 @@ namespace Playtester.Core
         public string Id = "";
         public string Name = "";
         public string Description = "";   // what it wants, in words, for the designer
+        public string Nickname = "";      // a character's name for the screen ("Rosa"), or empty
 
         // False keeps the persona in the definition but out of the tool's
         // screens: it is not played there, and it can be switched on again.

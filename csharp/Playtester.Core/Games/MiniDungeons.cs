@@ -382,7 +382,7 @@ namespace Playtester.Core.Games
             {
                 new Persona
                 {
-                    Id = "runner", Name = "Shortcut Runner",
+                    Id = "runner", Name = "Shortcut Runner", Nickname = "Rosa",
                     Description = "Wants the exit in as few steps as possible.",
                     Step = -0.02, Death = -10, Win = 0.5, HpLeft = 0.003, Depth = 2, Risk = RandomMode.WorstCase,
                 },
@@ -396,15 +396,15 @@ namespace Playtester.Core.Games
                 },
                 new Persona
                 {
-                    Id = "killer", Name = "Monster Killer",
+                    Id = "killer", Name = "Monster Killer", Nickname = "Bruno",
                     Description = "Wants to kill monsters, and drinks potions to keep fighting.",
                     Step = -0.01, Death = -10, Win = 0.5, HpLeft = 0.003, Depth = 2, Risk = RandomMode.WorstCase,
                     Takes = { new ObjectWeight("monster", 1) },
                 },
                 new Persona
                 {
-                    Id = "hunter", Name = "Treasure Hunter",
-                    Description = "Wants treasure.",
+                    Id = "hunter", Name = "Treasure Hunter", Nickname = "Greta",
+                    Description = "Wants every treasure it can reach.",
                     Step = -0.01, Death = -10, Win = 0.5, HpLeft = 0.003, Depth = 2, Risk = RandomMode.WorstCase,
                     Takes = { new ObjectWeight("treasure", 1) },
                 },

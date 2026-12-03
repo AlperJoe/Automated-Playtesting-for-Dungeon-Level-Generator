@@ -38,55 +38,53 @@ def chevrons(x, y, n=2, w=70, h=34, gap=30, color=BRASS):
         out.append(P([(x, yy + h * 0.55), (x + w / 2, yy), (x + w, yy + h * 0.55), (x + w, yy + h), (x + w / 2, yy + h * 0.45), (x, yy + h)], color))
     return "".join(out)
 
-# ── Runner: leans forward, scarf streaming back, a raised stopwatch ──────────
+# ── Runner: upright like the others, a raised stopwatch, a scarf in the wind ─
 def runner():
-    b = [rays(537, 262, 16, 0.12), glow(537, 262, 230)]
+    cx, cy, r = 490, 226, 38
+    b = [rays(cx, cy, 16, 0.12), glow(cx, cy, 220)]
     # speed streaks behind
     for y, x0, x1 in [(250, 0, 150), (300, 0, 110), (350, 0, 170)]:
         b.append(P([(x0, y), (x1, y), (x1 - 18, y + 14), (x0, y + 14)], RED_DD))
     g = []
     # scarf streaming back (behind the body)
-    g.append(P([(250, 330), (40, 300), (70, 322), (0, 330), (60, 352), (20, 372), (240, 388)], SCARF))
-    g.append(P([(250, 330), (40, 300), (70, 322), (250, 352)], SCARF_D))
-    # body: coat leaning forward
-    g.append(P([(150, 720), (190, 520), (250, 430), (330, 410), (420, 450), (470, 560), (520, 720)], INK))
-    # raised forward arm to the watch
-    g.append(P([(380, 440), (430, 360), (452, 290), (488, 300), (470, 380), (430, 470)], INK))
-    g.append(P([(448, 300), (492, 290), (500, 318), (458, 328)], INK3))   # glove
-    # hood (leaning)
-    g.append(P([(300, 120), (230, 175), (205, 270), (220, 380), (262, 440), (360, 440), (410, 370), (420, 255), (380, 160)], INK))
-    g.append(P([(380, 160), (420, 255), (410, 370), (396, 380), (398, 262)], INK3))
+    g.append(P([(250, 430), (60, 392), (90, 414), (10, 424), (76, 446), (30, 468), (240, 476)], SCARF))
+    g.append(P([(250, 430), (60, 392), (90, 414), (250, 450)], SCARF_D))
+    # body: a coat, the same stance as the Scout
+    g.append(P([(40, 720), (95, 560), (180, 485), (300, 462), (420, 485), (500, 560), (560, 720)], INK))
+    # raised arm to the watch
+    g.append(P([(405, 505), (432, 380), (460, 290), (500, 296), (478, 400), (455, 515)], INK))
+    g.append(P([(456, 286), (504, 282), (508, 312), (462, 318)], INK3))   # glove
+    # hood
+    g.append(P([(300, 110), (220, 170), (196, 270), (208, 390), (250, 460), (352, 460), (398, 390), (408, 270), (380, 168)], INK))
+    g.append(P([(380, 168), (408, 270), (398, 390), (384, 400), (386, 272)], INK3))
     # face opening
-    g.append(P([(285, 215), (250, 270), (262, 372), (300, 412), (360, 398), (392, 330), (380, 240), (335, 205)], INK2))
-    # face planes, looking right
-    g.append(P([(318, 272), (378, 274), (372, 340), (338, 392), (316, 372), (328, 318)], BONE))
-    g.append(P([(318, 272), (328, 318), (316, 372), (300, 360), (300, 300)], BONE2))
-    g.append(P([(316, 372), (338, 392), (322, 404), (300, 396)], BONE3))
-    g.append(P([(270, 285), (300, 290), (298, 360), (274, 348)], SOOT))
+    g.append(P([(276, 210), (240, 268), (252, 372), (292, 414), (352, 400), (382, 330), (372, 238), (326, 200)], INK2))
+    # face planes, looking ahead
+    g.append(P([(310, 270), (370, 272), (364, 338), (330, 392), (308, 372), (320, 318)], BONE))
+    g.append(P([(310, 270), (320, 318), (308, 372), (292, 360), (292, 300)], BONE2))
+    g.append(P([(308, 372), (330, 392), (314, 404), (292, 396)], BONE3))
+    g.append(P([(262, 285), (292, 290), (290, 360), (266, 348)], SOOT))
     # eyes
-    g.append(P([(282, 262), (306, 258), (306, 266), (282, 270)], BRASS))
-    g.append(P([(330, 258), (366, 254), (364, 263), (330, 267)], BRASS))
+    g.append(P([(272, 262), (298, 258), (298, 266), (272, 270)], BRASS))
+    g.append(P([(322, 258), (358, 254), (356, 263), (322, 267)], BRASS))
     # collar
-    g.append(P([(240, 430), (350, 430), (380, 470), (300, 500), (250, 480)], RED_DD))
+    g.append(P([(232, 450), (350, 450), (384, 490), (300, 520), (244, 500)], RED_DD))
     # strap
-    g.append(P([(190, 720), (420, 470), (448, 494), (250, 720)], BONE))
-    # double arrow insignia (pointing forward)
+    g.append(P([(150, 720), (400, 500), (428, 522), (210, 720)], BONE))
+    # double arrow insignia (pointing ahead)
     for dx in (0, 34):
-        x = 300 + dx
+        x = 236 + dx
         g.append(P([(x, 560), (x + 30, 590), (x, 620), (x + 14, 620), (x + 44, 590), (x + 14, 560)], BRASS))
-    # stopwatch in the raised hand (turns with the body)
-    cx, cy, r = 472, 236, 42
+    b.append("".join(g))
+    # stopwatch in the raised hand
     b.append('<rect x="%g" y="%g" width="16" height="16" fill="%s"/>' % (cx - 8, cy - r - 20, INK))
     b.append('<rect x="%g" y="%g" width="30" height="8" fill="%s"/>' % (cx - 15, cy - r - 28, INK))
     b.append('<circle cx="%g" cy="%g" r="%g" fill="%s"/>' % (cx, cy, r + 8, INK))
     b.append('<circle cx="%g" cy="%g" r="%g" fill="%s"/>' % (cx, cy, r, "#FBEFC8"))
     b.append('<circle cx="%g" cy="%g" r="%g" fill="none" stroke="%s" stroke-width="5"/>' % (cx, cy, r - 9, BRASS))
-    b.append(P([(cx - 3, cy), (cx + 3, cy), (cx + 2, cy - 32), (cx - 2, cy - 32)], INK))
-    b.append(P([(cx, cy - 3), (cx, cy + 3), (cx + 24, cy + 14), (cx + 26, cy + 10)], RED_DD))
+    b.append(P([(cx - 3, cy), (cx + 3, cy), (cx + 2, cy - 28), (cx - 2, cy - 28)], INK))
+    b.append(P([(cx, cy - 3), (cx, cy + 3), (cx + 22, cy + 12), (cx + 24, cy + 8)], RED_DD))
     b.append('<circle cx="%g" cy="%g" r="5" fill="%s"/>' % (cx, cy, INK))
-    g.extend(b[5:])
-    del b[5:]
-    b.append('<g transform="rotate(8 330 720)">%s</g>' % "".join(g))
     return svg("".join(b))
 
 # ── Killer: crested helm with a T-visor, a raised sword ───────────────────────

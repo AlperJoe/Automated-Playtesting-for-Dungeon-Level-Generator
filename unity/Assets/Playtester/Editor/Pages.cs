@@ -80,6 +80,7 @@ namespace Playtester.Editor
             var headRow = Widgets.Row("vg-expedition__head");
             headRow.Add(Heading("CHOOSE YOUR EXPEDITION", "vg-heading"));
             headRow.Add(Widgets.Spacer());
+            headRow.Add(StartScreen.AlmanacButton());
             headRow.Add(Theme.Text(state.Game.Name.ToUpperInvariant(), "vg-stencil", "vg-expedition__game"));
             headRow.Add(IconButton(new Glyph(Glyph.Kind.Close, 20f), null, window.ShowStart,
                                    "Close " + state.Game.Name + " and go back to all games (Esc).", "vg-icon-button--close"));

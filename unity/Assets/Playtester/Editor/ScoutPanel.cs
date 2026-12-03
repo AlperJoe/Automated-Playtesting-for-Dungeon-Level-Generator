@@ -4,12 +4,13 @@
 // any player does.
 //
 // At the top, one mini button per member: Albert the Scout, then one per
-// active persona (the shortcut runner, the monster killer, the treasure
-// hunter). Each shows the member's face, name and, as a coloured edge, how
-// its game ends: green when it reaches the exit, red when it dies. A click
-// opens that member's report below. Every member has the same report, so
-// they can be compared at a glance:
-//   - the portrait, the name plate and a stamp (SURVIVED, DIED or STUCK);
+// active persona (Rosa the shortcut runner, Bruno the monster killer, Greta
+// the treasure hunter; the persona's Nickname). Each shows the member's face,
+// role and, as a coloured edge, how its game ends: green when it reaches the
+// exit, red when it dies. A click opens that member's report below. Every
+// member has the same report, so they can be compared at a glance:
+//   - the portrait with a stamp on it (SURVIVED, DIED or STUCK), and the name
+//     plate;
 //   - the HP at the exit with a bar, and the steps of its way (pointing at
 //     the steps shows that way on the map);
 //   - ON THE WAY: what it took, for each kind of thing, out of how many the
@@ -60,7 +61,7 @@ namespace Playtester.Editor
                 new Member
                 {
                     Short = "SCOUT", Rank = "THE SCOUT", Name = "ALBERT",
-                    Motto = "Goes in first.\nComes back with the truth.", Portrait = "scout",
+                    Motto = "Tries every way, and takes the one that leaves the most HP.", Portrait = "scout",
                 },
             };
             foreach (Persona p in game.ActivePersonas())
@@ -70,7 +71,9 @@ namespace Playtester.Editor
                 string portrait = "agent-" + p.Id;
                 members.Add(new Member
                 {
-                    Persona = p, Short = shortName, Rank = "AGENT", Name = shortName, Motto = p.Description,
+                    Persona = p, Short = shortName, Rank = "THE " + shortName,
+                    Name = string.IsNullOrEmpty(p.Nickname) ? shortName : p.Nickname.ToUpperInvariant(),
+                    Motto = p.Description,
                     Portrait = Theme.Art(portrait) != null ? portrait : "scout",
                 });
             }
@@ -210,11 +213,11 @@ namespace Playtester.Editor
                 cell.AddToClassList("vg-roster__member");
                 if (i == selected) cell.AddToClassList("vg-roster__member--on");
                 if (o.Known) cell.AddToClassList(o.Alive ? "vg-roster__member--won" : "vg-roster__member--died");
-                var face = Theme.Picture(m.Portrait, 60, 72, "vg-roster__face");
+                var face = Theme.Picture(m.Portrait, 50, 60, "vg-roster__face");
                 face.Add(Theme.Halftone("halftone-portrait", 4));
                 cell.Add(face);
                 cell.Add(Theme.Text(m.Short, "vg-stencil-bold", "vg-roster__name"));
-                cell.tooltip = (m.Persona == null ? "Albert the Scout" : m.Persona.Name) + ". " +
+                cell.tooltip = (m.Persona == null ? "Albert the Scout" : m.Persona.Nickname + " the " + m.Persona.Name.ToLowerInvariant()) + ". " +
                                m.Motto.Replace("\n", " ") + (o.Known ? "\n" + Line(o) : "");
                 cell.RegisterCallback<ClickEvent>(e => window.SelectMember(index));
                 Widgets.Pressable(cell);
@@ -237,14 +240,12 @@ namespace Playtester.Editor
         {
             var top = Widgets.Row("vg-scout__top");
 
-            // The portrait: an ink frame, halftone dots over the picture and
-            // a red shadow beside it (two layers, because USS has no box shadow).
+            // The portrait: an ink frame and halftone dots over the picture.
+            // The stamp sits on its lower edge, like a stamp on a photo, so
+            // the name plate beside it stays clear.
             var portrait = new VisualElement { pickingMode = PickingMode.Ignore };
             portrait.AddToClassList("vg-portrait");
-            var shadow = new VisualElement { pickingMode = PickingMode.Ignore };
-            shadow.AddToClassList("vg-portrait__shadow");
-            portrait.Add(shadow);
-            var frame = Theme.Picture(who.Portrait, 118, 140, "vg-portrait__frame");
+            var frame = Theme.Picture(who.Portrait, 104, 124, "vg-portrait__frame");
             frame.Add(Theme.Halftone("halftone-portrait", 5));
             portrait.Add(frame);
             top.Add(portrait);
@@ -269,15 +270,15 @@ namespace Playtester.Editor
                 word = state.Run.Survivable ? "SURVIVED" : "DIED";
             if (word.Length > 0)
             {
-                var stamp = Theme.Text(word, "vg-stencil", "vg-stamp");
-                if (word != "SURVIVED") stamp.AddToClassList("vg-stamp--died");
+                var stamp = Theme.Text(word, "vg-stencil", "vg-badge");
+                if (word != "SURVIVED") stamp.AddToClassList("vg-badge--died");
                 // The stamp lands only when the verdict or the member is new.
                 // The report is built again after every value change, and a
                 // stamp that kept landing would be noise.
                 string key = who.Short + word;
                 if (key != shownStamp) Widgets.EnterSoftly(stamp, "vg-stamp--enter", "vg-stamp--from");
                 shownStamp = key;
-                texts.Add(stamp);
+                portrait.Add(stamp);
             }
             else
             {

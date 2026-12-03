@@ -556,8 +556,8 @@
     flex-direction: row;
     align-items: center;
     margin: 0 4px;
-    padding: 8px 12px 6px;
-    min-height: 66px;
+    padding: 6px 12px 4px;
+    min-height: 48px;
     background-color: var(--raised);
     border-bottom-width: 5px;
     border-bottom-color: var(--raised);
@@ -1036,13 +1036,13 @@
 
 .vg-scout__top {
     align-items: stretch;
-    margin-bottom: 10px;
+    margin-bottom: 16px;
 }
 
-/* The portrait: ink frame, halftone, and a red shadow to the lower right. */
+/* The portrait: an ink frame and halftone, with the stamp on its lower edge. */
 .vg-portrait {
-    width: 118px;
-    height: 140px;
+    width: 104px;
+    height: 124px;
     flex-shrink: 0;
     margin-right: 16px;
 }
@@ -1060,8 +1060,8 @@
     position: absolute;
     left: 0;
     top: 0;
-    width: 118px;
-    height: 140px;
+    width: 104px;
+    height: 124px;
     border-width: 3px;
     border-color: var(--ink-deep);
     -unity-background-scale-mode: scale-and-crop;
@@ -1071,7 +1071,30 @@
 .vg-scout__texts {
     flex-grow: 1;
     flex-shrink: 1;
-    justify-content: space-between;
+    justify-content: center;
+}
+
+/* The verdict on the portrait: a small ink plate with a brass edge, turned a
+   little, like a stamp on a photo. Red when the member died. */
+.vg-badge {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    bottom: -8px;
+    padding: 1px 0 0;
+    background-color: var(--ink);
+    border-width: 2px;
+    border-color: var(--brass);
+    color: var(--brass);
+    font-size: 17px;
+    letter-spacing: 1.5px;
+    -unity-text-align: middle-center;
+    rotate: -4deg;
+}
+
+.vg-badge--died {
+    border-color: var(--blood);
+    color: var(--blood-hi);
 }
 
 /* Albert's name plate: the rank on a red strip, the name big, a brass rule,
@@ -1969,22 +1992,26 @@
 
 /* ── While the game runs ─────────────────────────────────────────────── */
 
+/* While the game runs, STOP is a small window at the top right, so the game
+   stays in view: a short title, a red STOP and a note. In a larger window
+   the parts keep their size and sit at the top. */
 .vg-playing {
     flex-grow: 1;
-    padding: 20px;
+    padding: 12px 14px;
     background-color: var(--ink);
 }
 
 .vg-playing__title {
-    font-size: 15px;
+    font-size: 13px;
     letter-spacing: 1.2px;
     color: var(--brass);
-    margin-bottom: 10px;
+    margin-bottom: 8px;
 }
 
 .vg-stop-wrap {
-    flex-grow: 1;
-    margin-bottom: 18px;
+    height: 78px;
+    max-width: 300px;
+    margin-bottom: 10px;
 }
 
 .vg-stop {
@@ -2001,14 +2028,15 @@
 }
 
 .vg-stop__text {
-    font-size: 84px;
-    letter-spacing: 6px;
+    font-size: 54px;
+    letter-spacing: 4px;
     color: var(--ink);
-    margin: -18px 0 -16px;
+    margin: -12px 0 -10px;
 }
 
 .vg-playing__note {
-    font-size: 15px;
+    max-width: 300px;
+    font-size: 13px;
     color: var(--muted);
     -unity-text-align: middle-center;
 }
@@ -2017,7 +2045,7 @@
    a win and red after a loss. */
 .vg-playing__title--won,
 .vg-playing__title--lost {
-    font-size: 22px;
+    font-size: 18px;
     color: var(--alive);
 }
 
@@ -2697,6 +2725,32 @@
     font-size: 26px;
     color: var(--bone);
     margin-right: 16px;
+}
+
+/* ALMANAC: a small button with a brass edge, on the start screen and the
+   expedition page. */
+.vg-almanac {
+    justify-content: center;
+    align-items: center;
+    padding: 3px 14px 2px;
+    background-color: var(--ink);
+    border-width: 2px;
+    border-color: var(--brass);
+    cursor: link;
+}
+
+.vg-almanac:hover {
+    background-color: var(--raised);
+}
+
+.vg-almanac__text {
+    font-size: 18px;
+    letter-spacing: 1.5px;
+    color: var(--brass);
+}
+
+.vg-expedition__head .vg-almanac {
+    margin-right: 18px;
 }
 
 /* The frame around PLAY: it grows out of PLAY and fades, every few seconds,
