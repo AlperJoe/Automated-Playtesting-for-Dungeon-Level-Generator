@@ -59,7 +59,7 @@ namespace Playtester.Editor
         const string StylePath = "Assets/Playtester/Editor/Vanguard.uss";
 
         static readonly Vector2 FullMinSize = new Vector2(1180, 740);
-        static readonly Vector2 PlayingSize = new Vector2(380, 260);
+        static readonly Vector2 PlayingSize = new Vector2(300, 170);   // small, so the game stays in view
 
         // How long a poster takes to rise before the level page appears, in
         // milliseconds. Vanguard.uss uses the same time for the rise, and the
@@ -253,6 +253,9 @@ namespace Playtester.Editor
                 // cannot, and the full Game view covers it, so PlayLayout
                 // opens a separate STOP window for it.
                 shrunkForPlay = !isDocked;
+                // Shrink now, not after the reload that starts Play mode, so a
+                // full-size STOP never covers the game while it loads.
+                if (shrunkForPlay) Shrink();
                 WriteSession();
                 PlayLayout.Begin(isDocked);
             }
