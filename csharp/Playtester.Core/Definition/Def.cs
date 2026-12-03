@@ -173,6 +173,22 @@ namespace Playtester.Core
             foreach (var c in game.Goal.Checks)
                 if (!cids.Add(c.Id)) Problem("check '" + c.Id + "' is used twice");
 
+            var pids2 = new HashSet<string>();
+            foreach (var p in game.Personas)
+            {
+                if (string.IsNullOrEmpty(p.Id)) Problem("a persona has no id");
+                if (!pids2.Add(p.Id)) Problem("persona id '" + p.Id + "' is used twice");
+                if (p.Step >= 0)
+                    Problem("persona '" + p.Id + "' must lose points for each step, or its agent never ends the game");
+                if (p.Depth < 1) Problem("persona '" + p.Id + "' must plan at least one target ahead");
+                if (p.Risk == RandomMode.Seeded)
+                    Problem("persona '" + p.Id + "' would read the damage rolled for the level; " +
+                            "use BestCase, Fixed or WorstCase");
+                foreach (var w in p.Takes)
+                    if (game.ObjectIndex(w.Object) < 0)
+                        Problem("persona '" + p.Id + "' values unknown object '" + w.Object + "'");
+            }
+
             if (game.HeroStartObject() < 0) Problem("no object marks where the hero starts");
             if (game.LevelFiles.Count > 0 && game.DefaultGround() < 0)
                 Problem("level files need a default ground object");

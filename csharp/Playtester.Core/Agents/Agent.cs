@@ -1,0 +1,462 @@
+// The agent: plays a level in the designer's place, as one persona
+// (Definition/Persona.cs). It plays with the same rules as the designer
+// (Rules), so it plays the same game.
+//
+// What it knows. It sees the whole map, which things are gone and the hero's
+// stats, like the player. It does not see the damage a monster will deal.
+// When it tries a plan, it plays the plan on a copy of the game, and the copy
+// counts damage the way its persona assumes (Persona.Risk: the best case, the
+// middle or the worst case). Those modes work the number out from the range
+// and never read the numbers rolled for the level; only the real game
+// (RandomMode.Seeded) reads them. After a fight, the hero's HP tells it what
+// the monster really did, as it tells the player.
+//
+// How it chooses. It picks a target, walks toward it, and picks again when it
+// gets there or when anything on the map was taken on the way (a fight, a
+// treasure, a potion). The candidates are the seven strategies of Holmgård
+// et al. (2014), read from the definition instead of written for MiniDungeons:
+//   - for each kind of Threat thing, the nearest one (the nearest monster);
+//   - for every other kind of thing the hero can take, the nearest one by the
+//     shortest way and the nearest one by the way with the fewest threats
+//     (the nearest treasure and the nearest potion, each two ways);
+//   - the win (the exit), by the shortest way and by the way with the fewest
+//     threats.
+// It tries each candidate on a copy: it walks there, then on to the win by
+// the better of the two ways, and scores what happened with the persona's
+// weights. With Depth 2 it can also go to a second target before the win.
+// It takes the candidate with the highest score; on a tie, the one listed
+// first. Holmgård et al. trained a network to choose between the strategies.
+// This agent needs no training, because trying each one on a copy turns the
+// weights into a choice directly.
+//
+// It has no randomness of its own, so the same level and seed always give the
+// same game.
+
+using System;
+using System.Collections.Generic;
+
+namespace Playtester.Core
+{
+    // What an agent did in one game.
+    public class Playtrace
+    {
+        public string Persona = "";
+        public List<Dir> Moves = new List<Dir>();
+        public List<int> Path = new List<int>();            // the hero's tiles, the start included
+        public PlayResult Result = PlayResult.Playing;
+        public string EndText = "";                         // the condition that ended the game, in words
+        public List<int> Stats = new List<int>();           // the stats at the end
+        public int[] Taken = new int[0];                    // per object index: how many the hero took
+        public double Score;                                // the persona's score for this game
+        public int Decisions;                               // how many times it chose a target
+        public bool Stuck;                                  // it found nothing to go to before the game ended
+
+        public int Steps => Moves.Count;
+
+        // How many of this object the hero took, for example monsters killed.
+        public int TakenOf(GameDefinition game, string objectId)
+        {
+            int i = game.ObjectIndex(objectId);
+            return i >= 0 && i < Taken.Length ? Taken[i] : 0;
+        }
+    }
+
+    public class Agent
+    {
+        const double Tie = 1e-9;   // scores closer than this count as equal
+
+        public GameDefinition Game { get; }
+        public Persona Persona { get; }
+
+        // How many times it chose a target since it started or was reset.
+        public int Decisions { get; private set; }
+
+        // How a copy counts damage: the persona's risk first, then, for a
+        // hero with no way to survive, each more hopeful one.
+        readonly List<PlaySettings> hopes = new List<PlaySettings>();
+        readonly double[] takeWeight;       // per object index
+        readonly bool[] threat;             // per object index: a Threat thing
+        readonly bool[] target;             // per object index: a thing worth going to
+        readonly List<int> winObjects = new List<int>();
+
+        // The plan: the tiles still to walk, and the map as it was when the
+        // plan was made (the level, and how many things were taken).
+        Level planLevel;
+        readonly List<int> plan = new List<int>();
+        int planNext;
+        int planTaken = -1;
+        int expectedHero = -1;
+
+        public Agent(GameDefinition game, Persona persona)
+        {
+            Game = game;
+            Persona = persona;
+            // Seeded would read the numbers rolled for the level, so it is
+            // never used here.
+            RandomMode[] gloomToHope = { RandomMode.WorstCase, RandomMode.Fixed, RandomMode.BestCase };
+            int first = Array.IndexOf(gloomToHope, persona.Risk);
+            if (first < 0) first = 1;
+            for (int i = first; i < gloomToHope.Length; ++i) hopes.Add(new PlaySettings(gloomToHope[i]));
+
+            foreach (Condition c in game.Goal.Win)
+            {
+                if (c.Kind != ConditionKind.OnObject) continue;
+                int o = game.ObjectIndex(c.Object);
+                if (o >= 0 && !winObjects.Contains(o)) winObjects.Add(o);
+            }
+            int n = game.Objects.Count;
+            takeWeight = new double[n];
+            threat = new bool[n];
+            target = new bool[n];
+            for (int i = 0; i < n; ++i)
+            {
+                ObjectDef o = game.Objects[i];
+                takeWeight[i] = persona.WeightOf(o.Id);
+                threat[i] = o.Category == Category.Threat;
+                target[i] = o.Layer == Layer.Thing && !o.HeroStart && !o.Blocks && !winObjects.Contains(i) &&
+                            DoesSomething(o);
+            }
+        }
+
+        // Forgets the plan, for a new game.
+        public void Reset()
+        {
+            planLevel = null;
+            plan.Clear();
+            planNext = 0;
+            planTaken = -1;
+            expectedHero = -1;
+            Decisions = 0;
+        }
+
+        // The next move in the game `state` on `level`, or null when the game
+        // is over or there is nothing to go to. It does not change the state:
+        // the caller plays the move, with the real rules.
+        public Dir? NextMove(Level level, PlayState state)
+        {
+            if (state.Result != PlayResult.Playing || state.Hero < 0) return null;
+            int taken = CountTaken(state);
+            if (level != planLevel || taken != planTaken || state.Hero != expectedHero || planNext >= plan.Count)
+                Choose(level, state, taken);
+            if (planNext >= plan.Count) return null;
+            int next = plan[planNext++];
+            expectedHero = next;
+            return DirTo(level, state.Hero, next);
+        }
+
+        // ── Choosing a target ───────────────────────────────────────────────
+
+        // A plan's score, and whether the plan ends in the hero's death.
+        struct Outcome
+        {
+            public double Score;
+            public bool Dies;
+        }
+
+        // Tries every candidate with the persona's damage and takes the one
+        // with the highest score. When every candidate ends in death, the
+        // hero is cornered: it then hopes, and counts the damage one step
+        // better (the worst case, then the middle, then the best case), until
+        // some way can be survived with luck.
+        void Choose(Level level, PlayState state, int taken)
+        {
+            ++Decisions;
+            planLevel = level;
+            planTaken = taken;
+            plan.Clear();
+            planNext = 0;
+            expectedHero = state.Hero;
+
+            List<int> chosen = null;
+            foreach (PlaySettings settings in hopes)
+            {
+                List<int> best = null;
+                Outcome bestOutcome = default;
+                bool allDie = true;
+                foreach (List<int> way in Candidates(level, state, true))
+                {
+                    Outcome o = Try(level, state, way, Persona.Depth, settings);
+                    allDie &= o.Dies;
+                    if (best == null || o.Score > bestOutcome.Score + Tie)
+                    {
+                        best = way;
+                        bestOutcome = o;
+                    }
+                }
+                chosen = best;
+                if (!allDie) break;
+            }
+            if (chosen != null) plan.AddRange(chosen);
+        }
+
+        // Walks `way` on a copy of `from`, then adds the best that can follow
+        // with `depth` targets of planning.
+        Outcome Try(Level level, PlayState from, List<int> way, int depth, PlaySettings settings)
+        {
+            PlayState s = from.Clone();
+            Outcome o = Walk(level, s, way, settings);
+            if (s.Result != PlayResult.Playing) return o;
+            Outcome next = Follow(level, s, depth - 1, settings);
+            return new Outcome { Score = o.Score + next.Score, Dies = next.Dies };
+        }
+
+        // The best that can follow from `s`: the way to the win, or, with
+        // depth left, another target first. Nothing to go to scores 0.
+        Outcome Follow(Level level, PlayState s, int depth, PlaySettings settings)
+        {
+            Outcome best = default;
+            bool any = false;
+            foreach (List<int> way in Candidates(level, s, depth > 0))
+            {
+                Outcome o = Try(level, s, way, depth, settings);
+                if (!any || o.Score > best.Score)
+                {
+                    best = o;
+                    any = true;
+                }
+            }
+            return best;
+        }
+
+        // Walks `way` in `s`, counting damage with `settings`, and scores each
+        // step with the persona's weights. Stops when the game ends.
+        Outcome Walk(Level level, PlayState s, List<int> way, PlaySettings settings)
+        {
+            double score = 0;
+            foreach (int cell in way)
+            {
+                Dir? d = DirTo(level, s.Hero, cell);
+                if (d == null) break;
+                int thing = level.Thing[cell];
+                bool there = thing >= 0 && !s.Removed[cell];
+                Rules.Step(Game, level, s, d.Value, settings);
+                score += Persona.Step;
+                if (there && s.Removed[cell]) score += takeWeight[thing];
+                if (s.Result == PlayResult.Lost) return new Outcome { Score = score + Persona.Death, Dies = true };
+                if (s.Result == PlayResult.Won) return new Outcome { Score = score + Persona.Win };
+            }
+            return new Outcome { Score = score };
+        }
+
+        // The ways to the candidates, in a fixed order: for each kind of
+        // thing, in the definition's order, the nearest one, and for kinds
+        // that are not threats also the nearest one by the way with the fewest
+        // threats; then the win by the shortest and by the safest way. A way
+        // is the list of tiles to walk, without the hero's own tile. The same
+        // way is listed once. Without `things`, only the ways to the win.
+        List<List<int>> Candidates(Level level, PlayState s, bool things)
+        {
+            var ways = new List<List<int>>();
+            int n = level.Ground.Length;
+            var shortParent = new int[n];
+            var safeParent = new int[n];
+            int[] shortest = Search(level, s, false, shortParent);
+            int[] safest = Search(level, s, true, safeParent);
+            if (things)
+                for (int obj = 0; obj < Game.Objects.Count; ++obj)
+                {
+                    if (!target[obj]) continue;
+                    AddWay(ways, Nearest(level, s, obj, shortest), s.Hero, shortParent);
+                    if (!threat[obj]) AddWay(ways, Nearest(level, s, obj, safest), s.Hero, safeParent);
+                }
+            AddWay(ways, NearestWin(level, shortest), s.Hero, shortParent);
+            AddWay(ways, NearestWin(level, safest), s.Hero, safeParent);
+            return ways;
+        }
+
+        // The tile of the nearest thing of kind `obj` that is still there, by
+        // `cost`, or -1. On a tie, the first tile in the map's order.
+        int Nearest(Level level, PlayState s, int obj, int[] cost)
+        {
+            int best = -1;
+            for (int i = 0; i < level.Thing.Length; ++i)
+            {
+                if (level.Thing[i] != obj || s.Removed[i] || i == s.Hero || cost[i] == int.MaxValue) continue;
+                if (best < 0 || cost[i] < cost[best]) best = i;
+            }
+            return best;
+        }
+
+        int NearestWin(Level level, int[] cost)
+        {
+            int best = -1;
+            for (int i = 0; i < level.Ground.Length; ++i)
+            {
+                if (cost[i] == int.MaxValue || cost[i] == 0) continue;
+                if (!winObjects.Contains(level.Ground[i]) && !winObjects.Contains(level.Thing[i])) continue;
+                if (best < 0 || cost[i] < cost[best]) best = i;
+            }
+            return best;
+        }
+
+        static void AddWay(List<List<int>> ways, int to, int from, int[] parent)
+        {
+            if (to < 0) return;
+            var way = new List<int>();
+            for (int c = to; c != from && c >= 0; c = parent[c]) way.Add(c);
+            way.Reverse();
+            foreach (List<int> w in ways)
+                if (Same(w, way)) return;
+            ways.Add(way);
+        }
+
+        static bool Same(List<int> a, List<int> b)
+        {
+            if (a.Count != b.Count) return false;
+            for (int i = 0; i < a.Count; ++i)
+                if (a[i] != b[i]) return false;
+            return true;
+        }
+
+        // The cost of reaching every tile from the hero, with the things that
+        // are gone left out; int.MaxValue where the hero cannot go. Each step
+        // costs 1. With `safe`, stepping on a threat that is still there costs
+        // more than any way without one, so the way with the fewest threats
+        // wins, and then the shortest of those.
+        int[] Search(Level level, PlayState s, bool safe, int[] parent)
+        {
+            int n = level.Ground.Length;
+            int big = n + 1;
+            var cost = new int[n];
+            var done = new bool[n];
+            for (int i = 0; i < n; ++i)
+            {
+                cost[i] = int.MaxValue;
+                parent[i] = -1;
+            }
+            cost[s.Hero] = 0;
+            // The map is small (144 tiles for MiniDungeons), so the plain
+            // version of Dijkstra's search, which looks for the cheapest open
+            // tile each round, is fast enough.
+            while (true)
+            {
+                int c = -1;
+                for (int i = 0; i < n; ++i)
+                    if (!done[i] && cost[i] != int.MaxValue && (c < 0 || cost[i] < cost[c])) c = i;
+                if (c < 0) break;
+                done[c] = true;
+                // The game ends on a win tile, so no way goes on through one.
+                if (c != s.Hero && IsWin(level, c)) continue;
+                int x = c % level.Width, y = c / level.Width;
+                for (int d = 0; d < 4; ++d)
+                {
+                    int nx = x + Dx[d], ny = y + Dy[d];
+                    if (!level.Inside(nx, ny)) continue;
+                    int nb = level.Cell(nx, ny);
+                    if (done[nb] || !Open(level, s, nb)) continue;
+                    int step = 1;
+                    int t = level.Thing[nb];
+                    if (safe && t >= 0 && !s.Removed[nb] && threat[t]) step += big;
+                    if (cost[c] + step >= cost[nb]) continue;
+                    cost[nb] = cost[c] + step;
+                    parent[nb] = c;
+                }
+            }
+            return cost;
+        }
+
+        bool IsWin(Level level, int cell) => winObjects.Contains(level.Ground[cell]) || winObjects.Contains(level.Thing[cell]);
+
+        // Can the hero stand on this tile now? Like Rules.CanMove: things that
+        // are gone do not block.
+        bool Open(Level level, PlayState s, int cell)
+        {
+            int g = level.Ground[cell];
+            if (g < 0 || Game.Objects[g].Blocks) return false;
+            int t = level.Thing[cell];
+            return t < 0 || s.Removed[cell] || !Game.Objects[t].Blocks;
+        }
+
+        // ── Small helpers ───────────────────────────────────────────────────
+
+        static readonly int[] Dx = { 1, -1, 0, 0 };
+        static readonly int[] Dy = { 0, 0, 1, -1 };
+
+        static bool DoesSomething(ObjectDef o)
+        {
+            foreach (Behavior b in o.Behaviors)
+                if (b.Trigger == Trigger.OnEnter && b.Effects.Count > 0) return true;
+            return false;
+        }
+
+        static int CountTaken(PlayState s)
+        {
+            int count = 0;
+            foreach (bool r in s.Removed)
+                if (r) ++count;
+            return count;
+        }
+
+        // The move from one tile to the tile next to it, or null.
+        public static Dir? DirTo(Level level, int from, int to)
+        {
+            if (from < 0 || to < 0) return null;
+            int fx = from % level.Width, fy = from / level.Width;
+            int tx = to % level.Width, ty = to / level.Width;
+            if (tx == fx + 1 && ty == fy) return Dir.Right;
+            if (tx == fx - 1 && ty == fy) return Dir.Left;
+            if (tx == fx && ty == fy + 1) return Dir.Down;
+            if (tx == fx && ty == fy - 1) return Dir.Up;
+            return null;
+        }
+
+        // The tile a move leads to, or -1 off the map.
+        public static int Neighbor(Level level, int cell, Dir d)
+        {
+            int x = cell % level.Width, y = cell / level.Width;
+            switch (d)
+            {
+                case Dir.Up: --y; break;
+                case Dir.Down: ++y; break;
+                case Dir.Left: --x; break;
+                case Dir.Right: ++x; break;
+            }
+            return level.Inside(x, y) ? level.Cell(x, y) : -1;
+        }
+    }
+
+    public static class Agents
+    {
+        // One game of `level`, played by an agent as `persona`. The monsters'
+        // damage is rolled from `seed`, like the real game, and the agent
+        // learns it only in the fight.
+        public static Playtrace Play(GameDefinition game, Level level, ulong seed, Persona persona, int turnLimit = 1000)
+        {
+            var agent = new Agent(game, persona);
+            var trace = new Playtrace { Persona = persona.Id, Taken = new int[game.Objects.Count] };
+            var real = new PlaySettings(RandomMode.Seeded, turnLimit);
+            PlayState s = Rules.Start(game, level, seed);
+            trace.Path.Add(s.Hero);
+            while (s.Result == PlayResult.Playing)
+            {
+                Dir? d = agent.NextMove(level, s);
+                if (d == null)
+                {
+                    trace.Stuck = true;
+                    break;
+                }
+                int cell = Agent.Neighbor(level, s.Hero, d.Value);
+                int thing = cell >= 0 ? level.Thing[cell] : -1;
+                bool there = thing >= 0 && !s.Removed[cell];
+                List<PlayEvent> events = Rules.Step(game, level, s, d.Value, real);
+                if (events.Count == 0 && s.Hero != cell) break;   // the move could not be made
+                trace.Moves.Add(d.Value);
+                trace.Path.Add(s.Hero);
+                trace.Score += persona.Step;
+                if (there && s.Removed[cell])
+                {
+                    ++trace.Taken[thing];
+                    trace.Score += persona.WeightOf(game.Objects[thing].Id);
+                }
+                foreach (PlayEvent e in events)
+                    if (e.Stat < 0) trace.EndText = e.Text;
+            }
+            trace.Result = s.Result;
+            if (s.Result == PlayResult.Lost) trace.Score += persona.Death;
+            if (s.Result == PlayResult.Won) trace.Score += persona.Win;
+            trace.Stats = new List<int>(s.Stats);
+            trace.Decisions = agent.Decisions;
+            return trace;
+        }
+    }
+}

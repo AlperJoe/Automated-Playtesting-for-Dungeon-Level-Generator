@@ -17,6 +17,12 @@
 // green. QUIT goes away then, so only one button leads back. Esc goes back to
 // the level page at any time.
 //
+// An agent can play instead of the designer: a click on an agent on the
+// level page gives this screen that persona's agent as its pilot. The agent
+// then chooses every move, one step every AgentStepMs, with the same rules
+// and the same dice. The HUD names the persona, Space pauses, and the keys
+// that move the hero do nothing.
+//
 // Nothing here knows a particular game: the names, the stats and the
 // pictures come from the game definition.
 
@@ -34,10 +40,12 @@ namespace Playtester.Editor
         const long NextLevelMs = 900;
         const double PopupSeconds = 1.2;
         const double VanishSeconds = 0.3;
+        const long AgentStepMs = 180;   // an agent's pace: one step this often
         static readonly Color Hurt = new Color32(229, 83, 75, 255);   // a lighter red, easy to read on the map
 
         readonly PlaytesterWindow window;
         readonly PlayRun play;
+        readonly Agent pilot;           // the agent that plays, or null when the designer plays
         readonly MapMarks marks = new MapMarks();
         readonly List<Popup> popups = new List<Popup>();
         readonly HashSet<KeyCode> held = new HashSet<KeyCode>();   // one press, one step
@@ -48,11 +56,15 @@ namespace Playtester.Editor
         MapView board;
         bool waitingForNext;   // a run level was cleared; the next one comes soon
         bool closed;
+        bool paused;           // the agent waits (Space)
+        bool stuck;            // the agent found nowhere to go
+        IVisualElementScheduledItem ticker;
 
-        public GameScreen(PlaytesterWindow window, PlayRun play)
+        public GameScreen(PlaytesterWindow window, PlayRun play, Agent pilot = null)
         {
             this.window = window;
             this.play = play;
+            this.pilot = pilot;
         }
 
         // Builds the screen into `holder`, with the first level on the board.
@@ -77,6 +89,16 @@ namespace Playtester.Editor
             levelTag = Theme.Text("", "vg-stencil", "vg-ingame__floor-value");
             floor.Add(levelTag);
             leftSide.Add(floor);
+            if (pilot != null)
+            {
+                // Who is playing: the persona, and what it wants.
+                var who = new VisualElement { tooltip = pilot.Persona.Description };
+                who.AddToClassList("vg-ingame__floor");
+                who.Add(Theme.Text("AGENT", "vg-heavy", "vg-ingame__floor-label"));
+                who.Add(Theme.Text(pilot.Persona.Name.ToUpperInvariant(), "vg-stencil", "vg-ingame__agent-name"));
+                who.Add(Theme.Text(pilot.Persona.Description, null, "vg-ingame__agent-wants"));
+                leftSide.Add(who);
+            }
             stats = new VisualElement();
             stats.AddToClassList("vg-ingame__stats");
             leftSide.Add(stats);
@@ -96,9 +118,13 @@ namespace Playtester.Editor
             middle.Add(boardHolder);
             holder.Add(middle);
 
-            holder.Add(Theme.Text("Arrow keys or W, A, S, D move.   R restarts.   Esc quits.", null, "vg-ingame__help"));
+            holder.Add(Theme.Text(pilot != null
+                                      ? "The agent plays.   Space pauses.   R restarts.   Esc quits."
+                                      : "Arrow keys or W, A, S, D move.   R restarts.   Esc quits.",
+                                  null, "vg-ingame__help"));
 
             ShowLevel();
+            if (pilot != null) ticker = holder.schedule.Execute(AgentStep).Every(AgentStepMs);
         }
 
         // The stamp, a line under it and the two buttons. Hidden while playing.
@@ -113,7 +139,9 @@ namespace Playtester.Editor
 
             buttons = Widgets.Row("vg-ingame__buttons");
             buttons.Add(EndButton("BACK", "Back to the level page.", window.LeaveGame, "vg-ingame__main--back"));
-            buttons.Add(EndButton("PLAY AGAIN", play.Roguelite ? "Starts the run again." : "Plays the level again.",
+            buttons.Add(EndButton(pilot != null ? "WATCH AGAIN" : "PLAY AGAIN",
+                                  pilot != null ? "The agent plays the level again."
+                                  : play.Roguelite ? "Starts the run again." : "Plays the level again.",
                                   Restart, "vg-ingame__main--again"));
             endLayer.Add(buttons);
 
@@ -146,6 +174,7 @@ namespace Playtester.Editor
         {
             closed = true;
             waitingForNext = false;
+            ticker?.Pause();
         }
 
         // ── Keys ────────────────────────────────────────────────────────────
@@ -158,6 +187,21 @@ namespace Playtester.Editor
             {
                 window.LeaveGame();
                 return true;
+            }
+            if (pilot != null)
+            {
+                // The agent moves the hero; the designer can pause or restart.
+                if (key == KeyCode.Space)
+                {
+                    if (held.Add(key)) paused = !paused;
+                    return true;
+                }
+                if (key == KeyCode.R)
+                {
+                    if (held.Add(key)) Restart();
+                    return true;
+                }
+                return false;
             }
             Dir dir;
             switch (key)
@@ -192,6 +236,9 @@ namespace Playtester.Editor
 
         void Restart()
         {
+            pilot?.Reset();
+            stuck = false;
+            paused = false;
             play.Restart();
             ShowLevel();
             Widgets.EnterSoftly(boardHolder);
@@ -211,6 +258,20 @@ namespace Playtester.Editor
             quit.style.display = DisplayStyle.Flex;
             UpdateHud();
             if (play.Over) ShowEnd();   // a level without a start tile ends at once
+        }
+
+        // The agent's turn: it looks at the game and makes one move.
+        void AgentStep()
+        {
+            if (closed || paused || stuck || waitingForNext || play.Over || play.LevelCleared) return;
+            Dir? d = pilot.NextMove(play.Level, play.State);
+            if (d == null)
+            {
+                stuck = true;
+                ShowEnd();
+                return;
+            }
+            Move(d.Value);
         }
 
         void Move(Dir d)
@@ -319,7 +380,12 @@ namespace Playtester.Editor
             bool cleared = play.LevelCleared;
             bool won = play.State.Result == PlayResult.Won;
             int k = play.LevelIndex + 1, n = play.LevelCount;
-            if (cleared)
+            if (stuck && !play.Over)
+            {
+                stamp.text = "STUCK";
+                endLine.text = "The agent found nowhere to go.";
+            }
+            else if (cleared)
             {
                 stamp.text = "LEVEL " + k + " CLEARED";
                 endLine.text = "Level " + (k + 1) + " of " + n + " is next.";
@@ -328,13 +394,14 @@ namespace Playtester.Editor
             {
                 stamp.text = won ? "WON" : "DIED";
                 endLine.text = play.EndText;
+                if (pilot != null) endLine.text += " " + play.State.Turn + " steps.";
             }
             else
             {
                 stamp.text = won ? "RUN COMPLETE" : "RUN OVER";
                 endLine.text = won ? "All " + n + " levels cleared." : play.EndText + " Level " + k + " of " + n + ".";
             }
-            stamp.EnableInClassList("vg-ingame__stamp--lost", !won);
+            stamp.EnableInClassList("vg-ingame__stamp--lost", !won || stuck);
             buttons.style.display = cleared ? DisplayStyle.None : DisplayStyle.Flex;
             // At the end BACK is the way back, so QUIT goes away.
             quit.style.display = cleared ? DisplayStyle.Flex : DisplayStyle.None;

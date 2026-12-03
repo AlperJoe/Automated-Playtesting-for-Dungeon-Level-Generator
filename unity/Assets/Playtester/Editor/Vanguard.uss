@@ -2497,6 +2497,81 @@
     flex-wrap: nowrap;
 }
 
+/* The agents: one tile per persona, in one row under the top row (or under
+   the floors). The left edge is green when the agent reaches the exit and
+   red when it dies. */
+.vg-agents {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+.vg-agents__title {
+    font-size: 18px;
+    letter-spacing: 1px;
+    color: var(--bone);
+    margin: 0 14px 0 0;
+}
+
+.vg-agents__grid {
+    flex-direction: row;
+    flex-wrap: nowrap;
+}
+
+.vg-agent {
+    min-width: 150px;
+    margin: 0 6px 0 0;
+    padding: 5px 10px 4px;
+    background-color: var(--soot);
+    border-width: 2px;
+    border-left-width: 6px;
+    border-color: var(--alive);
+    cursor: link;
+}
+
+.vg-agent:hover {
+    background-color: var(--raised);
+}
+
+.vg-agent--died {
+    border-color: var(--blood);
+}
+
+.vg-agent__name {
+    font-size: 18px;
+    letter-spacing: 1px;
+    color: var(--bone);
+    white-space: nowrap;
+}
+
+.vg-agent__result {
+    margin-top: 1px;
+    font-size: 11px;
+    letter-spacing: 1px;
+    color: var(--muted);
+    white-space: nowrap;
+}
+
+.vg-agent--died .vg-agent__result {
+    color: var(--blood-hi);
+}
+
+/* In the game: who is playing, when an agent plays. */
+.vg-ingame__agent-name {
+    margin: -2px 0 0;
+    font-size: 30px;
+    letter-spacing: 1px;
+    color: var(--brass);
+    white-space: normal;
+}
+
+.vg-ingame__agent-wants {
+    margin-top: 2px;
+    font-size: 13px;
+    color: var(--muted);
+    white-space: normal;
+}
+
 /* ── The expedition page's head: the heading, the game, ALL GAMES ────── */
 
 .vg-expedition__head {
