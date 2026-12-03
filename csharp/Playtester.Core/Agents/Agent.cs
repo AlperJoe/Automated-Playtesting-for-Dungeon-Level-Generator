@@ -23,7 +23,7 @@
 //     threats.
 // It tries each candidate on a copy: it walks there, then on to the win by
 // the better of the two ways, and scores what happened with the persona's
-// weights. With Depth 2 it can also go to a second target before the win.
+// weights, the HP left at the win included. With Depth 2 it can also go to a second target before the win.
 // It takes the candidate with the highest score. When two candidates score
 // the same, its goal does not care which, so it takes the one where the hero
 // loses less HP (no player takes damage for nothing, and a potion drunk later
@@ -257,13 +257,14 @@ namespace Playtester.Core
                 if (there && s.Removed[cell]) score += takeWeight[thing];
                 if (s.Result == PlayResult.Lost)
                     return new Outcome { Score = score + Persona.Death, Dies = true, Lost = lost, Hp = HpOf(s) };
-                if (s.Result == PlayResult.Won) return new Outcome { Score = score + Persona.Win, Lost = lost, Hp = HpOf(s) };
+                if (s.Result == PlayResult.Won)
+                    return new Outcome { Score = score + Persona.Win + Persona.HpLeft * HpOf(s), Lost = lost, Hp = HpOf(s) };
             }
             return new Outcome { Score = score, Lost = lost, Hp = HpOf(s) };
         }
 
         // The stat the lose condition watches (HP), or 0 when there is none.
-        int HpOf(PlayState s) => hpStat >= 0 && hpStat < s.Stats.Count ? s.Stats[hpStat] : 0;
+        internal int HpOf(PlayState s) => hpStat >= 0 && hpStat < s.Stats.Count ? s.Stats[hpStat] : 0;
 
         // The ways to the candidates, in a fixed order: for each kind of
         // thing, in the definition's order, the nearest one, and for kinds
@@ -480,7 +481,7 @@ namespace Playtester.Core
             }
             trace.Result = s.Result;
             if (s.Result == PlayResult.Lost) trace.Score += persona.Death;
-            if (s.Result == PlayResult.Won) trace.Score += persona.Win;
+            if (s.Result == PlayResult.Won) trace.Score += persona.Win + persona.HpLeft * agent.HpOf(s);
             trace.Stats = new List<int>(s.Stats);
             trace.Decisions = agent.Decisions;
             return trace;

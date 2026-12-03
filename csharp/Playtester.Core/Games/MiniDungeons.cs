@@ -366,7 +366,13 @@ namespace Playtester.Core.Games
             //   - hurry: the runner loses 0.02 a step.
             // On its own, hurry changes almost nothing: a player who wants
             // nothing else already takes the shortest way. Potions have no
-            // weight: they only help the other goals. All four assume the
+            // weight, but every persona gets 0.003 for each HP left at the
+            // exit, so HP is worth keeping. A potion's 10 HP is then worth
+            // 0.03: more than a detour of one tile (2 steps, 0.02) for the
+            // base, less than that detour for the runner (0.04), so a hurt
+            // persona takes a potion next to its way and the runner keeps
+            // its hurry. A fight (14 HP assumed) costs the runner as much as
+            // 2 steps. This weight is not in the papers. All four assume the
             // worst damage (14) for monsters they have not fought, so they
             // keep a margin of HP like a careful player, and plan two targets
             // ahead. So they differ only in their weights.
@@ -376,27 +382,27 @@ namespace Playtester.Core.Games
                 {
                     Id = "runner", Name = "Shortcut Runner",
                     Description = "Wants the exit in as few steps as possible.",
-                    Step = -0.02, Death = -10, Win = 0.5, Depth = 2, Risk = RandomMode.WorstCase,
+                    Step = -0.02, Death = -10, Win = 0.5, HpLeft = 0.003, Depth = 2, Risk = RandomMode.WorstCase,
                 },
                 new Persona
                 {
                     Id = "coward", Name = "Coward",
                     Description = "Avoids fights. Takes a longer way to stay away from monsters.",
-                    Step = -0.01, Death = -10, Win = 0.5, Depth = 2, Risk = RandomMode.WorstCase,
+                    Step = -0.01, Death = -10, Win = 0.5, HpLeft = 0.003, Depth = 2, Risk = RandomMode.WorstCase,
                     Takes = { new ObjectWeight("monster", -0.1) },
                 },
                 new Persona
                 {
                     Id = "killer", Name = "Monster Killer",
                     Description = "Wants to kill monsters, and drinks potions to keep fighting.",
-                    Step = -0.01, Death = -10, Win = 0.5, Depth = 2, Risk = RandomMode.WorstCase,
+                    Step = -0.01, Death = -10, Win = 0.5, HpLeft = 0.003, Depth = 2, Risk = RandomMode.WorstCase,
                     Takes = { new ObjectWeight("monster", 1) },
                 },
                 new Persona
                 {
                     Id = "hunter", Name = "Treasure Hunter",
                     Description = "Wants treasure.",
-                    Step = -0.01, Death = -10, Win = 0.5, Depth = 2, Risk = RandomMode.WorstCase,
+                    Step = -0.01, Death = -10, Win = 0.5, HpLeft = 0.003, Depth = 2, Risk = RandomMode.WorstCase,
                     Takes = { new ObjectWeight("treasure", 1) },
                 },
             };

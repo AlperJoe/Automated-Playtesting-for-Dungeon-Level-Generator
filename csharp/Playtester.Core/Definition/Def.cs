@@ -173,9 +173,14 @@ namespace Playtester.Core
             foreach (var c in game.Goal.Checks)
                 if (!cids.Add(c.Id)) Problem("check '" + c.Id + "' is used twice");
 
+            bool hpWatched = false;
+            foreach (var c in game.Goal.Lose)
+                if (c.Kind == ConditionKind.StatAtMost && game.StatIndex(c.Stat) >= 0) hpWatched = true;
             var pids2 = new HashSet<string>();
             foreach (var p in game.Personas)
             {
+                if (p.HpLeft != 0 && !hpWatched)
+                    Problem("persona '" + p.Id + "' values HP left, but no lose condition watches a stat like HP");
                 if (string.IsNullOrEmpty(p.Id)) Problem("a persona has no id");
                 if (!pids2.Add(p.Id)) Problem("persona id '" + p.Id + "' is used twice");
                 if (p.Step >= 0)

@@ -27,14 +27,19 @@ namespace Playtester.Tests
             return game;
         }
 
-        // One game as the persona; `depth` 0 keeps the persona's own depth,
-        // and `death` NaN keeps its own death weight.
+        // One game as the persona; `depth` 0 keeps the persona's own depth.
+        // `reckless` moves it to the reckless end of the care axis: dying and
+        // HP left are worth nothing.
         static Playtrace PlayAs(GameDefinition game, Level level, string persona, int depth = 0,
-                                RandomMode risk = RandomMode.Fixed, ulong seed = 1, double death = double.NaN)
+                                RandomMode risk = RandomMode.Fixed, ulong seed = 1, bool reckless = false)
         {
             Persona p = game.FindPersona(persona).Clone();
             if (depth > 0) p.Depth = depth;
-            if (!double.IsNaN(death)) p.Death = death;
+            if (reckless)
+            {
+                p.Death = 0;
+                p.HpLeft = 0;
+            }
             p.Risk = risk;
             return Agents.Play(game, level, seed, p);
         }
@@ -52,6 +57,7 @@ namespace Playtester.Tests
                 CheckEq(p.Death, -10.0, p.Id + " loses more for dying than a level can give");
                 CheckEq(p.Risk, RandomMode.WorstCase, p.Id + " assumes the worst damage");
                 CheckEq(p.Depth, 2, p.Id + " plans two targets ahead");
+                CheckEq(p.HpLeft, 0.003, p.Id + " gets 0.003 for each HP left at the exit");
             }
             CheckEq(game.FindPersona("runner").Step, -0.02, "the runner loses twice as much for a step");
             CheckEq(game.FindPersona("coward").WeightOf("monster"), -0.1, "the coward pays 0.1 a fight");
@@ -105,10 +111,10 @@ namespace Playtester.Tests
             // is 30 steps. Dying costs every persona more than anything else,
             // so the runner, the coward and the hunter walk the 30 steps. The
             // killer kills the two monsters it survives, goes back and takes
-            // the safe way. Without a death weight (the reckless end of the
-            // care axis) the runner takes the short way and dies, because 30
-            // steps cost it 0.6 and the exit gives only 0.5; the reckless
-            // killer dies with all three monsters killed.
+            // the safe way. At the reckless end of the care axis (dying and HP
+            // left are worth nothing) the runner takes the short way and dies,
+            // because 30 steps cost it 0.6 and the exit gives only 0.5; the
+            // reckless killer dies with all three monsters killed.
             GameDefinition deadly = FixedDamage(14);
             Level detour = LevelFile.Parse(deadly,
                 "EmmmX#######\n" +
@@ -129,10 +135,10 @@ namespace Playtester.Tests
             CheckEq(killer.Result, PlayResult.Won, "the killer survives");
             CheckEq(killer.TakenOf(deadly, "monster"), 2, "the killer kills the two it survives");
             CheckEq(killer.Steps, 34, "two monsters, back, and the long way");
-            Playtrace reckless = PlayAs(deadly, detour, "runner", death: 0);
+            Playtrace reckless = PlayAs(deadly, detour, "runner", reckless: true);
             CheckEq(reckless.Result, PlayResult.Lost, "a reckless runner takes the short way and dies");
             CheckEq(reckless.Steps, 3, "it dies on the third monster");
-            CheckEq(PlayAs(deadly, detour, "killer", death: 0).TakenOf(deadly, "monster"), 3,
+            CheckEq(PlayAs(deadly, detour, "killer", reckless: true).TakenOf(deadly, "monster"), 3,
                     "a reckless killer kills all three and dies");
 
             // The coward walks around a monster when the way around is short.
@@ -153,6 +159,21 @@ namespace Playtester.Tests
             }
             CheckEq(PlayAs(game, twin, "killer").TakenOf(game, "monster"), 1, "the killer takes the way with the monster");
 
+            // A potion one tile off the way, with the hero at 25 HP. Its 10 HP
+            // are worth 0.03, more than the 2 extra steps cost the base (0.02)
+            // and less than they cost the runner (0.04). At full HP the potion
+            // heals nothing, so nobody goes there.
+            GameDefinition hurt = FixedDamage(9, 25);
+            Level offWay = LevelFile.Parse(hurt, "#p###\nE...X\n").Level;
+            foreach (string id in new[] { "runner", "coward", "killer", "hunter" })
+            {
+                Playtrace t = PlayAs(hurt, offWay, id);
+                bool drinks = id != "runner";
+                CheckEq(t.TakenOf(hurt, "potion"), drinks ? 1 : 0, id + ", hurt: the potion next to the way");
+                CheckEq(t.Steps, drinks ? 6 : 4, id + ", hurt: steps");
+                CheckEq(PlayAs(game, offWay, id).TakenOf(game, "potion"), 0, id + ", at full HP: no potion");
+            }
+
             // The same, with a potion behind the monster: after the fight the
             // potion heals the hero back to 40, so both ways end with 40 HP.
             // The fight still cost HP, so the agent takes the way without it.
@@ -161,13 +182,14 @@ namespace Playtester.Tests
                 CheckEq(PlayAs(game, healed, id).TakenOf(game, "monster"), 0,
                         id + " does not fight when a potion would heal the damage");
 
-            // Depth: 8 HP, a monster of 9 in front of a treasure, a potion one
-            // step away and the exit one step away. With depth 1 the hunter sees
-            // only "one target, then the exit": the monster kills it, the potion
-            // alone brings nothing, so it leaves. With depth 2 it sees "potion,
-            // then treasure, then exit".
+            // Depth: 8 HP, a monster of 9 in front of a treasure, a potion two
+            // steps away and the exit one step away. With depth 1 the hunter
+            // sees only "one target, then the exit": the monster kills it, and
+            // the potion alone is worth less than the 4 steps to it and back,
+            // so it leaves. With depth 2 it sees "potion, then treasure, then
+            // exit".
             GameDefinition weak = FixedDamage(9, 8);
-            Level potionFirst = LevelFile.Parse(weak, "XEp\n#m#\n#r#\n").Level;
+            Level potionFirst = LevelFile.Parse(weak, "XE.p\n#m##\n#r##\n").Level;
             Playtrace shallow = PlayAs(weak, potionFirst, "hunter", 1);
             CheckEq(shallow.Result, PlayResult.Won, "depth 1: alive");
             CheckEq(shallow.TakenOf(weak, "treasure"), 0, "depth 1: leaves the treasure");
@@ -176,7 +198,7 @@ namespace Playtester.Tests
             CheckEq(deep.Result, PlayResult.Won, "depth 2: alive");
             CheckEq(deep.TakenOf(weak, "treasure"), 1, "depth 2: takes the treasure");
             CheckEq(deep.TakenOf(weak, "potion"), 1, "depth 2: drinks the potion first");
-            CheckList(deep.Moves, new[] { Dir.Right, Dir.Left, Dir.Down, Dir.Down, Dir.Up, Dir.Up, Dir.Left },
+            CheckList(deep.Moves, new[] { Dir.Right, Dir.Right, Dir.Left, Dir.Left, Dir.Down, Dir.Down, Dir.Up, Dir.Up, Dir.Left },
                       "depth 2: potion, treasure, exit");
 
             // Cornered: every way passes four monsters. Counted with the worst
@@ -190,7 +212,7 @@ namespace Playtester.Tests
 
             // The score is the weights times what happened.
             Playtrace scored = PlayAs(game, side, "hunter");
-            Check(Math.Abs(scored.Score - (1 + 0.5 - 0.01 * 6)) < 1e-9, "the hunter's score for the game");
+            Check(Math.Abs(scored.Score - (1 + 0.5 - 0.01 * 6 + 0.003 * 40)) < 1e-9, "the hunter's score for the game");
             Check(scored.Decisions >= 2, "it chose again after the treasure");
         }
 

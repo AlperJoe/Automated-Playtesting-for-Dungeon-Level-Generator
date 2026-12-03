@@ -4,9 +4,10 @@
 // A persona is a weight list. Each weight says how much the persona values
 // one thing that can happen in a game: a step, taking a thing (stepping on
 // it so that it goes away, for example killing a monster or picking up a
-// treasure), dying, and winning. A game's score for the persona is the count
-// of each of these times its weight, added up. This follows Holmgård et al.
-// (2014), "Evolving Personas for Player Decision Modeling".
+// treasure), dying, winning, and each point of HP left when it wins. A game's
+// score for the persona is the count of each of these times its weight, added
+// up. This follows Holmgård et al. (2014), "Evolving Personas for Player
+// Decision Modeling"; the weight on HP left is this tool's own.
 //
 // All personas use the same agent code (Agents/Agent.cs), so a new persona,
 // or a mix of two, is new data and not new code. A mixed player is a mix of
@@ -50,6 +51,10 @@ namespace Playtester.Core
         public double Step;      // added for every step; it must be below 0, or the agent never ends the game
         public double Death;     // added when the game is lost
         public double Win;       // added when the game is won
+        // Added for each point of HP left when the game is won (HP is the
+        // stat the game's lose condition watches). It makes HP worth keeping,
+        // so the agent drinks a potion near its way when it is hurt.
+        public double HpLeft;
         public List<ObjectWeight> Takes = new List<ObjectWeight>();
 
         // The damage it assumes for monsters it has not fought: BestCase,
