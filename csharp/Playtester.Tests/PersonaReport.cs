@@ -4,9 +4,10 @@
 // It makes the levels the way the tool does (the generation loop, from level
 // numbers first, first + 97, first + 2 * 97, ...), lets every persona play
 // each level once, with the damage rolled like the real game, and prints for
-// each persona how often it won and died and what it took on average. It
-// does this with depth 1 and depth 2, and with each damage the agents can
-// assume, and counts the levels where two personas walked the same path.
+// each persona how often it won and died and what it took on average: as the
+// personas are defined, with depth 1, with each damage the agents can assume,
+// without a death weight, and for a mixed weight list. It also counts the
+// levels where the runner and the coward walked the same path.
 // The tests use Measure to check that each persona does most of what it
 // values.
 
@@ -77,7 +78,8 @@ namespace Playtester.Tests
             return row;
         }
 
-        // Every persona of the game on `count` levels, with the given depth.
+        // Every persona of the game on `count` levels, with the given depth
+        // (0 keeps each persona's own).
         public static Dictionary<string, Row> Measure(GameDefinition game, ILevelSource source, ulong first, int count,
                                                       int depth)
         {
@@ -86,7 +88,7 @@ namespace Playtester.Tests
             foreach (Persona p0 in game.Personas)
             {
                 Persona p = p0.Clone();
-                p.Depth = depth;
+                if (depth > 0) p.Depth = depth;
                 rows[p.Id] = Play(game, levels, p);
             }
             return rows;
@@ -106,24 +108,26 @@ namespace Playtester.Tests
                 Console.WriteLine(levels.Count + " generated levels, numbers " + first + " + i * " + Step +
                                   ". Each persona plays each level once, with the damage rolled like the game.");
 
-                foreach (int depth in new[] { 1, 2 })
+                Console.WriteLine();
+                Console.WriteLine("The personas as defined (depth 2, Doom assumed, dying costs 10):");
+                Header("persona");
+                foreach (Persona p in game.Personas) Print(p.Name, Play(game, levels, p));
+
+                Console.WriteLine();
+                Console.WriteLine("Depth 1 instead of 2:");
+                Header("persona");
+                foreach (Persona p0 in game.Personas)
                 {
-                    Console.WriteLine();
-                    Console.WriteLine("Depth " + depth + ", middle damage assumed (Fair fight, 9):");
-                    Header("persona");
-                    foreach (Persona p0 in game.Personas)
-                    {
-                        Persona p = p0.Clone();
-                        p.Depth = depth;
-                        Print(p.Name, Play(game, levels, p));
-                    }
+                    Persona p = p0.Clone();
+                    p.Depth = 1;
+                    Print(p.Name, Play(game, levels, p));
                 }
 
                 Console.WriteLine();
-                Console.WriteLine("Depth 1, each damage the agent can assume:");
+                Console.WriteLine("Each damage the agent can assume:");
                 Header("persona / damage");
                 foreach (Persona p0 in game.Personas)
-                    foreach (RandomMode risk in new[] { RandomMode.BestCase, RandomMode.Fixed, RandomMode.WorstCase })
+                    foreach (RandomMode risk in new[] { RandomMode.BestCase, RandomMode.Fixed })
                     {
                         Persona p = p0.Clone();
                         p.Risk = risk;
@@ -131,14 +135,18 @@ namespace Playtester.Tests
                     }
 
                 Console.WriteLine();
-                Console.WriteLine("Mixed weight lists, depth 1, Fair fight:");
-                Header("weights");
-                foreach (double death in new[] { -0.5, -1.0 })
+                Console.WriteLine("The reckless end of the care axis (no death weight):");
+                Header("persona");
+                foreach (Persona p0 in game.Personas)
                 {
-                    Persona k = game.FindPersona("killer").Clone();
-                    k.Death = death;
-                    Print("killer, death " + death, Play(game, levels, k));
+                    Persona p = p0.Clone();
+                    p.Death = 0;
+                    Print(p.Name + ", reckless", Play(game, levels, p));
                 }
+
+                Console.WriteLine();
+                Console.WriteLine("A mixed weight list:");
+                Header("weights");
                 Persona both = game.FindPersona("killer").Clone();
                 both.Takes = new List<ObjectWeight> { new ObjectWeight("monster", 0.5), new ObjectWeight("treasure", 0.5) };
                 Print("monster 0.5, treasure 0.5", Play(game, levels, both));

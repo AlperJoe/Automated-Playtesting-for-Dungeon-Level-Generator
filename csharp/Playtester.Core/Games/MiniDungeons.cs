@@ -355,37 +355,49 @@ namespace Playtester.Core.Games
             g.Goal.Checks = new List<Check> { connectivity, distance, threats, survival, cases, testGoals };
 
             // ── Personas ────────────────────────────────────────────────────
-            // The weights of Holmgård et al. (2014), Table I (the evolved
-            // personas): every persona gets 0.5 for the exit and loses 0.01 a
-            // step, the runner 0.02. The coward is their Survivalist. Potions
-            // have no weight: they only help the other goals. All four assume
-            // the middle damage (9) for monsters they have not fought, so
-            // they differ only in their weights.
+            // Every persona starts from one neutral player: it loses 0.01 a
+            // step and gets 0.5 for the exit (the Exit persona of Holmgård et
+            // al. 2014, Table I). Dying costs 10, more than anything a level
+            // can give, so no persona trades its life for points; Holmgård et
+            // al. (2018) give every persona a death penalty too. Each persona
+            // then moves one weight to one end of an axis:
+            //   - fight: the coward pays 0.1 a fight, the killer gets 1 a kill;
+            //   - treasure: the hunter gets 1 a treasure;
+            //   - hurry: the runner loses 0.02 a step.
+            // On its own, hurry changes almost nothing: a player who wants
+            // nothing else already takes the shortest way. Potions have no
+            // weight: they only help the other goals. All four assume the
+            // worst damage (14) for monsters they have not fought, so they
+            // keep a margin of HP like a careful player, and plan two targets
+            // ahead. So they differ only in their weights.
             g.Personas = new List<Persona>
             {
                 new Persona
                 {
                     Id = "runner", Name = "Shortcut Runner",
                     Description = "Wants the exit in as few steps as possible.",
-                    Step = -0.02, Win = 0.5,
+                    Step = -0.02, Death = -10, Win = 0.5, Depth = 2, Risk = RandomMode.WorstCase,
                 },
                 new Persona
                 {
                     Id = "coward", Name = "Coward",
-                    Description = "Wants to reach the exit alive. Dying costs it the most.",
-                    Step = -0.01, Death = -1, Win = 0.5,
+                    Description = "Avoids fights. Takes a longer way to stay away from monsters.",
+                    Step = -0.01, Death = -10, Win = 0.5, Depth = 2, Risk = RandomMode.WorstCase,
+                    Takes = { new ObjectWeight("monster", -0.1) },
                 },
                 new Persona
                 {
                     Id = "killer", Name = "Monster Killer",
-                    Description = "Wants to kill monsters.",
-                    Step = -0.01, Win = 0.5, Takes = { new ObjectWeight("monster", 1) },
+                    Description = "Wants to kill monsters, and drinks potions to keep fighting.",
+                    Step = -0.01, Death = -10, Win = 0.5, Depth = 2, Risk = RandomMode.WorstCase,
+                    Takes = { new ObjectWeight("monster", 1) },
                 },
                 new Persona
                 {
                     Id = "hunter", Name = "Treasure Hunter",
                     Description = "Wants treasure.",
-                    Step = -0.01, Win = 0.5, Takes = { new ObjectWeight("treasure", 1) },
+                    Step = -0.01, Death = -10, Win = 0.5, Depth = 2, Risk = RandomMode.WorstCase,
+                    Takes = { new ObjectWeight("treasure", 1) },
                 },
             };
 
