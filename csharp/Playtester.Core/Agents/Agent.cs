@@ -24,7 +24,9 @@
 // It tries each candidate on a copy: it walks there, then on to the win by
 // the better of the two ways, and scores what happened with the persona's
 // weights. With Depth 2 it can also go to a second target before the win.
-// It takes the candidate with the highest score; on a tie, the one listed
+// It takes the candidate with the highest score. When two candidates score
+// the same, its goal does not care which, so it takes the one that leaves the
+// hero more HP (no player takes damage for nothing), and then the one listed
 // first. Holmgård et al. trained a network to choose between the strategies.
 // This agent needs no training, because trying each one on a copy turns the
 // weights into a choice directly.
@@ -78,6 +80,7 @@ namespace Playtester.Core
         readonly bool[] threat;             // per object index: a Threat thing
         readonly bool[] target;             // per object index: a thing worth going to
         readonly List<int> winObjects = new List<int>();
+        readonly int hpStat = -1;           // the stat a lose condition watches (HP), or -1
 
         // The plan: the tiles still to walk, and the map as it was when the
         // plan was made (the level, and how many things were taken).
@@ -98,6 +101,8 @@ namespace Playtester.Core
             if (first < 0) first = 1;
             for (int i = first; i < gloomToHope.Length; ++i) hopes.Add(new PlaySettings(gloomToHope[i]));
 
+            foreach (Condition c in game.Goal.Lose)
+                if (c.Kind == ConditionKind.StatAtMost && hpStat < 0) hpStat = game.StatIndex(c.Stat);
             foreach (Condition c in game.Goal.Win)
             {
                 if (c.Kind != ConditionKind.OnObject) continue;
@@ -146,11 +151,20 @@ namespace Playtester.Core
 
         // ── Choosing a target ───────────────────────────────────────────────
 
-        // A plan's score, and whether the plan ends in the hero's death.
+        // A plan's score, whether the plan ends in the hero's death, and the
+        // hero's HP at its end (the stat the lose condition watches).
         struct Outcome
         {
             public double Score;
             public bool Dies;
+            public int Hp;
+        }
+
+        // A higher score wins; on the same score, more HP left wins.
+        static bool Better(Outcome a, Outcome b)
+        {
+            if (a.Score > b.Score + Tie) return true;
+            return a.Score >= b.Score - Tie && a.Hp > b.Hp;
         }
 
         // Tries every candidate with the persona's damage and takes the one
@@ -177,7 +191,7 @@ namespace Playtester.Core
                 {
                     Outcome o = Try(level, state, way, Persona.Depth, settings);
                     allDie &= o.Dies;
-                    if (best == null || o.Score > bestOutcome.Score + Tie)
+                    if (best == null || Better(o, bestOutcome))
                     {
                         best = way;
                         bestOutcome = o;
@@ -197,19 +211,19 @@ namespace Playtester.Core
             Outcome o = Walk(level, s, way, settings);
             if (s.Result != PlayResult.Playing) return o;
             Outcome next = Follow(level, s, depth - 1, settings);
-            return new Outcome { Score = o.Score + next.Score, Dies = next.Dies };
+            return new Outcome { Score = o.Score + next.Score, Dies = next.Dies, Hp = next.Hp };
         }
 
         // The best that can follow from `s`: the way to the win, or, with
         // depth left, another target first. Nothing to go to scores 0.
         Outcome Follow(Level level, PlayState s, int depth, PlaySettings settings)
         {
-            Outcome best = default;
+            Outcome best = new Outcome { Hp = HpOf(s) };
             bool any = false;
             foreach (List<int> way in Candidates(level, s, depth > 0))
             {
                 Outcome o = Try(level, s, way, depth, settings);
-                if (!any || o.Score > best.Score)
+                if (!any || Better(o, best))
                 {
                     best = o;
                     any = true;
@@ -232,11 +246,14 @@ namespace Playtester.Core
                 Rules.Step(Game, level, s, d.Value, settings);
                 score += Persona.Step;
                 if (there && s.Removed[cell]) score += takeWeight[thing];
-                if (s.Result == PlayResult.Lost) return new Outcome { Score = score + Persona.Death, Dies = true };
-                if (s.Result == PlayResult.Won) return new Outcome { Score = score + Persona.Win };
+                if (s.Result == PlayResult.Lost) return new Outcome { Score = score + Persona.Death, Dies = true, Hp = HpOf(s) };
+                if (s.Result == PlayResult.Won) return new Outcome { Score = score + Persona.Win, Hp = HpOf(s) };
             }
-            return new Outcome { Score = score };
+            return new Outcome { Score = score, Hp = HpOf(s) };
         }
+
+        // The stat the lose condition watches (HP), or 0 when there is none.
+        int HpOf(PlayState s) => hpStat >= 0 && hpStat < s.Stats.Count ? s.Stats[hpStat] : 0;
 
         // The ways to the candidates, in a fixed order: for each kind of
         // thing, in the definition's order, the nearest one, and for kinds
