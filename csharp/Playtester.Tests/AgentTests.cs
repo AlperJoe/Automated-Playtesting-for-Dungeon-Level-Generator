@@ -142,6 +142,17 @@ namespace Playtester.Tests
             CheckEq(aside.Steps, 8, "the way around is 8 steps");
             CheckEq(PlayAs(game, around, "runner").TakenOf(game, "monster"), 1, "the runner walks through it");
 
+            // Two ways of the same length, one past a monster. Every persona's
+            // goal scores them the same, so it takes the one that leaves more HP.
+            Level twin = LevelFile.Parse(game, "..m..\nE#.#X\n.....\n").Level;
+            foreach (string id in new[] { "runner", "coward", "hunter" })
+            {
+                Playtrace t = PlayAs(game, twin, id);
+                CheckEq(t.TakenOf(game, "monster"), 0, id + " takes the way without the monster");
+                CheckEq(t.Steps, 6, id + ": the same length");
+            }
+            CheckEq(PlayAs(game, twin, "killer").TakenOf(game, "monster"), 1, "the killer takes the way with the monster");
+
             // Depth: 8 HP, a monster of 9 in front of a treasure, a potion one
             // step away and the exit one step away. With depth 1 the hunter sees
             // only "one target, then the exit": the monster kills it, the potion
