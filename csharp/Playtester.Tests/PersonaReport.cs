@@ -6,7 +6,7 @@
 // each level once, with the damage rolled like the real game, and prints for
 // each persona how often it won and died and what it took on average: as the
 // personas are defined, with depth 1, with each damage the agents can assume,
-// without a death weight, and for a mixed weight list. It also counts the
+// at the reckless end of the care axis, and for a mixed weight list. It also counts the
 // levels where the runner and the coward walked the same path.
 // The tests use Measure to check that each persona does most of what it
 // values.
@@ -109,7 +109,7 @@ namespace Playtester.Tests
                                   ". Each persona plays each level once, with the damage rolled like the game.");
 
                 Console.WriteLine();
-                Console.WriteLine("The personas as defined (depth 2, Doom assumed, dying costs 10):");
+                Console.WriteLine("The personas as defined (depth 2, Doom assumed, dying costs 10, 0.003 a HP left):");
                 Header("persona");
                 foreach (Persona p in game.Personas) Print(p.Name, Play(game, levels, p));
 
@@ -135,12 +135,13 @@ namespace Playtester.Tests
                     }
 
                 Console.WriteLine();
-                Console.WriteLine("The reckless end of the care axis (no death weight):");
+                Console.WriteLine("The reckless end of the care axis (dying and HP left are worth nothing):");
                 Header("persona");
                 foreach (Persona p0 in game.Personas)
                 {
                     Persona p = p0.Clone();
                     p.Death = 0;
+                    p.HpLeft = 0;
                     Print(p.Name + ", reckless", Play(game, levels, p));
                 }
 
