@@ -21,6 +21,8 @@
 // This file owns the window, its layout, the page flow, the keys and undo.
 // The state is in ToolState, the parts of the screen are in the files named
 // above and in MapView, the look is in Theme and Vanguard.uss.
+// Tools > Vanguard Screenshots (Screenshots) takes the pictures for the
+// README with a second window of this kind.
 //
 // Vanguard fills the Unity window when it opens and again after the game
 // stops (FillScreen): a floating window takes the main window's place, a
@@ -105,6 +107,7 @@ namespace Playtester.Editor
         bool almanacOpen;           // the almanac is on screen (AlmanacScreen)
         MapView map;                // on the level page, else null
         GameScreen game;            // the game inside the window, while it runs; not kept over a reload
+        public GameScreen RunningGame => game;   // for Tools > Vanguard Screenshots
         bool refreshQueued;
         bool rising;                // a poster is on its way up; clicks wait
         bool bannerEnters;          // the next build of the level page lets the banner land

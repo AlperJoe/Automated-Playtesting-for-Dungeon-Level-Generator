@@ -21,8 +21,9 @@
 // Vanguard tab gives this screen a pilot, an agent that chooses its moves or
 // the Scout walking his way (IPilot). The pilot makes every move, one step
 // every AgentStepMs, with the same rules and the damage counted like the
-// damage buttons. The HUD shows who plays with a small portrait, Space
-// pauses, and the keys that move the hero do nothing.
+// damage buttons. The tiles it has walked stay on the board as small dots,
+// like a way on the level page. The HUD shows who plays with a small
+// portrait, Space pauses, and the keys that move the hero do nothing.
 //
 // Nothing here knows a particular game: the names, the stats and the
 // pictures come from the game definition.
@@ -51,6 +52,7 @@ namespace Playtester.Editor
         readonly MapMarks marks = new MapMarks();
         readonly List<Popup> popups = new List<Popup>();
         readonly HashSet<KeyCode> held = new HashSet<KeyCode>();   // one press, one step
+        readonly List<int> trail = new List<int>();                // the pilot's tiles so far, the start included
 
         VisualElement holder, boardHolder, stats, endLayer, buttons;
         Label levelName, levelTag, stamp, endLine;
@@ -69,6 +71,11 @@ namespace Playtester.Editor
             this.pilot = pilot;
             this.who = who;
         }
+
+        // For Tools > Vanguard Screenshots: how many turns the play-through
+        // has taken, and a pause like Space.
+        public int Turn => play.State.Turn;
+        public void Pause() => paused = true;
 
         // Builds the screen into `holder`, with the first level on the board.
         public void Build(VisualElement holder)
@@ -261,6 +268,9 @@ namespace Playtester.Editor
             marks.HeroFrom = -1;
             marks.Removed = play.State.Removed;
             marks.Vanishing.Clear();
+            trail.Clear();
+            if (pilot != null && play.State.Hero >= 0) trail.Add(play.State.Hero);
+            marks.Path = trail;   // stays empty when the designer plays
             popups.Clear();
             board.Show(play.Game, play.Level, marks, popups);
             endLayer.style.display = DisplayStyle.None;
@@ -296,6 +306,7 @@ namespace Playtester.Editor
             marks.Hero = state.Hero;
             marks.HeroMoved = now;
             marks.Removed = state.Removed;
+            if (pilot != null && state.Hero != before) trail.Add(state.Hero);
 
             // Things that were taken in this step pop away.
             marks.Vanishing.RemoveAll(v => now - v.Start > VanishSeconds);
