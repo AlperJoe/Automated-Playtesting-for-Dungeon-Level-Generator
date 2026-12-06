@@ -1,7 +1,28 @@
 # Automated-Playtesting-for-Dungeon-Level-Generator
+
+![Vanguard: level 233 with the VANGUARD tab open](docs/screenshots/level-vanguard.png)
+
+Vanguard, the Unity version of the tool, on level 233. The Scout, Rosa and Greta reach the exit; Bruno, the killer, dies on the way, and his report and his way are shown on the map.
+
 This project uses [LevelScript](https://github.com/enci/levelscript) by Bojan Endrovski (MIT License). It is included as a submodule in `external/levelscript`.
 
 The MiniDungeons levels in `levels/minidungeons` come from [sentientdesigns/minidungeons](https://github.com/sentientdesigns/minidungeons) (LGPL). See `levels/minidungeons/SOURCE.md`.
+
+## Screenshots
+
+The pictures in `docs/screenshots` are made by Tools > Vanguard Screenshots in the Unity editor, so they can be taken again after the tool changes.
+
+![The start screen](docs/screenshots/start-screen.png)
+
+The start screen, with one poster card per game.
+
+![GAME RULES on level 233](docs/screenshots/level-rules.png)
+
+The same level with the GAME RULES tab open.
+
+![WATCH on level 233](docs/screenshots/watch.png)
+
+WATCH halfway through Greta's run, with the tiles she has walked as dots.
 
 ## Build on Windows
 
