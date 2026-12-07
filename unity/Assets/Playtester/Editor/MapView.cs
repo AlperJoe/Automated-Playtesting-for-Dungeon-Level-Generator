@@ -11,10 +11,13 @@
 // Only the style is the tool's; colours, shapes and pictures come from the
 // game definition.
 //
-// It is three layers, so the marks always sit on top of the pictures: this
+// It is four layers, so the marks always sit on top of the pictures: this
 // element draws the board (ground, shapes), a layer of picture elements sits
-// above it, and a marks layer above that draws the path dots and the outlines
-// of a pointed-at object and of tiles a check found.
+// above it, a moving layer above that holds what moves (the hero and things
+// popping away), and a marks layer on top draws the path dots and the
+// outlines of a pointed-at object and of tiles a check found. The board is
+// drawn once for each change of the level or of what lies on it (Show); while
+// something moves, only the moving layer and the marks are drawn again.
 //
 // The walls and the floor follow Runtime/TileStyle.cs, the same rules the
 // game in the Game view uses, so both look the same. The hero is drawn like
@@ -29,7 +32,7 @@
 // ("-8 HP"). The level page uses the first three; the game inside the window
 // (GameScreen) uses the rest. Pointing at a thing shows its name in a small
 // stencil label beside it, with its flavour line under the name. The map repaints itself only while something
-// moves, so the window is idle otherwise.
+// moves, so the window is idle otherwise, and then it repaints only what moves.
 
 using System.Collections.Generic;
 using Playtester.Core;
@@ -93,8 +96,10 @@ namespace Playtester.Editor
         MapMarks marks = new MapMarks();
         List<Popup> popups = new List<Popup>();
 
-        readonly VisualElement iconLayer;     // the things' pictures
+        readonly VisualElement iconLayer;     // the pictures of the things that stay put
         readonly List<VisualElement> iconPool = new List<VisualElement>();
+        readonly VisualElement moverLayer;    // the hero and things popping away
+        readonly List<VisualElement> moverPool = new List<VisualElement>();
         readonly VisualElement marksLayer;    // outlines on top of the pictures
         readonly VisualElement popupLayer;
         readonly List<Label> popupLabels = new List<Label>();
@@ -137,6 +142,9 @@ namespace Playtester.Editor
 
             iconLayer = NewLayer();
             Add(iconLayer);
+            moverLayer = NewLayer();
+            moverLayer.generateVisualContent += DrawMovers;
+            Add(moverLayer);
             marksLayer = NewLayer();
             marksLayer.generateVisualContent += DrawMarks;
             Add(marksLayer);
@@ -171,6 +179,7 @@ namespace Playtester.Editor
             RegisterCallback<GeometryChangedEvent>(e =>
             {
                 LayoutIcons();
+                LayoutMovers();
                 PlaceArrowLabel();
             });
             RegisterCallback<PointerMoveEvent>(e => ShowNameAt(e.localPosition));
@@ -201,8 +210,10 @@ namespace Playtester.Editor
             this.popups = popups ?? new List<Popup>();
             emptyLabel.style.display = level == null || level.Empty ? DisplayStyle.Flex : DisplayStyle.None;
             MarkDirtyRepaint();
+            moverLayer.MarkDirtyRepaint();
             marksLayer.MarkDirtyRepaint();
             LayoutIcons();
+            LayoutMovers();
             PlaceArrowLabel();
             UpdatePopups();
             if (Animating()) animation.Resume();
@@ -228,27 +239,24 @@ namespace Playtester.Editor
             return false;
         }
 
-        // True while the board itself moved in the last frame, so it needs
-        // one more drawing when the movement ends.
-        bool boardMoving;
-
         // One frame of animation. The board (every tile, with its lines and
-        // dots) is costly to draw, so it is drawn again only while the hero
-        // slides or a thing pops away. A pulsing outline, the path and the
-        // arrow are on the marks layer, which is cheap to draw every frame.
+        // dots) and the pictures of the things that stay put are costly, so a
+        // frame never draws them; Show draws them once for each change. A
+        // frame draws the moving layer (the hero sliding, things popping
+        // away) and the marks layer (a pulsing outline, the path, the arrow),
+        // which are cheap.
         void Tick()
         {
-            bool moving = Sliding || Vanishing();
-            if (moving || boardMoving)
-            {
-                MarkDirtyRepaint();
-                LayoutIcons();
-            }
-            boardMoving = moving;
+            moverLayer.MarkDirtyRepaint();
+            LayoutMovers();
             marksLayer.MarkDirtyRepaint();
             if (marks.Arrow) PlaceArrowLabel();
             UpdatePopups();
-            if (!Animating()) animation.Pause();
+            if (!Animating())
+            {
+                LayoutMovers();   // the last places, so a move never stops a frame short
+                animation.Pause();
+            }
         }
 
         // Where the hero is drawn: on its tile, or on its way there.
@@ -409,8 +417,14 @@ namespace Playtester.Editor
                         DrawPrintedIcon(p, game.Objects[t].Look, TileMid(i), cell * 0.32f, alpha);
                     }
                 }
+        }
 
-            // Things popping away (drawn here only when they have no picture).
+        // The moving layer: things popping away and the hero, drawn here when
+        // they have no picture (a picture is an element of this layer).
+        void DrawMovers(MeshGenerationContext ctx)
+        {
+            if (!ComputeLayout()) return;
+            Painter2D p = ctx.painter2D;
             foreach (Vanish v in marks.Vanishing)
             {
                 float age = (float)((Now - v.Start) / VanishSeconds);
@@ -587,34 +601,13 @@ namespace Playtester.Editor
 
         // Places one picture element on every thing that has a picture, and
         // fades the others while an object is pointed at. Runs when the level,
-        // the marks or the map's size change.
+        // the marks or the map's size change, never on an animation frame.
         void LayoutIcons()
         {
             int used = 0;
             if (ComputeLayout())
             {
                 bool highlighting = marks.Highlight >= 0;
-                float size = Mathf.Floor(cell * IconShare);
-                void Place(Vector2 centre, Texture2D tex, float opacity, float scale = 1f)
-                {
-                    if (used == iconPool.Count)
-                    {
-                        var made = new VisualElement { pickingMode = PickingMode.Ignore };
-                        made.style.position = Position.Absolute;
-                        iconPool.Add(made);
-                        iconLayer.Add(made);
-                    }
-                    VisualElement e = iconPool[used++];
-                    Vector2 a = centre - new Vector2(size * 0.5f, size * 0.5f);
-                    e.style.display = DisplayStyle.Flex;
-                    e.style.left = a.x;
-                    e.style.top = a.y;
-                    e.style.width = size;
-                    e.style.height = size;
-                    e.style.backgroundImage = new StyleBackground(tex);
-                    e.style.opacity = opacity;
-                    e.style.scale = new Scale(new Vector3(scale, scale, 1f));
-                }
                 for (int y = y0; y <= y1; ++y)
                     for (int x = x0; x <= x1; ++x)
                     {
@@ -624,22 +617,58 @@ namespace Playtester.Editor
                         Texture2D tex = Picture(game.Objects[t].Look);
                         if (tex == null) continue;
                         bool lit = t == marks.Highlight;
-                        Place(TileMid(i), tex, highlighting && !lit ? 0.43f : 1f);
+                        PlacePicture(iconPool, iconLayer, ref used, TileMid(i), tex, highlighting && !lit ? 0.43f : 1f);
                     }
+            }
+            for (int k = used; k < iconPool.Count; ++k) iconPool[k].style.display = DisplayStyle.None;
+        }
+
+        // The pictures of what moves: things popping away, and the hero on
+        // its tile or on its way there. Runs on every animation frame.
+        void LayoutMovers()
+        {
+            int used = 0;
+            if (ComputeLayout())
+            {
                 foreach (Vanish v in marks.Vanishing)
                 {
                     float age = (float)((Now - v.Start) / VanishSeconds);
                     if (age < 0f || age >= 1f || v.Object < 0 || v.Object >= game.Objects.Count) continue;
                     Texture2D tex = Picture(game.Objects[v.Object].Look);
-                    if (tex != null) Place(TileMid(v.Cell), tex, 1f - age, 1f + 0.6f * age);
+                    if (tex != null) PlacePicture(moverPool, moverLayer, ref used, TileMid(v.Cell), tex, 1f - age, 1f + 0.6f * age);
                 }
                 if (marks.Hero >= 0)
                 {
                     Texture2D tex = Picture(HeroLook());
-                    if (tex != null) Place(HeroCentre(), tex, 1f);
+                    if (tex != null) PlacePicture(moverPool, moverLayer, ref used, HeroCentre(), tex, 1f);
                 }
             }
-            for (int k = used; k < iconPool.Count; ++k) iconPool[k].style.display = DisplayStyle.None;
+            for (int k = used; k < moverPool.Count; ++k) moverPool[k].style.display = DisplayStyle.None;
+        }
+
+        // Shows `tex` on the next element of `pool`, made in `layer` when the
+        // pool has none left, centred on `centre`.
+        void PlacePicture(List<VisualElement> pool, VisualElement layer, ref int used, Vector2 centre, Texture2D tex,
+                          float opacity, float scale = 1f)
+        {
+            if (used == pool.Count)
+            {
+                var made = new VisualElement { pickingMode = PickingMode.Ignore };
+                made.style.position = Position.Absolute;
+                pool.Add(made);
+                layer.Add(made);
+            }
+            VisualElement e = pool[used++];
+            float size = Mathf.Floor(cell * IconShare);
+            Vector2 a = centre - new Vector2(size * 0.5f, size * 0.5f);
+            e.style.display = DisplayStyle.Flex;
+            e.style.left = a.x;
+            e.style.top = a.y;
+            e.style.width = size;
+            e.style.height = size;
+            e.style.backgroundImage = new StyleBackground(tex);
+            e.style.opacity = opacity;
+            e.style.scale = new Scale(new Vector3(scale, scale, 1f));
         }
 
         // The rising texts are labels on top of the map, moved and faded each frame.
