@@ -373,9 +373,9 @@ namespace Playtester.Core.Games
             // persona takes a potion next to its way and the runner keeps
             // its hurry. A fight (14 HP assumed) costs the runner as much as
             // 2 steps. This weight is not in the papers. All four assume the
-            // worst damage (14) for monsters they have not fought, so they
-            // keep a margin of HP like a careful player, and plan two targets
-            // ahead. So they differ only in their weights. The coward is
+            // worst damage (Risk 1: 14) for monsters they have not fought, so
+            // they keep a margin of HP like a careful player, and plan two
+            // targets ahead. So they differ only in their weights. The coward is
             // switched off (Active = false): it stays here and can be switched
             // on again, but the tool does not show or play it.
             g.Personas = new List<Persona>
@@ -384,28 +384,28 @@ namespace Playtester.Core.Games
                 {
                     Id = "runner", Name = "Shortcut Runner", Nickname = "Rosa",
                     Description = "Wants the exit in as few steps as possible.",
-                    Step = -0.02, Death = -10, Win = 0.5, HpLeft = 0.003, Depth = 2, Risk = RandomMode.WorstCase,
+                    Step = -0.02, Death = -10, Win = 0.5, HpLeft = 0.003, Depth = 2, Risk = 1,
                 },
                 new Persona
                 {
                     Id = "coward", Name = "Coward",
                     Description = "Avoids fights. Takes a longer way to stay away from monsters.",
                     Active = false,
-                    Step = -0.01, Death = -10, Win = 0.5, HpLeft = 0.003, Depth = 2, Risk = RandomMode.WorstCase,
+                    Step = -0.01, Death = -10, Win = 0.5, HpLeft = 0.003, Depth = 2, Risk = 1,
                     Takes = { new ObjectWeight("monster", -0.1) },
                 },
                 new Persona
                 {
                     Id = "killer", Name = "Monster Killer", Nickname = "Bruno",
                     Description = "Wants to kill monsters, and drinks potions to keep fighting.",
-                    Step = -0.01, Death = -10, Win = 0.5, HpLeft = 0.003, Depth = 2, Risk = RandomMode.WorstCase,
+                    Step = -0.01, Death = -10, Win = 0.5, HpLeft = 0.003, Depth = 2, Risk = 1,
                     Takes = { new ObjectWeight("monster", 1) },
                 },
                 new Persona
                 {
                     Id = "hunter", Name = "Treasure Hunter", Nickname = "Greta",
                     Description = "Wants every treasure it can reach.",
-                    Step = -0.01, Death = -10, Win = 0.5, HpLeft = 0.003, Depth = 2, Risk = RandomMode.WorstCase,
+                    Step = -0.01, Death = -10, Win = 0.5, HpLeft = 0.003, Depth = 2, Risk = 1,
                     Takes = { new ObjectWeight("treasure", 1) },
                 },
             };

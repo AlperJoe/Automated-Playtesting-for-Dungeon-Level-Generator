@@ -14,8 +14,10 @@
 // the weights in one list; an opposite persona is a negative weight.
 //
 // Two settings say how the persona plays, not what it wants:
-//   - Risk: the damage it assumes for a monster it has not fought yet. It
-//     never sees the number rolled for the level, like the player.
+//   - Risk: the damage it assumes for a monster it has not fought yet, as a
+//     share of the way from the best end of the range to the worst end
+//     (0 the best case, 1 the worst case). It never sees the number rolled
+//     for the level, like the player.
 //   - Depth: how many targets ahead it plans before the way to the win.
 
 using System;
@@ -62,10 +64,14 @@ namespace Playtester.Core
         public double HpLeft;
         public List<ObjectWeight> Takes = new List<ObjectWeight>();
 
-        // The damage it assumes for monsters it has not fought: BestCase,
-        // Fixed (the middle of the range) or WorstCase. Seeded is not allowed:
-        // it would read the numbers rolled for the level.
-        public RandomMode Risk = RandomMode.Fixed;
+        // The damage it assumes for monsters it has not fought, as a share of
+        // the way from the best end of each random range to the worst end
+        // (Rules.AtShare): 0 is the best case (a MiniDungeons monster hits 5),
+        // 0.5 the middle, 1 the worst case (14). More than 1 assumes more
+        // than the worst, like a player who fears the monsters. A fearful
+        // persona sits higher, a fearless one lower. It is a guess, so it
+        // never reads the numbers rolled for the level.
+        public double Risk = 1;
 
         // How many targets ahead it plans: 1 is "one target, then the win",
         // 2 is "one target, a second one, then the win".

@@ -31,7 +31,7 @@ namespace Playtester.Tests
         // `reckless` moves it to the reckless end of the care axis: dying and
         // HP left are worth nothing.
         static Playtrace PlayAs(GameDefinition game, Level level, string persona, int depth = 0,
-                                RandomMode risk = RandomMode.Fixed, ulong seed = 1, bool reckless = false)
+                                double risk = 0.5, ulong seed = 1, bool reckless = false)
         {
             Persona p = game.FindPersona(persona).Clone();
             if (depth > 0) p.Depth = depth;
@@ -55,7 +55,7 @@ namespace Playtester.Tests
                 Check(p.Step < 0, p.Id + " loses points for each step");
                 CheckEq(p.Win, 0.5, p.Id + " gets 0.5 for the exit");
                 CheckEq(p.Death, -10.0, p.Id + " loses more for dying than a level can give");
-                CheckEq(p.Risk, RandomMode.WorstCase, p.Id + " assumes the worst damage");
+                CheckEq(p.Risk, 1.0, p.Id + " assumes the worst damage");
                 CheckEq(p.Depth, 2, p.Id + " plans two targets ahead");
                 CheckEq(p.HpLeft, 0.003, p.Id + " gets 0.003 for each HP left at the exit");
             }
@@ -77,7 +77,7 @@ namespace Playtester.Tests
             GameDefinition broken = MiniDungeons.Create();
             broken.Personas.Add(broken.FindPersona("runner").Clone());      // the same id twice
             broken.FindPersona("runner").Step = 0;                         // would never end the game
-            broken.FindPersona("coward").Risk = RandomMode.Seeded;         // would read the rolled damage
+            broken.FindPersona("coward").Risk = -1;                       // better than the best case
             broken.FindPersona("killer").Takes[0].Object = "dragon";       // no such object
             broken.FindPersona("hunter").Depth = 0;
             CheckEq(Def.Validate(broken).Count, 5, "problems in the broken personas");
@@ -220,10 +220,40 @@ namespace Playtester.Tests
             // case (14) every way kills, so the runner hopes and walks on.
             GameDefinition random = MiniDungeons.Create();
             Level gauntlet = LevelFile.Parse(random, "EmmmmX\n").Level;
-            Playtrace hope = PlayAs(random, gauntlet, "runner", 1, RandomMode.WorstCase, 3);
+            Playtrace hope = PlayAs(random, gauntlet, "runner", 1, 1.0, 3);
             Check(!hope.Stuck, "a cornered agent still moves");
             Check(hope.Moves.All(d => d == Dir.Right), "it walks toward the exit");
             Check(hope.Result != PlayResult.Playing, "the game ends");
+
+            // A potion at full HP would heal nothing. The agent walks around
+            // it when there is a way around, and over it when it is on every
+            // way. When the hero is hurt, the potion on the way is taken.
+            Level potionOnWay = LevelFile.Parse(game, "E.p.X\n.###.\n.....\n").Level;
+            foreach (string id in new[] { "runner", "coward", "killer", "hunter" })
+            {
+                Playtrace full = PlayAs(game, potionOnWay, id);
+                CheckEq(full.TakenOf(game, "potion"), 0, id + ", at full HP: walks around the potion");
+                CheckEq(full.Steps, 8, id + ", at full HP: the way around is 8 steps");
+                CheckEq(PlayAs(game, LevelFile.Parse(game, "E.p.X\n").Level, id).TakenOf(game, "potion"), 1,
+                        id + ", at full HP: over the potion when it is the only way");
+                Playtrace hurtOnWay = PlayAs(hurt, LevelFile.Parse(hurt, "E.p.X\n.###.\n.....\n").Level, id);
+                CheckEq(hurtOnWay.TakenOf(hurt, "potion"), 1, id + ", hurt: drinks the potion on the way");
+                CheckEq(hurtOnWay.Steps, 4, id + ", hurt: the short way");
+            }
+
+            // Cornered with a way out: five monsters of 14 stand on the only
+            // way, and four potions wait in pockets between them. Every plan
+            // of two targets ends in death, because two potions are not
+            // enough. The solver finds the way that drinks all four, and the
+            // agent walks it, one thing at a time.
+            Level pockets = LevelFile.Parse(deadly, "Em.m.m.m.mX\n##p#p#p#p##\n").Level;
+            Playtrace wayOut = PlayAs(deadly, pockets, "runner");
+            CheckEq(wayOut.Result, PlayResult.Won, "a cornered agent walks the solver's way out");
+            CheckEq(wayOut.TakenOf(deadly, "potion"), 4, "it drinks the four potions");
+            CheckEq(wayOut.Stats[deadly.StatIndex("hp")], 10, "it reaches the exit with 10 HP");
+            CheckEq(wayOut.Steps, 18, "the way with the pockets is 18 steps");
+            Check(wayOut.Cornered > 0, "it was cornered");
+            CheckEq(PlayAs(deadly, potionFirst, "hunter").Cornered, 0, "an agent with a safe plan is not cornered");
 
             // The score is the weights times what happened.
             Playtrace scored = PlayAs(game, side, "hunter");

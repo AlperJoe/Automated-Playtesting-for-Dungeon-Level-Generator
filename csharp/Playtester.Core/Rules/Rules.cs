@@ -111,12 +111,25 @@ namespace Playtester.Core
         public RandomMode Mode = RandomMode.Seeded;
         public int TurnLimit = 1000;    // a safety limit so that every game ends
 
+        // An agent's guess for random amounts, used instead of Mode when it is
+        // 0 or more: how far from the best end of each range toward the worst
+        // end (see Rules.AtShare). 0 is the best case, 1 the worst case, and
+        // more than 1 goes past the worst end. -1 leaves it to Mode. It never
+        // reads the numbers rolled for the level.
+        public double Share = -1;
+
         public PlaySettings() { }
 
         public PlaySettings(RandomMode mode, int turnLimit = 1000)
         {
             Mode = mode;
             TurnLimit = turnLimit;
+        }
+
+        // Random amounts counted at `share` of the way from the best end to the worst end.
+        public static PlaySettings AtShare(double share, int turnLimit = 1000)
+        {
+            return new PlaySettings(RandomMode.Fixed, turnLimit) { Share = share };
         }
     }
 
@@ -136,6 +149,28 @@ namespace Playtester.Core
                 case RandomMode.BestCase:  return sign < 0 ? p.Lo : p.Hi;
             }
             return p.Value;
+        }
+
+        // The number `share` of the way from the best end of the range to the
+        // worst end: 0 is the best case, 1 the worst case, and more than 1
+        // goes past the worst end (never below 0). For damage (sign -1) the
+        // best end is the lowest number; for healing it is the highest. It is
+        // rounded to the nearest whole number, a half down, so 0.5 gives the
+        // same number as Fixed (9 for a monster's 5 to 14).
+        public static int AtShare(Param p, int sign, double share)
+        {
+            if (p.Type != ParamType.Amount || !p.Random) return p.Value;
+            double best = sign < 0 ? p.Lo : p.Hi, worst = sign < 0 ? p.Hi : p.Lo;
+            return Math.Max(0, (int)Math.Ceiling(best + share * (worst - best) - 0.5));
+        }
+
+        // Amount with the way of counting in `settings`: its share when it has
+        // one, otherwise its mode.
+        public static int Amount(Dictionary<long, int> rolls, int cell, int layer, ObjectDef o, Param p, int sign,
+                                 PlaySettings settings, Rng rng)
+        {
+            if (settings.Share >= 0) return AtShare(p, sign, settings.Share);
+            return Amount(rolls, cell, layer, o, p, sign, settings.Mode, rng);
         }
 
         // The number an effect of the object on `cell` uses. In Seeded mode it
@@ -360,7 +395,7 @@ namespace Playtester.Core
                     int stat = game.StatIndex(e.Stat);
                     Param p = game.FindParam(o.Id, e.Param);
                     if (stat < 0 || p == null) continue;
-                    int amount = Amount(s.Rolls, cell, layer, o, p, e.Sign, settings.Mode, s.Rng);
+                    int amount = Amount(s.Rolls, cell, layer, o, p, e.Sign, settings, s.Rng);
                     int before = s.Stats[stat];
                     s.Stats[stat] = Math.Min(before + e.Sign * amount, StatLimit(game, s, stat));
                     int change = s.Stats[stat] - before;

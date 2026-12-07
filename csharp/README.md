@@ -86,13 +86,25 @@ the nearest treasure and the nearest potion, each by the shortest way and by
 the way with the fewest monsters; the exit, by both ways), tries each on a
 copy of the game, walks on to the exit, and scores what happened with the
 persona's weights. The copy counts a monster's damage the way the persona
-assumes (`Persona.Risk`: the best case, the middle of the range or the worst
-case), never with the rolled number. When two plans score the same, it
+assumes, never with the rolled number. `Persona.Risk` is that guess as a
+share of the way from the best case to the worst case (`Rules.AtShare`): 0
+is the best case (5), 0.5 the middle (9), 1 the worst case (14), and more
+than 1 assumes more than the worst. When two plans score the same, it
 takes the one where the hero loses less HP (a potion drunk later does not
-undo the damage), and then the one that leaves more HP. The MiniDungeons personas assume the
-worst case, so they keep a margin of HP. When every way ends in death with
-that damage, the hero is cornered and counts the damage one step more
-hopefully, until some way can be survived with luck. `Persona.Depth` is how
+undo the damage), and then the one that leaves more HP. The MiniDungeons
+personas assume the worst case (Risk 1), so they keep a margin of HP. When
+every plan ends in death with that damage, the hero is cornered. It then
+asks the solver for a way from where it stands to the exit that it survives
+with the same damage (`Solver.SolveFrom`), and walks that way to the next
+thing on it before it chooses again. Only when no such way exists does it
+count the damage one step more hopefully (the middle, then the best case)
+until some way can be survived with luck. Planning further ahead everywhere
+would find these ways too, but costs about three times the time on every
+choice; the solver is asked only in the rare cornered choices (on 300
+generated levels, 3 to 6 of every 100 choices, in about 40 of the levels). While the hero's HP is full, a potion would heal nothing but is
+still used up, so a thing that would change nothing now is no target, and
+the agent's ways go around it when there is a way around; when it is on
+every way, the way goes over it. `Persona.Depth` is how
 many targets it plans before the exit; the MiniDungeons personas plan two,
 so the monster killer can drink a potion before its next fights. It picks
 again when it reaches its target or takes anything on the way. It has no
@@ -116,5 +128,6 @@ with the damage rolled like the game, and prints how often each persona won
 and died and what it took on average: as the personas are defined, with
 depth 1, with the other damages the agents can assume, at the reckless end
 of the care axis (no death weight and no weight on HP left), and for a
-mixed weight list. It also counts the levels where the
-runner and the coward walked the same path.
+mixed weight list. The cornered column counts the games with at least one
+cornered choice. It also counts the levels where the runner and the coward
+walked the same path.
