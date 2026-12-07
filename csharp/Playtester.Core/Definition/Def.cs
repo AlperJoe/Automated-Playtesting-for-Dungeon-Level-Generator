@@ -186,9 +186,8 @@ namespace Playtester.Core
                 if (p.Step >= 0)
                     Problem("persona '" + p.Id + "' must lose points for each step, or its agent never ends the game");
                 if (p.Depth < 1) Problem("persona '" + p.Id + "' must plan at least one target ahead");
-                if (p.Risk == RandomMode.Seeded)
-                    Problem("persona '" + p.Id + "' would read the damage rolled for the level; " +
-                            "use BestCase, Fixed or WorstCase");
+                if (!(p.Risk >= 0))
+                    Problem("persona '" + p.Id + "' needs a risk of 0 (the best case) or more");
                 foreach (var w in p.Takes)
                     if (game.ObjectIndex(w.Object) < 0)
                         Problem("persona '" + p.Id + "' values unknown object '" + w.Object + "'");

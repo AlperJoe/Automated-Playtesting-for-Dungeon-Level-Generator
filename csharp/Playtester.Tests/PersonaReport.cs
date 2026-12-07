@@ -28,7 +28,7 @@ namespace Playtester.Tests
         public class Row
         {
             public string Name = "";
-            public int Games, Won, Died, Stuck;
+            public int Games, Won, Died, Stuck, Cornered;   // Cornered: games with a cornered choice
             public double Treasures, Kills, Potions, Steps;   // averages over all games
             public double HpLeft;                            // average over the won games
             public double Ms;                                // time per game
@@ -61,6 +61,7 @@ namespace Playtester.Tests
                 }
                 else if (t.Result == PlayResult.Lost) ++row.Died;
                 if (t.Stuck) ++row.Stuck;
+                if (t.Cornered > 0) ++row.Cornered;
                 row.Treasures += t.TakenOf(game, "treasure");
                 row.Kills += t.TakenOf(game, "monster");
                 row.Potions += t.TakenOf(game, "potion");
@@ -109,7 +110,7 @@ namespace Playtester.Tests
                                   ". Each persona plays each level once, with the damage rolled like the game.");
 
                 Console.WriteLine();
-                Console.WriteLine("The personas as defined (depth 2, Doom assumed, dying costs 10, 0.003 a HP left):");
+                Console.WriteLine("The personas as defined (depth 2, the worst damage assumed, dying costs 10, 0.003 a HP left):");
                 Header("persona");
                 foreach (Persona p in game.Personas) Print(p.Name, Play(game, levels, p));
 
@@ -127,7 +128,7 @@ namespace Playtester.Tests
                 Console.WriteLine("Each damage the agent can assume:");
                 Header("persona / damage");
                 foreach (Persona p0 in game.Personas)
-                    foreach (RandomMode risk in new[] { RandomMode.BestCase, RandomMode.Fixed })
+                    foreach (double risk in new[] { 0.0, 0.5 })
                     {
                         Persona p = p0.Clone();
                         p.Risk = risk;
@@ -160,12 +161,11 @@ namespace Playtester.Tests
             }
         }
 
-        static string RiskName(RandomMode m) =>
-            m == RandomMode.BestCase ? "Fortune" : m == RandomMode.WorstCase ? "Doom" : "Fair fight";
+        static string RiskName(double risk) => risk <= 0 ? "Fortune" : risk >= 1 ? "Doom" : "Fair fight";
 
         static void Header(string first)
         {
-            Console.WriteLine(first.PadRight(28) + "  won  died  treasures  kills  potions  steps  HP left  ms/game");
+            Console.WriteLine(first.PadRight(28) + "  won  died  treasures  kills  potions  steps  HP left  cornered  ms/game");
         }
 
         static void Print(string name, Row r)
@@ -173,7 +173,8 @@ namespace Playtester.Tests
             Console.WriteLine(name.PadRight(28) + r.Won.ToString().PadLeft(5) + r.Died.ToString().PadLeft(6) +
                               r.Treasures.ToString("F2").PadLeft(11) + r.Kills.ToString("F2").PadLeft(7) +
                               r.Potions.ToString("F2").PadLeft(9) + r.Steps.ToString("F1").PadLeft(7) +
-                              r.HpLeft.ToString("F1").PadLeft(9) + r.Ms.ToString("F2").PadLeft(9));
+                              r.HpLeft.ToString("F1").PadLeft(9) + r.Cornered.ToString().PadLeft(10) +
+                              r.Ms.ToString("F2").PadLeft(9));
         }
     }
 }

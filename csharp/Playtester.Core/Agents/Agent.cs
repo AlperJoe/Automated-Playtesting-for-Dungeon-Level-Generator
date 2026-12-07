@@ -5,11 +5,11 @@
 // What it knows. It sees the whole map, which things are gone and the hero's
 // stats, like the player. It does not see the damage a monster will deal.
 // When it tries a plan, it plays the plan on a copy of the game, and the copy
-// counts damage the way its persona assumes (Persona.Risk: the best case, the
-// middle or the worst case). Those modes work the number out from the range
-// and never read the numbers rolled for the level; only the real game
-// (RandomMode.Seeded) reads them. After a fight, the hero's HP tells it what
-// the monster really did, as it tells the player.
+// counts damage the way its persona assumes (Persona.Risk: a share of the way
+// from the best case to the worst case, PlaySettings.AtShare). That guess is
+// worked out from the range and never reads the numbers rolled for the
+// level; only the real game (RandomMode.Seeded) reads them. After a fight,
+// the hero's HP tells it what the monster really did, as it tells the player.
 //
 // How it chooses. It picks a target, walks toward it, and picks again when it
 // gets there or when anything on the map was taken on the way (a fight, a
@@ -31,6 +31,23 @@
 // then the one listed first. Holmgård et al. trained a network to choose between the strategies.
 // This agent needs no training, because trying each one on a copy turns the
 // weights into a choice directly.
+//
+// Cornered. When every candidate ends in the hero's death with the persona's
+// guess, the agent asks the solver (Solver.SolveFrom) for a way from where it
+// stands to the win that it survives with the same guess, and walks that way
+// to the next thing on it; then it chooses again. A careful player who sees
+// no safe plan looks for any way out first. Only when no such way exists
+// does it hope: it counts the damage one step better (the middle, then the
+// best case) and takes the best plan with that luck. Looking further ahead
+// everywhere would find these ways too, but costs about three times the time
+// on every choice; the solver is asked only in the rare cornered choices.
+//
+// Wasted things. While the hero's HP is full, a potion heals nothing, but
+// stepping on it still uses it up. So a thing that would change nothing now
+// (every stat it raises is at its upper limit) is no target, and the agent's
+// ways go around it when such a way exists; when the thing is on every way,
+// the way goes over it. Around monsters comes first: the safest way has the
+// fewest monsters, then the fewest wasted things, then the fewest steps.
 //
 // It has no randomness of its own, so the same level and seed always give the
 // same game.
@@ -56,6 +73,7 @@ namespace Playtester.Core
         public int[] Taken = new int[0];                    // per object index: how many the hero took
         public double Score;                                // the persona's score for this game
         public int Decisions;                               // how many times it chose a target
+        public int Cornered;                                // how many of those choices were cornered (see Agent)
         public bool Stuck;                                  // it found nothing to go to before the game ended
 
         public int Steps => Moves.Count;
@@ -86,8 +104,10 @@ namespace Playtester.Core
         public GameDefinition Game { get; }
         public Persona Persona { get; }
 
-        // How many times it chose a target since it started or was reset.
+        // How many times it chose a target since it started or was reset,
+        // and how many of those times it was cornered.
         public int Decisions { get; private set; }
+        public int Cornered { get; private set; }
 
         // How a copy counts damage: the persona's risk first, then, for a
         // hero with no way to survive, each more hopeful one.
@@ -95,6 +115,8 @@ namespace Playtester.Core
         readonly double[] takeWeight;       // per object index
         readonly bool[] threat;             // per object index: a Threat thing
         readonly bool[] target;             // per object index: a thing worth going to
+        readonly List<int>[] raises;        // per object index: the stats it only raises, each with an upper
+                                            // limit (a potion: HP), or null when it can never be wasted
         readonly List<int> winObjects = new List<int>();
         readonly int hpStat = -1;           // the stat a lose condition watches (HP), or -1
 
@@ -110,12 +132,12 @@ namespace Playtester.Core
         {
             Game = game;
             Persona = persona;
-            // Seeded would read the numbers rolled for the level, so it is
-            // never used here.
-            RandomMode[] gloomToHope = { RandomMode.WorstCase, RandomMode.Fixed, RandomMode.BestCase };
-            int first = Array.IndexOf(gloomToHope, persona.Risk);
-            if (first < 0) first = 1;
-            for (int i = first; i < gloomToHope.Length; ++i) hopes.Add(new PlaySettings(gloomToHope[i]));
+            // The persona's own guess, then the middle and the best case when
+            // they are more hopeful. Seeded would read the numbers rolled for
+            // the level, so it is never used here.
+            hopes.Add(PlaySettings.AtShare(persona.Risk));
+            if (persona.Risk > 0.5) hopes.Add(new PlaySettings(RandomMode.Fixed));
+            if (persona.Risk > 0) hopes.Add(new PlaySettings(RandomMode.BestCase));
 
             foreach (Condition c in game.Goal.Lose)
                 if (c.Kind == ConditionKind.StatAtMost && hpStat < 0) hpStat = game.StatIndex(c.Stat);
@@ -129,6 +151,7 @@ namespace Playtester.Core
             takeWeight = new double[n];
             threat = new bool[n];
             target = new bool[n];
+            raises = new List<int>[n];
             for (int i = 0; i < n; ++i)
             {
                 ObjectDef o = game.Objects[i];
@@ -136,7 +159,47 @@ namespace Playtester.Core
                 threat[i] = o.Category == Category.Threat;
                 target[i] = o.Layer == Layer.Thing && !o.HeroStart && !o.Blocks && !winObjects.Contains(i) &&
                             DoesSomething(o);
+                if (target[i] && !threat[i]) raises[i] = OnlyRaises(game, o);
             }
+        }
+
+        // The stats `o` raises when it is taken, when that is all it does and
+        // each of them has an upper limit (a potion raises HP up to Max HP);
+        // otherwise null, because taking it always changes something.
+        static List<int> OnlyRaises(GameDefinition game, ObjectDef o)
+        {
+            var stats = new List<int>();
+            foreach (Behavior b in o.Behaviors)
+            {
+                if (b.Trigger != Trigger.OnEnter) continue;
+                foreach (Effect e in b.Effects)
+                {
+                    if (e.Kind != EffectKind.ChangeStat) continue;
+                    int stat = game.StatIndex(e.Stat);
+                    if (e.Sign < 0 || stat < 0 || game.StatIndex(game.Stats[stat].MaxStat) < 0) return null;
+                    stats.Add(stat);
+                }
+            }
+            return stats.Count > 0 ? stats : null;
+        }
+
+        // Per object index: taking it in `s` would change nothing, because
+        // every stat it raises is at its upper limit (a potion at full HP).
+        bool[] WastedNow(PlayState s)
+        {
+            var wasted = new bool[raises.Length];
+            for (int i = 0; i < raises.Length; ++i)
+            {
+                if (raises[i] == null) continue;
+                bool full = true;
+                foreach (int stat in raises[i])
+                {
+                    int max = Game.StatIndex(Game.Stats[stat].MaxStat);
+                    if (s.Stats[stat] < s.Stats[max]) full = false;
+                }
+                wasted[i] = full;
+            }
+            return wasted;
         }
 
         // Forgets the plan, for a new game.
@@ -148,6 +211,7 @@ namespace Playtester.Core
             planTaken = -1;
             expectedHero = -1;
             Decisions = 0;
+            Cornered = 0;
         }
 
         // The next move in the game `state` on `level`, or null when the game
@@ -190,9 +254,10 @@ namespace Playtester.Core
 
         // Tries every candidate with the persona's damage and takes the one
         // with the highest score. When every candidate ends in death, the
-        // hero is cornered: it then hopes, and counts the damage one step
-        // better (the worst case, then the middle, then the best case), until
-        // some way can be survived with luck.
+        // hero is cornered: it walks the solver's way out when there is one
+        // it survives with the same damage (WayOut). Otherwise it hopes, and
+        // counts the damage one step better (the middle, then the best
+        // case), until some way can be survived with luck.
         void Choose(Level level, PlayState state, int taken)
         {
             ++Decisions;
@@ -203,8 +268,9 @@ namespace Playtester.Core
             expectedHero = state.Hero;
 
             List<int> chosen = null;
-            foreach (PlaySettings settings in hopes)
+            for (int h = 0; h < hopes.Count; ++h)
             {
+                PlaySettings settings = hopes[h];
                 List<int> best = null;
                 Outcome bestOutcome = default;
                 bool allDie = true;
@@ -220,8 +286,37 @@ namespace Playtester.Core
                 }
                 chosen = best;
                 if (!allDie) break;
+                if (h == 0)
+                {
+                    ++Cornered;
+                    List<int> way = WayOut(level, state, settings);
+                    if (way != null)
+                    {
+                        chosen = way;
+                        break;
+                    }
+                }
             }
             if (chosen != null) plan.AddRange(chosen);
+        }
+
+        // The solver's way from the hero to the win, with the damage counted
+        // by `settings` (the persona's guess, never the rolled numbers), up to
+        // and including the first thing on it worth going to; the agent
+        // chooses again there. Null when no way can be survived that way.
+        List<int> WayOut(Level level, PlayState state, PlaySettings settings)
+        {
+            SolverResult r = Solver.SolveFrom(Game, level, state, settings);
+            if (!r.Ran || !r.Survivable || r.Path.Count < 2) return null;
+            var way = new List<int>();
+            for (int k = 1; k < r.Path.Count; ++k)
+            {
+                int cell = r.Path[k];
+                way.Add(cell);
+                int t = level.Thing[cell];
+                if (t >= 0 && !state.Removed[cell] && target[t]) break;
+            }
+            return way;
         }
 
         // Walks `way` on a copy of `from`, then adds the best that can follow
@@ -284,7 +379,8 @@ namespace Playtester.Core
         // The ways to the candidates, in a fixed order: for each kind of
         // thing, in the definition's order, the nearest one, and for kinds
         // that are not threats also the nearest one by the way with the fewest
-        // threats; then the win by the shortest and by the safest way. A way
+        // threats; then the win by the shortest and by the safest way. A kind
+        // that would be wasted now (a potion at full HP) is left out. A way
         // is the list of tiles to walk, without the hero's own tile. The same
         // way is listed once. Without `things`, only the ways to the win.
         List<List<int>> Candidates(Level level, PlayState s, bool things)
@@ -293,12 +389,13 @@ namespace Playtester.Core
             int n = level.Ground.Length;
             var shortParent = new int[n];
             var safeParent = new int[n];
-            int[] shortest = Search(level, s, false, shortParent);
-            int[] safest = Search(level, s, true, safeParent);
+            bool[] wasted = WastedNow(s);
+            int[] shortest = Search(level, s, false, wasted, shortParent);
+            int[] safest = Search(level, s, true, wasted, safeParent);
             if (things)
                 for (int obj = 0; obj < Game.Objects.Count; ++obj)
                 {
-                    if (!target[obj]) continue;
+                    if (!target[obj] || wasted[obj]) continue;
                     AddWay(ways, Nearest(level, s, obj, shortest), s.Hero, shortParent);
                     if (!threat[obj]) AddWay(ways, Nearest(level, s, obj, safest), s.Hero, safeParent);
                 }
@@ -353,13 +450,17 @@ namespace Playtester.Core
 
         // The cost of reaching every tile from the hero, with the things that
         // are gone left out; int.MaxValue where the hero cannot go. Each step
-        // costs 1. With `safe`, stepping on a threat that is still there costs
-        // more than any way without one, so the way with the fewest threats
-        // wins, and then the shortest of those.
-        int[] Search(Level level, PlayState s, bool safe, int[] parent)
+        // costs 1. Stepping on a thing that would be wasted now (`wasted`: a
+        // potion at full HP) costs more than any way's steps, so a way around it wins
+        // when there is one. With `safe`, stepping on a threat that is still
+        // there costs more than any number of wasted things, so the way with
+        // the fewest threats wins, then the one with the fewest wasted things,
+        // and then the shortest of those.
+        int[] Search(Level level, PlayState s, bool safe, bool[] wasted, int[] parent)
         {
             int n = level.Ground.Length;
-            int big = n + 1;
+            int far = n + 1;            // more than the steps of any way
+            int farther = far * far;    // more than any number of wasted things on a way
             var cost = new int[n];
             var done = new bool[n];
             for (int i = 0; i < n; ++i)
@@ -389,7 +490,11 @@ namespace Playtester.Core
                     if (done[nb] || !Open(level, s, nb)) continue;
                     int step = 1;
                     int t = level.Thing[nb];
-                    if (safe && t >= 0 && !s.Removed[nb] && threat[t]) step += big;
+                    if (t >= 0 && !s.Removed[nb])
+                    {
+                        if (safe && threat[t]) step += farther;
+                        if (wasted[t]) step += far;
+                    }
                     if (cost[c] + step >= cost[nb]) continue;
                     cost[nb] = cost[c] + step;
                     parent[nb] = c;
@@ -507,6 +612,7 @@ namespace Playtester.Core
             var agent = new Agent(game, persona);
             Playtrace trace = Run(game, level, seed, agent, persona, new PlaySettings(damage, turnLimit));
             trace.Decisions = agent.Decisions;
+            trace.Cornered = agent.Cornered;
             return trace;
         }
 

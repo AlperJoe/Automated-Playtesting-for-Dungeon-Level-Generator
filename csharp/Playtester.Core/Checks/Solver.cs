@@ -20,7 +20,9 @@
 // picks how: RandomMode.Seeded uses the numbers rolled for this level's seed
 // when it starts (Fate: the real game for that seed), RandomMode.BestCase the
 // number that is best for the hero (Fortune), RandomMode.Fixed the middle of
-// the range (Fair fight) and RandomMode.WorstCase the worst (Doom).
+// the range (Fair fight) and RandomMode.WorstCase the worst (Doom). An agent
+// that is cornered asks with its own guess instead (SolveFrom, with
+// PlaySettings.AtShare), from the game it is in.
 
 using System;
 using System.Collections.Generic;
@@ -57,12 +59,26 @@ namespace Playtester.Core
         public static SolverResult Solve(GameDefinition game, Level level, IList<int> startStats, RandomMode mode,
                                          ulong seed = 0)
         {
-            var result = new SolverResult();
-
             PlayState start = Rules.Start(game, level, seed);
-            Dictionary<long, int> rolls = start.Rolls;
             if (startStats != null)
                 for (int i = 0; i < start.Stats.Count && i < startStats.Count; ++i) start.Stats[i] = startStats[i];
+            return Search(game, level, start, new PlaySettings(mode));
+        }
+
+        // The same search from a game in progress: from the hero's tile in
+        // `from`, with its stats, and with the things already taken gone. An
+        // agent uses it with its own guess for random amounts
+        // (PlaySettings.AtShare), so it never reads the numbers rolled for
+        // the level. The way starts on the hero's tile.
+        public static SolverResult SolveFrom(GameDefinition game, Level level, PlayState from, PlaySettings settings)
+        {
+            return Search(game, level, from.Clone(), settings);
+        }
+
+        static SolverResult Search(GameDefinition game, Level level, PlayState start, PlaySettings settings)
+        {
+            var result = new SolverResult();
+            Dictionary<long, int> rolls = start.Rolls;
             result.Stat = MainStat(game, out bool higherIsBetter);
             if (start.Hero < 0)
             {
@@ -136,10 +152,15 @@ namespace Playtester.Core
                 return true;
             }
 
+            // Things already taken (in a game in progress) start as gone.
+            int startMask = 0;
+            for (int c = 0; c < cells && c < start.Removed.Length; ++c)
+                if (bit[c] >= 0 && start.Removed[c]) startMask |= 1 << bit[c];
+
             int[] first = start.Stats.ToArray();
             long Key(int cell, int mask) => (long)mask * cells + cell;
-            Keep(Key(start.Hero, 0), first, out List<int> firstList);
-            firstList.Add(AddNode(start.Hero, 0, -1, 0, first));
+            Keep(Key(start.Hero, startMask), first, out List<int> firstList);
+            firstList.Add(AddNode(start.Hero, startMask, -1, 0, first));
 
             int winner = -1;
             var queue = new Queue<int>();
@@ -168,9 +189,9 @@ namespace Playtester.Core
                     for (int s = 0; s < statCount; ++s) values[s] = stats[node * statCount + s];
                     int nextMask = mask;
                     bool thingGone = bit[next] >= 0 && (mask & (1 << bit[next])) != 0;
-                    Apply(game, level.Ground[next], next, 0, values, direction, mode, rolls, ref thingGone);
+                    Apply(game, level.Ground[next], next, 0, values, direction, settings, rolls, ref thingGone);
                     if (!thingGone && level.Thing[next] >= 0)
-                        Apply(game, level.Thing[next], next, 1, values, direction, mode, rolls, ref thingGone);
+                        Apply(game, level.Thing[next], next, 1, values, direction, settings, rolls, ref thingGone);
                     if (thingGone && bit[next] >= 0) nextMask |= 1 << bit[next];
 
                     // Then lose, then win.
@@ -295,8 +316,8 @@ namespace Playtester.Core
         // The object's "on enter" effects on the stats that matter, like
         // Rules.RunBehaviors. Stats that do not matter (treasures) are left
         // alone. `gone` becomes true when the object removes the thing on the tile.
-        static void Apply(GameDefinition game, int obj, int cell, int layer, int[] values, int[] direction, RandomMode mode,
-                          Dictionary<long, int> rolls, ref bool gone)
+        static void Apply(GameDefinition game, int obj, int cell, int layer, int[] values, int[] direction,
+                          PlaySettings settings, Dictionary<long, int> rolls, ref bool gone)
         {
             if (obj < 0) return;
             ObjectDef o = game.Objects[obj];
@@ -313,7 +334,7 @@ namespace Playtester.Core
                     int stat = game.StatIndex(e.Stat);
                     Param p = game.FindParam(o.Id, e.Param);
                     if (stat < 0 || p == null || direction[stat] == 0) continue;
-                    int amount = Rules.Amount(rolls, cell, layer, o, p, e.Sign, mode, null);
+                    int amount = Rules.Amount(rolls, cell, layer, o, p, e.Sign, settings, null);
                     int max = game.StatIndex(game.Stats[stat].MaxStat);
                     int limit = max < 0 ? int.MaxValue : values[max];
                     values[stat] = Math.Min(values[stat] + e.Sign * amount, limit);
