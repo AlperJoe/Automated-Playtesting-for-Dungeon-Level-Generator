@@ -255,6 +255,18 @@ namespace Playtester.Tests
             Check(wayOut.Cornered > 0, "it was cornered");
             CheckEq(PlayAs(deadly, potionFirst, "hunter").Cornered, 0, "an agent with a safe plan is not cornered");
 
+            // Keeping away: the short way passes beside a monster, the long
+            // way round does not. A persona that dislikes walking beside
+            // monsters takes the long way; one that does not mind, the short.
+            Level beside = LevelFile.Parse(game, "E...X\n.#m#.\n.###.\n.....\n").Level;
+            Persona wary = game.FindPersona("coward").Clone();
+            wary.Risk = 0.5;
+            wary.NearThreat = -0.3;
+            Playtrace keptAway = Agents.Play(game, beside, 1, wary);
+            CheckEq(keptAway.Steps, 10, "a persona that keeps away walks the long way round");
+            CheckEq(keptAway.TakenOf(game, "monster"), 0, "it does not fight the monster");
+            CheckEq(PlayAs(game, beside, "coward").Steps, 4, "a persona that does not mind walks beside the monster");
+
             // The score is the weights times what happened.
             Playtrace scored = PlayAs(game, side, "hunter");
             Check(Math.Abs(scored.Score - (1 + 0.5 - 0.01 * 6 + 0.003 * 40)) < 1e-9, "the hunter's score for the game");
