@@ -30,6 +30,10 @@ namespace Playtester.Core
         // The kinds of player an agent can play as (Persona.cs).
         public List<Persona> Personas = new List<Persona>();
 
+        // Axes of play a designer sets with one number from 0 to 100, each
+        // made from reference personas (Spectrum.cs).
+        public List<Spectrum> Spectra = new List<Spectrum>();
+
         public string LevelDir = "";                          // ready-made level files, relative to the levels folder
         public List<string> LevelFiles = new List<string>();
 
@@ -96,6 +100,13 @@ namespace Playtester.Core
             return null;
         }
 
+        public Spectrum FindSpectrum(string id)
+        {
+            foreach (var s in Spectra)
+                if (s.Id == id) return s;
+            return null;
+        }
+
         // The personas the tool shows and plays (Persona.Active), in order.
         public List<Persona> ActivePersonas()
         {
@@ -127,6 +138,8 @@ namespace Playtester.Core
             g.Generator = Generator.Clone();
             g.Personas = new List<Persona>();
             foreach (var p in Personas) g.Personas.Add(p.Clone());
+            g.Spectra = new List<Spectrum>();
+            foreach (var s in Spectra) g.Spectra.Add(s.Clone());
             g.LevelFiles = new List<string>(LevelFiles);
             g.PartLines = new Dictionary<Category, string>(PartLines);
             return g;

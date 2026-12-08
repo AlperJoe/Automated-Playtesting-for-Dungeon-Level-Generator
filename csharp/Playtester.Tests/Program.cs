@@ -1280,6 +1280,7 @@ namespace Playtester.Tests
             TestFlavorLines();
             TestPlayRun();
             TestPersonas();
+            TestSpectrum();
             TestAgentChoices();
             TestAgentsDoNotSeeDamage();
             TestAgentsOnPaperLevels();
