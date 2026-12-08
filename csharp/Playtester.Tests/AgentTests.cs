@@ -308,6 +308,14 @@ namespace Playtester.Tests
             CheckEq(keptAway.Steps, 10, "a persona that keeps away walks the long way round");
             CheckEq(keptAway.TakenOf(game, "monster"), 0, "it does not fight the monster");
             CheckEq(PlayAs(game, beside, "regular").Steps, 4, "a persona that does not mind walks beside the monster");
+            // Its score for the game counts each step beside a monster too.
+            // Here the only way passes beside one once: 2 steps, then the exit
+            // with 40 HP.
+            Level squeeze = LevelFile.Parse(game, "E.X\n.m.\n").Level;
+            Playtrace squeezed = Agents.Play(game, squeeze, 1, wary);
+            CheckEq(squeezed.Steps, 2, "the coward walks the only way, beside the monster");
+            Check(Math.Abs(squeezed.Score - (-0.01 * 2 - 0.3 + 0.5 + wary.HpLeft * 40)) < 1e-9,
+                  "the score counts the step beside the monster");
 
             // The score is the weights times what happened.
             Playtrace scored = PlayAs(game, side, "hunter");

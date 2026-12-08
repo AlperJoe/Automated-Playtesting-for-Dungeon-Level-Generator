@@ -380,7 +380,10 @@ namespace Playtester.Core
         }
 
         // True when a side of `cell` touches a threat that is still there.
-        bool BesideThreat(Level level, PlayState s, int cell)
+        bool BesideThreat(Level level, PlayState s, int cell) => BesideThreat(level, s, cell, threat);
+
+        // The same, with `threat` marking the objects that are threats.
+        internal static bool BesideThreat(Level level, PlayState s, int cell, bool[] threat)
         {
             int x = cell % level.Width, y = cell / level.Width;
             for (int k = 0; k < 4; ++k)
@@ -665,6 +668,14 @@ namespace Playtester.Core
             int hpStat = -1;
             foreach (Condition c in game.Goal.Lose)
                 if (c.Kind == ConditionKind.StatAtMost && hpStat < 0) hpStat = game.StatIndex(c.Stat);
+            // A persona that keeps away pays for each step beside a monster
+            // in the game's score too, as it does when it plans.
+            bool[] threats = null;
+            if (persona != null && persona.NearThreat != 0)
+            {
+                threats = new bool[game.Objects.Count];
+                for (int i = 0; i < threats.Length; ++i) threats[i] = game.Objects[i].Category == Category.Threat;
+            }
             PlayState s = Rules.Start(game, level, seed);
             trace.Path.Add(s.Hero);
             while (s.Result == PlayResult.Playing)
@@ -683,6 +694,7 @@ namespace Playtester.Core
                 trace.Moves.Add(d.Value);
                 trace.Path.Add(s.Hero);
                 if (persona != null) trace.Score += persona.Step;
+                if (threats != null && Agent.BesideThreat(level, s, cell, threats)) trace.Score += persona.NearThreat;
                 if (there && s.Removed[cell])
                 {
                     ++trace.Taken[thing];
