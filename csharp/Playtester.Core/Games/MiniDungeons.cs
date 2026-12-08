@@ -361,9 +361,10 @@ namespace Playtester.Core.Games
             // can give, so no persona trades its life for points; Holmgård et
             // al. (2018) give every persona a death penalty too. Each persona
             // then moves one weight to one end of an axis:
-            //   - fight: the coward pays 0.1 a fight, the killer gets 1 a kill;
             //   - treasure: the hunter gets 1 a treasure;
-            //   - hurry: the runner loses 0.02 a step.
+            //   - hurry: the runner loses 0.02 a step;
+            //   - fight: the coward and the killer, the two ends of the fight
+            //     spectrum below.
             // On its own, hurry changes almost nothing: a player who wants
             // nothing else already takes the shortest way. Potions have no
             // weight, but every persona gets 0.003 for each HP left at the
@@ -372,12 +373,30 @@ namespace Playtester.Core.Games
             // base, less than that detour for the runner (0.04), so a hurt
             // persona takes a potion next to its way and the runner keeps
             // its hurry. A fight (14 HP assumed) costs the runner as much as
-            // 2 steps. This weight is not in the papers. All four assume the
-            // worst damage (Risk 1: 14) for monsters they have not fought, so
-            // they keep a margin of HP like a careful player, and plan two
-            // targets ahead. So they differ only in their weights. The coward is
-            // switched off (Active = false): it stays here and can be switched
-            // on again, but the tool does not show or play it.
+            // 2 steps. This weight is not in the papers. The personas assume
+            // the worst damage (Risk 1: 14) for monsters they have not
+            // fought, so they keep a margin of HP like a careful player, and
+            // plan two targets ahead. Only the killer assumes less.
+            //
+            // The fight spectrum describes how a player feels about
+            // monsters, from fear (0, the coward) through none (50, the
+            // regular player) to desire (100, the killer). Each reference
+            // was built from that purpose (see the week 5 decision log):
+            //   - The coward fears monsters. It avoids every fight it can
+            //     (-0.1 a fight, where a stronger dislike changes nothing
+            //     more), goes to heal when hurt (0.05 an HP left, where HP at
+            //     the exit stops rising) and keeps away from them (-0.3 for
+            //     each step beside one, just before it would start to fight
+            //     monsters to clear its way).
+            //   - The regular player has no wish about monsters at all: it
+            //     is the neutral base. It fights what is on its way when a
+            //     way around costs more than the fight.
+            //   - The killer seeks monsters. It gets 0.75 a kill, where more
+            //     changes nothing, and assumes 13 damage, the least before
+            //     its deaths jump (8 in 300 generated levels; 12 gives 27).
+            // The coward and the regular player are switched off
+            // (Active = false): the tool does not show or play them on their
+            // own, but the spectrum uses them.
             g.Personas = new List<Persona>
             {
                 new Persona
@@ -389,17 +408,25 @@ namespace Playtester.Core.Games
                 new Persona
                 {
                     Id = "coward", Name = "Coward",
-                    Description = "Avoids fights. Takes a longer way to stay away from monsters.",
+                    Description = "Fears monsters. Avoids fights, keeps away from monsters and heals when hurt.",
+                    Active = false,
+                    Step = -0.01, Death = -10, Win = 0.5, HpLeft = 0.05, NearThreat = -0.3, Depth = 2, Risk = 1,
+                    Takes = { new ObjectWeight("monster", -0.1) },
+                },
+                new Persona
+                {
+                    Id = "regular", Name = "Regular Player",
+                    Description = "Has no wish about monsters. Fights what is on its way.",
                     Active = false,
                     Step = -0.01, Death = -10, Win = 0.5, HpLeft = 0.003, Depth = 2, Risk = 1,
-                    Takes = { new ObjectWeight("monster", -0.1) },
                 },
                 new Persona
                 {
                     Id = "killer", Name = "Monster Killer", Nickname = "Bruno",
                     Description = "Wants to kill monsters, and drinks potions to keep fighting.",
-                    Step = -0.01, Death = -10, Win = 0.5, HpLeft = 0.003, Depth = 2, Risk = 1,
-                    Takes = { new ObjectWeight("monster", 1) },
+                    Step = -0.01, Death = -10, Win = 0.5, HpLeft = 0.003, Depth = 2,
+                    Risk = 8.0 / 9,   // 13 damage: 8 of the 9 steps from 5 to 14
+                    Takes = { new ObjectWeight("monster", 0.75) },
                 },
                 new Persona
                 {
@@ -407,6 +434,21 @@ namespace Playtester.Core.Games
                     Description = "Wants every treasure it can reach.",
                     Step = -0.01, Death = -10, Win = 0.5, HpLeft = 0.003, Depth = 2, Risk = 1,
                     Takes = { new ObjectWeight("treasure", 1) },
+                },
+            };
+
+            g.Spectra = new List<Spectrum>
+            {
+                new Spectrum
+                {
+                    Id = "fight", Name = "Fight", LowName = "Coward", HighName = "Monster Killer",
+                    Description = "How a player feels about monsters: fear, none, or desire.",
+                    Points =
+                    {
+                        new SpectrumPoint(0, "coward"),
+                        new SpectrumPoint(50, "regular"),
+                        new SpectrumPoint(100, "killer"),
+                    },
                 },
             };
 

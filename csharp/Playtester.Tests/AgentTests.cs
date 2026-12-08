@@ -44,28 +44,70 @@ namespace Playtester.Tests
             return Agents.Play(game, level, seed, p);
         }
 
+        // The fight spectrum: references at 0, 50 and 100, and blends between.
+        static void TestSpectrum()
+        {
+            Console.WriteLine("a spectrum blends its reference personas, and the validator checks it");
+            GameDefinition game = MiniDungeons.Create();
+            Spectrum fight = game.FindSpectrum("fight");
+            Check(fight != null, "MiniDungeons has a fight spectrum");
+            CheckList(fight.Points.Select(p => p.Persona).ToList(), new[] { "coward", "regular", "killer" },
+                      "its references are the coward, the regular player and the killer");
+            Persona coward = game.FindPersona("coward"), regular = game.FindPersona("regular"), killer = game.FindPersona("killer");
+            foreach (var (at, r) in new[] { (0.0, coward), (50.0, regular), (100.0, killer) })
+            {
+                Persona p = fight.At(game, at);
+                CheckEq(p.WeightOf("monster"), r.WeightOf("monster"), "at " + at + ": the reference's fight weight");
+                CheckEq(p.HpLeft, r.HpLeft, "at " + at + ": the reference's HP left weight");
+                CheckEq(p.NearThreat, r.NearThreat, "at " + at + ": the reference's keep-away weight");
+                CheckEq(p.Risk, r.Risk, "at " + at + ": the reference's risk");
+            }
+            Persona quarter = fight.At(game, 25);
+            CheckEq(quarter.WeightOf("monster"), -0.05, "at 25: halfway between the coward and the regular player");
+            CheckEq(quarter.HpLeft, (0.05 + 0.003) / 2, "at 25: HP left halfway");
+            CheckEq(quarter.NearThreat, -0.15, "at 25: keep-away halfway");
+            Persona threeQuarters = fight.At(game, 75);
+            CheckEq(threeQuarters.WeightOf("monster"), 0.375, "at 75: halfway between the regular player and the killer");
+            CheckEq(threeQuarters.Risk, (1 + 8.0 / 9) / 2, "at 75: risk halfway");
+            CheckEq(fight.At(game, -20).WeightOf("monster"), -0.1, "a point below 0 is the coward");
+            CheckEq(fight.At(game, 140).WeightOf("monster"), 0.75, "a point above 100 is the killer");
+            Check(game.Clone().FindSpectrum("fight").Points.Count == 3, "a copy keeps the spectrum");
+            CheckEq(Def.Validate(game).Count, 0, "the definition is valid");
+
+            GameDefinition broken = MiniDungeons.Create();
+            broken.Spectra[0].Points[1].Persona = "ghost";                   // no such persona
+            broken.Spectra[0].Points[2].At = 40;                             // out of order, and no 100
+            CheckEq(Def.Validate(broken).Count, 3, "the validator finds the three spectrum problems");
+        }
+
         static void TestPersonas()
         {
             Console.WriteLine("the personas are ends of axes on one careful base, and the validator checks them");
             GameDefinition game = MiniDungeons.Create();
-            CheckList(game.Personas.Select(p => p.Id).ToList(), new[] { "runner", "coward", "killer", "hunter" },
-                      "the four personas");
+            CheckList(game.Personas.Select(p => p.Id).ToList(), new[] { "runner", "coward", "regular", "killer", "hunter" },
+                      "the five personas");
             foreach (Persona p in game.Personas)
             {
                 Check(p.Step < 0, p.Id + " loses points for each step");
                 CheckEq(p.Win, 0.5, p.Id + " gets 0.5 for the exit");
                 CheckEq(p.Death, -10.0, p.Id + " loses more for dying than a level can give");
-                CheckEq(p.Risk, 1.0, p.Id + " assumes the worst damage");
                 CheckEq(p.Depth, 2, p.Id + " plans two targets ahead");
-                CheckEq(p.HpLeft, 0.003, p.Id + " gets 0.003 for each HP left at the exit");
+                if (p.Id != "killer") CheckEq(p.Risk, 1.0, p.Id + " assumes the worst damage");
+                if (p.Id != "coward") CheckEq(p.HpLeft, 0.003, p.Id + " gets 0.003 for each HP left at the exit");
+                if (p.Id != "coward") CheckEq(p.NearThreat, 0.0, p.Id + " does not mind walking beside monsters");
             }
             CheckEq(game.FindPersona("runner").Step, -0.02, "the runner loses twice as much for a step");
             CheckEq(game.FindPersona("coward").WeightOf("monster"), -0.1, "the coward pays 0.1 a fight");
-            CheckEq(game.FindPersona("killer").WeightOf("monster"), 1.0, "the killer gets 1 a monster");
+            CheckEq(game.FindPersona("coward").HpLeft, 0.05, "the coward gets 0.05 for each HP left: it heals when hurt");
+            CheckEq(game.FindPersona("coward").NearThreat, -0.3, "the coward keeps away from monsters");
+            CheckEq(game.FindPersona("regular").Takes.Count, 0, "the regular player has no wish about monsters");
+            CheckEq(game.FindPersona("killer").WeightOf("monster"), 0.75, "the killer gets 0.75 a monster");
+            CheckEq(Rules.AtShare(game.FindParam("monster", "damage"), -1, game.FindPersona("killer").Risk), 13,
+                    "the killer assumes 13 damage");
             CheckEq(game.FindPersona("hunter").WeightOf("treasure"), 1.0, "the hunter gets 1 a treasure");
             CheckEq(game.FindPersona("hunter").WeightOf("potion"), 0.0, "potions have no weight");
             CheckList(game.ActivePersonas().Select(p => p.Id).ToList(), new[] { "runner", "killer", "hunter" },
-                      "the coward is switched off, the others are on");
+                      "the coward and the regular player are switched off, the others are on");
             Check(!game.Clone().FindPersona("coward").Active, "a copy keeps the switch");
 
             // A copy of the definition copies the personas.
@@ -265,7 +307,7 @@ namespace Playtester.Tests
             Playtrace keptAway = Agents.Play(game, beside, 1, wary);
             CheckEq(keptAway.Steps, 10, "a persona that keeps away walks the long way round");
             CheckEq(keptAway.TakenOf(game, "monster"), 0, "it does not fight the monster");
-            CheckEq(PlayAs(game, beside, "coward").Steps, 4, "a persona that does not mind walks beside the monster");
+            CheckEq(PlayAs(game, beside, "regular").Steps, 4, "a persona that does not mind walks beside the monster");
 
             // The score is the weights times what happened.
             Playtrace scored = PlayAs(game, side, "hunter");
@@ -299,7 +341,7 @@ namespace Playtester.Tests
                     ++compared;
                 }
             }
-            CheckEq(compared, 44, "11 maps, 4 personas");
+            CheckEq(compared, 55, "11 maps, 5 personas");
         }
 
         // The index of the move that first steps on a monster, or -1.

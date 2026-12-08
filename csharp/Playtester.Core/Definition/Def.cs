@@ -193,6 +193,31 @@ namespace Playtester.Core
                         Problem("persona '" + p.Id + "' values unknown object '" + w.Object + "'");
             }
 
+            var spectrumIds = new HashSet<string>();
+            foreach (var s in game.Spectra)
+            {
+                if (string.IsNullOrEmpty(s.Id)) Problem("a spectrum has no id");
+                if (!spectrumIds.Add(s.Id)) Problem("spectrum id '" + s.Id + "' is used twice");
+                if (s.Points.Count < 2) Problem("spectrum '" + s.Id + "' needs at least two reference personas");
+                else if (s.Points[0].At != 0 || s.Points[s.Points.Count - 1].At != 100)
+                    Problem("spectrum '" + s.Id + "' must have reference personas at 0 and at 100");
+                int depth = -1;
+                for (int i = 0; i < s.Points.Count; ++i)
+                {
+                    if (i > 0 && !(s.Points[i].At > s.Points[i - 1].At))
+                        Problem("spectrum '" + s.Id + "' lists its reference personas out of order");
+                    Persona r = game.FindPersona(s.Points[i].Persona);
+                    if (r == null)
+                    {
+                        Problem("spectrum '" + s.Id + "' names unknown persona '" + s.Points[i].Persona + "'");
+                        continue;
+                    }
+                    if (depth >= 0 && r.Depth != depth)
+                        Problem("spectrum '" + s.Id + "' mixes personas that plan to different depths");
+                    depth = r.Depth;
+                }
+            }
+
             if (game.HeroStartObject() < 0) Problem("no object marks where the hero starts");
             if (game.LevelFiles.Count > 0 && game.DefaultGround() < 0)
                 Problem("level files need a default ground object");

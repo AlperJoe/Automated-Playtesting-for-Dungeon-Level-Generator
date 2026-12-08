@@ -118,6 +118,27 @@ tool's game screen can be driven by either. A persona with `Active = false`
 stays in the definition but the tool does not show or play it; the MiniDungeons
 coward is switched off this way.
 
+## The fight spectrum
+
+A spectrum is one way in which players differ, set with one number from 0
+to 100 (`Spectrum.cs`). MiniDungeons has one, `fight`: how a player feels
+about monsters. Three reference personas stand on it. At 0 the coward fears
+monsters: it avoids every fight it can, keeps away from monsters
+(`Persona.NearThreat`) and goes to heal when hurt. At 50 the regular player
+has no wish about monsters; it is the base every persona starts from. At
+100 the killer seeks monsters and assumes they hit a little less hard (13).
+`Spectrum.At` makes the persona at any other point by moving every weight in
+a straight line between the two references beside it. The coward and the
+regular player are switched off as personas of their own.
+
+On 300 generated levels the persona's optional fights never drop as the
+point rises, and HP at the exit never rises. Between 0 and 50 the fights
+hardly change, because only about one monster in nine levels can be avoided
+on the shortest way; that half changes how much the player heals and keeps
+away. Between 50 and 100 most of the change in fights comes between 50 and
+70. The killer's lower risk takes effect from 75, where deaths go from 2 to
+7 in 300 games.
+
 ## Measuring the personas
 
     LS_BRIDGE_DIR=build dotnet run --project csharp/Playtester.Tests -- --personas [levels] [first number]
