@@ -49,6 +49,11 @@
 // the way goes over it. Around monsters comes first: the safest way has the
 // fewest monsters, then the fewest wasted things, then the fewest steps.
 //
+// Keeping away. A persona with a NearThreat weight below 0 dislikes walking
+// beside a monster, like a player who fears them: each such step costs it
+// that weight. Its safest way then also passes beside as few monsters as it
+// can, after having the fewest monsters on it.
+//
 // It has no randomness of its own, so the same level and seed always give the
 // same game.
 //
@@ -364,6 +369,7 @@ namespace Playtester.Core
                 Rules.Step(Game, level, s, d.Value, settings);
                 if (HpOf(s) < hpBefore) lost += hpBefore - HpOf(s);
                 score += Persona.Step;
+                if (Persona.NearThreat != 0 && BesideThreat(level, s, cell)) score += Persona.NearThreat;
                 if (there && s.Removed[cell]) score += takeWeight[thing];
                 if (s.Result == PlayResult.Lost)
                     return new Outcome { Score = score + Persona.Death, Dies = true, Lost = lost, Hp = HpOf(s) };
@@ -371,6 +377,31 @@ namespace Playtester.Core
                     return new Outcome { Score = score + Persona.Win + Persona.HpLeft * HpOf(s), Lost = lost, Hp = HpOf(s) };
             }
             return new Outcome { Score = score, Lost = lost, Hp = HpOf(s) };
+        }
+
+        // True when a side of `cell` touches a threat that is still there.
+        bool BesideThreat(Level level, PlayState s, int cell)
+        {
+            int x = cell % level.Width, y = cell / level.Width;
+            for (int k = 0; k < 4; ++k)
+            {
+                int nx = x + Dx[k], ny = y + Dy[k];
+                if (!level.Inside(nx, ny)) continue;
+                int nb = level.Cell(nx, ny);
+                int t = level.Thing[nb];
+                if (t >= 0 && !s.Removed[nb] && threat[t]) return true;
+            }
+            return false;
+        }
+
+        // Per tile: a side touches a threat that is still there. Null for a
+        // persona that does not mind walking beside monsters.
+        bool[] BesideThreats(Level level, PlayState s)
+        {
+            if (Persona.NearThreat == 0) return null;
+            var beside = new bool[level.Ground.Length];
+            for (int cell = 0; cell < beside.Length; ++cell) beside[cell] = BesideThreat(level, s, cell);
+            return beside;
         }
 
         // The stat the lose condition watches (HP), or 0 when there is none.
@@ -390,8 +421,9 @@ namespace Playtester.Core
             var shortParent = new int[n];
             var safeParent = new int[n];
             bool[] wasted = WastedNow(s);
-            int[] shortest = Search(level, s, false, wasted, shortParent);
-            int[] safest = Search(level, s, true, wasted, safeParent);
+            bool[] beside = BesideThreats(level, s);
+            int[] shortest = Search(level, s, false, wasted, null, shortParent);
+            int[] safest = Search(level, s, true, wasted, beside, safeParent);
             if (things)
                 for (int obj = 0; obj < Game.Objects.Count; ++obj)
                 {
@@ -452,15 +484,17 @@ namespace Playtester.Core
         // are gone left out; int.MaxValue where the hero cannot go. Each step
         // costs 1. Stepping on a thing that would be wasted now (`wasted`: a
         // potion at full HP) costs more than any way's steps, so a way around it wins
-        // when there is one. With `safe`, stepping on a threat that is still
-        // there costs more than any number of wasted things, so the way with
-        // the fewest threats wins, then the one with the fewest wasted things,
-        // and then the shortest of those.
-        int[] Search(Level level, PlayState s, bool safe, bool[] wasted, int[] parent)
+        // when there is one. A step on a tile beside a threat (`beside`, for a
+        // persona that keeps away; null otherwise) costs the same. With
+        // `safe`, stepping on a threat that is still there costs more than all
+        // of those together, so the way with the fewest threats wins, then the
+        // one with the fewest wasted things and steps beside threats, and then
+        // the shortest of those.
+        int[] Search(Level level, PlayState s, bool safe, bool[] wasted, bool[] beside, int[] parent)
         {
             int n = level.Ground.Length;
-            int far = n + 1;            // more than the steps of any way
-            int farther = far * far;    // more than any number of wasted things on a way
+            int far = n + 1;                // more than the steps of any way
+            int farther = 2 * far * far;    // more than all wasted things and steps beside threats on a way
             var cost = new int[n];
             var done = new bool[n];
             for (int i = 0; i < n; ++i)
@@ -495,6 +529,7 @@ namespace Playtester.Core
                         if (safe && threat[t]) step += farther;
                         if (wasted[t]) step += far;
                     }
+                    if (beside != null && beside[nb]) step += far;
                     if (cost[c] + step >= cost[nb]) continue;
                     cost[nb] = cost[c] + step;
                     parent[nb] = c;

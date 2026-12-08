@@ -64,6 +64,13 @@ namespace Playtester.Core
         public double HpLeft;
         public List<ObjectWeight> Takes = new List<ObjectWeight>();
 
+        // What a step on a tile beside a threat that is still there is worth
+        // (the two tiles share a side). Below 0 the persona keeps away from
+        // monsters, like a player who fears them; 0 ignores them. It changes
+        // nothing in the game itself: a MiniDungeons monster does nothing to
+        // the tiles beside it.
+        public double NearThreat;
+
         // The damage it assumes for monsters it has not fought, as a share of
         // the way from the best end of each random range to the worst end
         // (Rules.AtShare): 0 is the best case (a MiniDungeons monster hits 5),
