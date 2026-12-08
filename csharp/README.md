@@ -134,8 +134,11 @@ regular player are switched off as personas of their own.
 On 300 generated levels the persona's optional fights never drop as the
 point rises, and HP at the exit never rises. Between 0 and 50 the fights
 hardly change, because only about one monster in nine levels can be avoided
-on the shortest way; that half changes how much the player heals and keeps
-away. Between 50 and 100 most of the change in fights comes between 50 and
+on the shortest way; that half changes how much the player heals and how far
+it walks (potions per game 1.93 at 0 and 1.27 at 50, steps 29.3 and 22.1).
+The coward walks beside a monster about as often as the regular player
+(3.30 and 3.39 times per game), although it walks further. Between 50 and
+100 most of the change in fights comes between 50 and
 70. The killer's lower risk takes effect from 75, where deaths go from 2 to
 7 in 300 games.
 
