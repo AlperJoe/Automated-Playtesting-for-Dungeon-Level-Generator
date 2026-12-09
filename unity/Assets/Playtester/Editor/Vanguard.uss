@@ -1251,6 +1251,158 @@
     color: var(--bone);
 }
 
+/* The fight scale on the killer's report: a bar from the coward (bone, 0)
+   to the killer (blood, 100) with a notch at each reference player, a bone
+   handle and a brass tag with the number. The names under it jump to their
+   points. Between two reference players the portrait shows both, split where
+   the player stands, with a brass seam. */
+.vg-scale {
+    margin-bottom: 14px;
+}
+
+.vg-scale__info {
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    padding: 0;
+    border-width: 2px;
+    border-color: var(--brass);
+    border-radius: 10px;
+    color: var(--brass);
+    font-size: 13px;
+    -unity-text-align: middle-center;
+}
+
+.vg-scale__info:hover {
+    background-color: var(--brass);
+    color: var(--ink);
+}
+
+.vg-scale__track {
+    height: 54px;
+    margin: 0 6px;
+    cursor: resize-horizontal;
+}
+
+.vg-scale__bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 32px;
+    height: 8px;
+    flex-direction: row;
+    border-width: 1px;
+    border-color: var(--line);
+}
+
+.vg-scale__half {
+    flex-grow: 1;
+    flex-basis: 0;
+}
+
+.vg-scale__half--low {
+    background-color: rgba(237, 227, 207, 0.32);
+}
+
+.vg-scale__half--high {
+    background-color: rgba(200, 53, 43, 0.75);
+}
+
+.vg-scale__notch {
+    position: absolute;
+    top: 42px;
+    width: 2px;
+    height: 7px;
+    margin-left: -1px;
+    background-color: var(--line);
+}
+
+.vg-scale__handle {
+    position: absolute;
+    top: 26px;
+    width: 14px;
+    height: 20px;
+    background-color: var(--bone);
+    border-width: 2px;
+    border-color: var(--ink);
+}
+
+.vg-scale__pointer {
+    position: absolute;
+    top: 19px;
+    width: 10px;
+    height: 10px;
+    background-color: var(--brass);
+    rotate: 45deg;
+}
+
+.vg-scale__tag {
+    position: absolute;
+    top: 0;
+    width: 40px;
+    height: 24px;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--brass);
+}
+
+.vg-scale__number {
+    margin: 0;
+    padding: 0;
+    font-size: 20px;
+    color: var(--ink);
+    -unity-text-align: middle-center;
+}
+
+.vg-scale__track:focus .vg-scale__handle {
+    border-color: var(--brass);
+}
+
+.vg-scale__names {
+    justify-content: space-between;
+    margin: 2px 0 0;
+}
+
+.vg-scale__name {
+    font-size: 13px;
+    letter-spacing: 1px;
+    color: var(--faint);
+    cursor: link;
+    transition-property: color;
+    transition-duration: 0.1s;
+}
+
+.vg-scale__name:hover {
+    color: var(--brass);
+}
+
+.vg-scale__name--on,
+.vg-scale__name--on:hover {
+    color: var(--bone);
+}
+
+.vg-portrait__clip {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    overflow: hidden;
+}
+
+.vg-portrait__upper {
+    position: absolute;
+    top: 0;
+    -unity-background-scale-mode: scale-and-crop;
+}
+
+.vg-portrait__seam {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background-color: var(--brass);
+}
+
 /* ON THE WAY: what the member took, one box per kind of thing. */
 .vg-took {
     margin-bottom: 10px;

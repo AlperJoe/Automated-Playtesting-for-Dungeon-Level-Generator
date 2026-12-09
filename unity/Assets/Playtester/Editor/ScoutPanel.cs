@@ -19,6 +19,15 @@
 // The Scout walks every way and takes the one that leaves the most HP (the
 // solver); an agent plays as its persona and chooses as it goes (Agent).
 //
+// The killer's report has the fight scale under the name plate: a scale
+// from the coward (0) through the regular player (50) to the killer (100).
+// The player at the chosen point plays the level, and the whole report,
+// WATCH too, is about that player. Between two reference players the portrait
+// shows both of them side by side, split where the player stands, and the
+// mini button and the name plate say "FIGHT 75". At 100 it is Bruno, the
+// killer, as before. Dragging moves only the number and the handle; letting
+// go plays the level again (ToolState.ScaleGame).
+//
 // Under the reports is how monster damage is counted: RANDOM (each monster
 // rolled once, like the game), BEST CASE, AVERAGE CASE and WORST CASE, each
 // with the number a monster hits. It counts for all four members and for
@@ -51,10 +60,19 @@ namespace Playtester.Editor
             public string Name = "";     // big on the plate: "ALBERT", "RUNNER"
             public string Motto = "";    // under the name: what it wants
             public string Portrait = ""; // a picture in Editor/Art
+            public string Tip = "";      // the mini button's words
+
+            // The player on the fight scale; Scale is null for every other member.
+            public Spectrum Scale;
+            public int Point;                                  // its place on the scale, 0 to 100
+            public string PortraitLo = "", PortraitHi = "";    // the two reference players beside it
+            public float Share;                                // how far from the lower one to the upper one, 0 to 1
         }
 
-        // The Scout, then the game's active personas in order.
-        public static List<Member> Members(GameDefinition game)
+        // The Scout, then the game's active personas in order. The persona at
+        // the top of the game's first spectrum (MiniDungeons: the killer) is
+        // the player at `fightPoint` on that spectrum.
+        public static List<Member> Members(GameDefinition game, int fightPoint = 100)
         {
             var members = new List<Member>
             {
@@ -62,23 +80,103 @@ namespace Playtester.Editor
                 {
                     Short = "SCOUT", Rank = "THE SCOUT", Name = "ALBERT",
                     Motto = "Tries every way, and takes the one that leaves the most HP.", Portrait = "scout",
+                    Tip = "Albert the Scout. Tries every way, and takes the one that leaves the most HP.",
                 },
             };
+            Spectrum scale = game.Spectra != null && game.Spectra.Count > 0 ? game.Spectra[0] : null;
+            string top = scale != null && scale.Points.Count > 1 ? scale.Points[scale.Points.Count - 1].Persona : null;
             foreach (Persona p in game.ActivePersonas())
             {
-                string[] words = p.Name.Split(' ');
-                string shortName = words[words.Length - 1].ToUpperInvariant();
-                string portrait = "agent-" + p.Id;
+                Member onScale = p.Id == top ? ScaleMember(game, scale, fightPoint) : null;
+                if (onScale != null)
+                {
+                    members.Add(onScale);
+                    continue;
+                }
+                string shortName = ShortName(p);
                 members.Add(new Member
                 {
                     Persona = p, Short = shortName, Rank = "THE " + shortName,
                     Name = string.IsNullOrEmpty(p.Nickname) ? shortName : p.Nickname.ToUpperInvariant(),
                     Motto = p.Description,
-                    Portrait = Theme.Art(portrait) != null ? portrait : "scout",
+                    Portrait = PortraitOf(p.Id),
+                    Tip = Called(p) + ". " + p.Description,
                 });
             }
             return members;
         }
+
+        // The player at `point` on `scale`. At a reference point it carries
+        // that reference player's own words. Between two it is "FIGHT 75",
+        // and its portrait is the two reference players side by side.
+        static Member ScaleMember(GameDefinition game, Spectrum scale, int point)
+        {
+            point = Mathf.Clamp(point, 0, 100);
+            Persona persona = scale.At(game, point);
+            if (persona == null) return null;
+            int i = 0;
+            while (i + 1 < scale.Points.Count - 1 && point > scale.Points[i + 1].At) ++i;
+            SpectrumPoint lo = scale.Points[i], hi = scale.Points[Mathf.Min(i + 1, scale.Points.Count - 1)];
+            Persona loP = game.FindPersona(lo.Persona), hiP = game.FindPersona(hi.Persona);
+            float share = hi.At > lo.At ? (float)((point - lo.At) / (hi.At - lo.At)) : 0f;
+            var m = new Member
+            {
+                Persona = persona, Scale = scale, Point = point, Share = share,
+                PortraitLo = PortraitOf(lo.Persona), PortraitHi = PortraitOf(hi.Persona),
+            };
+            m.Portrait = share >= 0.5f ? m.PortraitHi : m.PortraitLo;
+            Persona exact = share <= 0f ? loP : share >= 1f ? hiP : null;
+            string place = ", at " + point.ToString(CultureInfo.InvariantCulture) + " on the " +
+                           scale.Name.ToLowerInvariant() + " scale. ";
+            if (exact != null)
+            {
+                string shortName = ShortName(exact);
+                m.Short = shortName;
+                m.Rank = "THE " + shortName;
+                m.Name = string.IsNullOrEmpty(exact.Nickname) ? shortName : exact.Nickname.ToUpperInvariant();
+                m.Motto = exact.Description;
+                m.Tip = Called(exact) + place + exact.Description;
+            }
+            else
+            {
+                string at = point.ToString(CultureInfo.InvariantCulture);
+                m.Short = scale.Name.ToUpperInvariant() + " " + at;
+                m.Rank = "THE " + scale.Name.ToUpperInvariant() + " SCALE";
+                m.Name = m.Short;
+                m.Motto = "Between the " + loP.Name.ToLowerInvariant() + " (" + Whole(lo.At) + ") and the " +
+                          hiP.Name.ToLowerInvariant() + " (" + Whole(hi.At) + ").";
+                m.Tip = "A player" + place + m.Motto;
+            }
+            return m;
+        }
+
+        // The word on a mini button: the last word of the persona's name
+        // ("Monster Killer" gives KILLER), or the first when the last is
+        // "Player", which says nothing ("Regular Player" gives REGULAR).
+        static string ShortName(Persona p)
+        {
+            string[] words = p.Name.Split(' ');
+            string last = words[words.Length - 1];
+            if (words.Length > 1 && last.Equals("Player", System.StringComparison.OrdinalIgnoreCase)) last = words[0];
+            return last.ToUpperInvariant();
+        }
+
+        // "Bruno the monster killer", or "The coward" without a nickname.
+        static string Called(Persona p)
+        {
+            return string.IsNullOrEmpty(p.Nickname)
+                ? "The " + p.Name.ToLowerInvariant()
+                : p.Nickname + " the " + p.Name.ToLowerInvariant();
+        }
+
+        // A persona's picture in Editor/Art, or the Scout's when it has none.
+        static string PortraitOf(string personaId)
+        {
+            string portrait = "agent-" + personaId;
+            return Theme.Art(portrait) != null ? portrait : "scout";
+        }
+
+        static string Whole(double x) => ((int)System.Math.Round(x)).ToString(CultureInfo.InvariantCulture);
 
         // How one member's game on the level on the map went.
         class Outcome
@@ -135,7 +233,7 @@ namespace Playtester.Editor
         {
             ToolState state = window.State;
             report.Clear();
-            List<Member> members = Members(state.Game);
+            List<Member> members = Members(state.Game, state.FightPoint);
             int index = Mathf.Clamp(state.Member, 0, members.Count - 1);
             Member who = members[index];
             bool ready = state.HasLevel && (state.Roguelite || state.Report.Passed);
@@ -155,6 +253,7 @@ namespace Playtester.Editor
             }
             // The answer first, right under the stamp; then what it took and
             // the way to watch it; then how damage was counted.
+            if (who.Scale != null) report.Add(ScaleBlock(window, who));
             report.Add(Numbers(window, who, outcome, index));
             VisualElement took = Took(state, outcome);
             if (took != null) report.Add(took);
@@ -187,7 +286,7 @@ namespace Playtester.Editor
                 if (level != null && main >= 0 && level.StartStats.Count > main) o.CameIn = level.StartStats[main];
                 return o;
             }
-            Playtrace t = state.AgentGameOf(who.Persona.Id);
+            Playtrace t = who.Scale != null ? state.ScaleGame() : state.AgentGameOf(who.Persona.Id);
             if (t == null) return o;
             o.Known = true;
             o.Alive = t.Result == PlayResult.Won;
@@ -217,8 +316,7 @@ namespace Playtester.Editor
                 face.Add(Theme.Halftone("halftone-portrait", 4));
                 cell.Add(face);
                 cell.Add(Theme.Text(m.Short, "vg-stencil-bold", "vg-roster__name"));
-                cell.tooltip = (m.Persona == null ? "Albert the Scout" : m.Persona.Nickname + " the " + m.Persona.Name.ToLowerInvariant()) + ". " +
-                               m.Motto.Replace("\n", " ") + (o.Known ? "\n" + Line(o) : "");
+                cell.tooltip = m.Tip.Replace("\n", " ") + (o.Known ? "\n" + Line(o) : "");
                 cell.RegisterCallback<ClickEvent>(e => window.SelectMember(index));
                 Widgets.Pressable(cell);
                 row.Add(cell);
@@ -245,7 +343,9 @@ namespace Playtester.Editor
             // the name plate beside it stays clear.
             var portrait = new VisualElement { pickingMode = PickingMode.Ignore };
             portrait.AddToClassList("vg-portrait");
-            var frame = Theme.Picture(who.Portrait, 104, 124, "vg-portrait__frame");
+            bool split = who.Scale != null && who.Share > 0f && who.Share < 1f;
+            var frame = Theme.Picture(split ? who.PortraitLo : who.Portrait, 104, 124, "vg-portrait__frame");
+            if (split) AddUpperPortrait(frame, who, 104, 124);
             frame.Add(Theme.Halftone("halftone-portrait", 5));
             portrait.Add(frame);
             top.Add(portrait);
@@ -288,6 +388,79 @@ namespace Playtester.Editor
                 texts.Add(Theme.Text("The solver could not work on this level.", "vg-body", "vg-scout__note"));
             top.Add(texts);
             return top;
+        }
+
+        // The upper reference player over the right part of the portrait, as
+        // wide as the player is far along from the lower one, with a brass
+        // seam where the two meet. `width` and `height` are the frame's, with
+        // its 3 px ink border.
+        static void AddUpperPortrait(VisualElement frame, Member who, float width, float height)
+        {
+            float inner = width - 6f, innerHeight = height - 6f;
+            float cut = Mathf.Round(inner * (1f - who.Share));
+            var clip = new VisualElement { pickingMode = PickingMode.Ignore };
+            clip.AddToClassList("vg-portrait__clip");
+            clip.style.left = cut;
+            var upper = Theme.Picture(who.PortraitHi, inner, innerHeight, "vg-portrait__upper");
+            upper.style.left = -cut;
+            clip.Add(upper);
+            frame.Add(clip);
+            var seam = new VisualElement { pickingMode = PickingMode.Ignore };
+            seam.AddToClassList("vg-portrait__seam");
+            seam.style.left = cut - 1f;
+            frame.Add(seam);
+        }
+
+        // ── The fight scale ─────────────────────────────────────────────────
+
+        // The scale with its reference players' names under it. A name jumps
+        // to its point; the track is dragged or clicked (ScaleTrack).
+        static VisualElement ScaleBlock(PlaytesterWindow window, Member who)
+        {
+            GameDefinition game = window.State.Game;
+            var block = new VisualElement();
+            block.AddToClassList("vg-scale");
+            var head = SectionTitle(who.Scale.Name.ToUpperInvariant() + " SCALE");
+            var gap = new VisualElement { pickingMode = PickingMode.Ignore };
+            gap.style.flexGrow = 1;
+            head.Add(gap);
+            var info = Theme.Text("i", "vg-stencil", "vg-scale__info");
+            info.tooltip = ScaleHelp(game, who.Scale);
+            head.Add(info);
+            block.Add(head);
+
+            block.Add(new ScaleTrack(who.Point, who.Scale.Points, point => window.SetFightPoint(point)));
+
+            var names = Widgets.Row("vg-scale__names");
+            foreach (SpectrumPoint p in who.Scale.Points)
+            {
+                Persona reference = game.FindPersona(p.Persona);
+                if (reference == null) continue;
+                int at = (int)System.Math.Round(p.At);
+                var name = Theme.Text(ShortName(reference), "vg-stencil-bold", "vg-scale__name");
+                if (at == who.Point) name.AddToClassList("vg-scale__name--on");
+                name.tooltip = Called(reference) + ", at " + at + ". " + reference.Description;
+                name.RegisterCallback<ClickEvent>(e => window.SetFightPoint(at));
+                names.Add(name);
+            }
+            block.Add(names);
+            return block;
+        }
+
+        // The info button's words: "Moves this player from the coward (0)
+        // through the regular player (50) to the monster killer (100). ..."
+        static string ScaleHelp(GameDefinition game, Spectrum scale)
+        {
+            var text = new System.Text.StringBuilder("Moves this player");
+            for (int i = 0; i < scale.Points.Count; ++i)
+            {
+                Persona p = game.FindPersona(scale.Points[i].Persona);
+                if (p == null) continue;
+                text.Append(i == 0 ? " from the " : i == scale.Points.Count - 1 ? " to the " : " through the ");
+                text.Append(p.Name.ToLowerInvariant()).Append(" (").Append(Whole(scale.Points[i].At)).Append(")");
+            }
+            text.Append(". Every point mixes the two nearest players. The player plays the level again when you let go.");
+            return text.ToString();
         }
 
         // A small title with a short red slash before it, like the page headings.
@@ -342,7 +515,9 @@ namespace Playtester.Editor
                                         "vg-body", "vg-number__sub"));
             if (hasWay)
             {
-                string hover = who.Persona == null ? ToolState.ScoutPath : ToolState.AgentPathPrefix + who.Persona.Id;
+                string hover = who.Persona == null ? ToolState.ScoutPath
+                             : who.Scale != null ? ToolState.ScalePath
+                             : ToolState.AgentPathPrefix + who.Persona.Id;
                 stepsBox.tooltip = "Point here to see the way on the map.";
                 stepsBox.AddToClassList("vg-number--hover");
                 stepsBox.RegisterCallback<PointerEnterEvent>(e => window.SetHoverCheck(hover));
@@ -453,7 +628,9 @@ namespace Playtester.Editor
             {
                 tooltip = who.Persona == null
                     ? "Albert walks his way here, step by step. Space pauses, Esc goes back."
-                    : "The " + who.Persona.Name.ToLowerInvariant() + " plays the level here, step by step. Space pauses, Esc goes back.",
+                    : (who.Scale != null ? "The player at " + who.Point + " on the " + who.Scale.Name.ToLowerInvariant() + " scale"
+                                         : "The " + who.Persona.Name.ToLowerInvariant()) +
+                      " plays the level here, step by step. Space pauses, Esc goes back.",
             };
             button.AddToClassList("vg-watch");
             button.Add(new Glyph(Glyph.Kind.Play, 18f));

@@ -17,6 +17,11 @@
 // damage counted the way the Scout counts it (ScoutMode), when the screen
 // first asks (AgentGames). The Scout's way is played as a game too
 // (ScoutGame), so his report can say what he takes on the way.
+//
+// The fight scale: the killer's report on the Vanguard tab can show any
+// player on the game's first spectrum (MiniDungeons: from the coward at 0 to
+// the killer at 100). The player at FightPoint plays the level the same way
+// (ScaleGame).
 
 using System;
 using System.Collections.Generic;
@@ -126,6 +131,8 @@ namespace Playtester.Editor
             Measured.Clear();
             agentGames.Clear();
             agentsLevel = null;
+            scaleGame = null;
+            scaleLevel = null;
             scoutGame = null;
             scoutGameOf = null;
         }
@@ -171,6 +178,45 @@ namespace Playtester.Editor
             for (int i = 0; i < personas.Count && i < games.Count; ++i)
                 if (personas[i].Id == personaId) return games[i];
             return null;
+        }
+
+        // ── The fight scale ─────────────────────────────────────────────────
+
+        // Where the Vanguard tab's fight scale stands, from 0 to 100. The
+        // killer's report shows the player at this point; at 100 that is the
+        // killer himself.
+        public int FightPoint = 100;
+
+        // HoverCheck for the way of the player on the fight scale.
+        public const string ScalePath = "@scale";
+
+        // The game's first spectrum (MiniDungeons: fight), or null.
+        public Spectrum FightScale => Game.Spectra != null && Game.Spectra.Count > 0 ? Game.Spectra[0] : null;
+
+        Level scaleLevel;
+        ulong scaleSeed;
+        int scaleMode = -1, scalePoint = -1;
+        Playtrace scaleGame;
+
+        // The game of the player at FightPoint on the level on the map, with
+        // the damage counted like ScoutMode. Played when first asked for and
+        // kept until the level, ScoutMode or the point changes. Null when
+        // there is no level or the game has no spectrum.
+        public Playtrace ScaleGame()
+        {
+            Spectrum scale = FightScale;
+            if (Report.Level.Empty || scale == null) return null;
+            if (scaleGame != null && scaleLevel == Report.Level && scaleSeed == Report.Seed && scaleMode == ScoutMode &&
+                scalePoint == FightPoint)
+                return scaleGame;
+            Persona p = scale.At(Game, FightPoint);
+            if (p == null) return null;
+            scaleGame = Agents.Play(Game, Report.Level, Report.Seed, p, 1000, ScoutRandomMode);
+            scaleLevel = Report.Level;
+            scaleSeed = Report.Seed;
+            scaleMode = ScoutMode;
+            scalePoint = FightPoint;
+            return scaleGame;
         }
 
         // The Scout's walk on the level on the map: in One Level the level, in
