@@ -72,6 +72,7 @@ namespace Playtester.Editor
         {
             public long seed;
             public int tab, page, openCategory, mode, runLevel, scoutMode, member, gameIndex;
+            public int fightPoint = 100;
             public List<string> openObjects = new List<string>();
             public string designerValues = "";
             public bool onStartScreen;
@@ -94,6 +95,7 @@ namespace Playtester.Editor
         [SerializeField] int runLevel;
         [SerializeField] int scoutMode;
         [SerializeField] int member;
+        [SerializeField] int fightPoint = 100;
         [SerializeField] int gameIndex;
         [SerializeField] bool shrunkForPlay;
         [SerializeField] bool onStartScreen = true;
@@ -175,6 +177,7 @@ namespace Playtester.Editor
                 RunLevel = runLevel,
                 ScoutMode = scoutMode,
                 Member = member,
+                FightPoint = fightPoint,
                 Tab = (LeftTab)tab,
                 Page = (ToolPage)page,
                 OpenCategory = openCategory,
@@ -360,7 +363,7 @@ namespace Playtester.Editor
             return new ViewState
             {
                 seed = seed, tab = tab, page = page, openCategory = openCategory, mode = mode, runLevel = runLevel,
-                scoutMode = scoutMode, member = member, gameIndex = gameIndex,
+                scoutMode = scoutMode, member = member, fightPoint = fightPoint, gameIndex = gameIndex,
                 openObjects = new List<string>(openObjects), designerValues = designerValues, onStartScreen = onStartScreen,
             };
         }
@@ -376,6 +379,7 @@ namespace Playtester.Editor
             runLevel = v.runLevel;
             scoutMode = v.scoutMode;
             member = v.member;
+            fightPoint = v.fightPoint;
             gameIndex = v.gameIndex;
             openObjects = v.openObjects ?? new List<string>();
             designerValues = v.designerValues ?? "";
@@ -403,6 +407,7 @@ namespace Playtester.Editor
             runLevel = State.RunLevel;
             scoutMode = State.ScoutMode;
             member = State.Member;
+            fightPoint = State.FightPoint;
             gameIndex = State.GameIndex;
         }
 
@@ -692,6 +697,18 @@ namespace Playtester.Editor
             QueueRefresh();
         }
 
+        // The fight scale on the Vanguard tab: the player at this point (0 to
+        // 100) plays the level on the map, and the killer's report is about it.
+        public void SetFightPoint(int point)
+        {
+            point = Mathf.Clamp(point, 0, 100);
+            if (State == null || State.FightPoint == point) return;
+            State.FightPoint = point;
+            State.HoverCheck = "";
+            SaveViewState();
+            QueueRefresh();
+        }
+
         // WATCH on the Vanguard tab: the member plays the level on the map
         // inside this window (in Roguelite, the floor on the map, from full
         // HP), step by step, with the damage counted like the damage buttons.
@@ -699,7 +716,7 @@ namespace Playtester.Editor
         public void WatchMember(int index)
         {
             if (EditorApplication.isPlaying || State == null || !State.HasLevel) return;
-            List<ScoutPanel.Member> members = ScoutPanel.Members(State.Game);
+            List<ScoutPanel.Member> members = ScoutPanel.Members(State.Game, State.FightPoint);
             if (index < 0 || index >= members.Count) return;
             ScoutPanel.Member who = members[index];
             IPilot pilot;
@@ -879,6 +896,12 @@ namespace Playtester.Editor
             if (State.HoverCheck.StartsWith(ToolState.AgentPathPrefix, System.StringComparison.Ordinal))
             {
                 Playtrace t = State.AgentGameOf(State.HoverCheck.Substring(ToolState.AgentPathPrefix.Length));
+                if (t != null) marks.Path = t.Path;
+            }
+            // The way of the player on the fight scale.
+            if (State.HoverCheck == ToolState.ScalePath)
+            {
+                Playtrace t = State.ScaleGame();
                 if (t != null) marks.Path = t.Path;
             }
             map.Show(State.Game, State.Report.Level, marks, null);
