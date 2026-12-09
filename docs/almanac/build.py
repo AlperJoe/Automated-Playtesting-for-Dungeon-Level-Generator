@@ -35,7 +35,7 @@ subs = {
     "FONT_XB": b64((fonts / "BigShoulders-ExtraBold.ttf").read_bytes()),
     "FONT_B": b64((fonts / "BigShoulders-Bold.ttf").read_bytes()),
 }
-for name in ["scout", "agent-runner", "agent-killer", "agent-hunter"]:
+for name in ["scout", "agent-runner", "agent-killer", "agent-hunter", "agent-coward", "agent-regular"]:
     subs["IMG_" + name.upper().replace("-", "_")] = picture(art / (name + ".png"), (300, 360))
 for name in ["hero", "monster", "treasure", "potion", "exit"]:
     subs["ICON_" + name.upper()] = picture(icons / (name + ".png"), (96, 96), "PNG")
