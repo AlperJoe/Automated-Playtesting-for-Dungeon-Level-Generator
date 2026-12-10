@@ -289,8 +289,9 @@ namespace Playtester.Editor
         {
             var row = Widgets.Row("vg-alm__squad");
             List<ScoutPanel.Member> members = ScoutPanel.Members(game);
-            int top = members.FindIndex(m => m.Scale != null);
-            if (top >= 0) members.Insert(top, ScoutPanel.Members(game, 0)[top]);
+            string fight = game.Spectra != null && game.Spectra.Count > 0 ? game.Spectra[0].Id : "";
+            int top = members.FindIndex(m => m.Scale != null && m.Scale.Id == fight);
+            if (top >= 0) members.Insert(top, ScoutPanel.Members(game, new Dictionary<string, int> { { fight, 0 } })[top]);
             foreach (ScoutPanel.Member m in members)
             {
                 var card = new VisualElement();

@@ -75,7 +75,7 @@ namespace Playtester.Editor
             ToolState state = window.State;
             var tab = Tab(window, LeftTab.Scout, "The Scout and the agents: how each of them does on this level.");
             tab.AddToClassList("vg-tab--scout");
-            var members = ScoutPanel.Members(state.Game, state.FightPoint);
+            var members = ScoutPanel.Members(state.Game, state.ScalePoints);
             string face = members[UnityEngine.Mathf.Clamp(state.Member, 0, members.Count - 1)].Portrait;
             tab.Add(Theme.Picture(face, 30, 36, "vg-tab__avatar"));
             var texts = new VisualElement();
