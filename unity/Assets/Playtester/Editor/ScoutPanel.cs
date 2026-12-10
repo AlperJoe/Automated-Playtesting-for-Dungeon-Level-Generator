@@ -31,8 +31,8 @@
 // side, split where the player stands, and the mini button and the name
 // plate say "FIGHT 75". At 100 it is Bruno, the killer. Dragging moves only
 // the number and the handle; letting go plays the level again
-// (ToolState.ScaleGame). Pointing at the "i" beside the scale opens a card
-// with its reference players.
+// (ToolState.ScaleGame). Pointing at the "i" beside the player's name opens
+// a card with the scale's reference players.
 //
 // Under the reports is how monster damage is counted: RANDOM (each monster
 // rolled once, like the game), BEST CASE, AVERAGE CASE and WORST CASE, each
@@ -259,7 +259,10 @@ namespace Playtester.Editor
                 }
             report.Add(Roster(window, members, index, ready));
             Outcome outcome = ready ? OutcomeOf(state, who) : new Outcome();
-            report.Add(Top(state, who, outcome, ready));
+            // A player on a scale has an "i" beside its name, with a card
+            // about the scale behind it, while the scale is shown.
+            VisualElement info = ready && who.Scale != null ? ScaleInfo(state.Game, who.Scale, report) : null;
+            report.Add(Top(state, who, outcome, ready, info));
             if (!state.HasLevel)
             {
                 report.Add(Theme.Text("Choose an expedition on the right.", "vg-body", "vg-scout__waiting"));
@@ -272,7 +275,7 @@ namespace Playtester.Editor
             }
             // The answer first, right under the stamp; then what it took and
             // the way to watch it; then how damage was counted.
-            if (who.Scale != null) report.Add(ScaleBlock(window, who, report));
+            if (who.Scale != null) report.Add(ScaleBlock(window, who));
             report.Add(Numbers(window, who, outcome, index));
             VisualElement took = Took(state, outcome);
             if (took != null) report.Add(took);
@@ -477,7 +480,7 @@ namespace Playtester.Editor
 
         // ── The portrait, the name plate and the stamp ──────────────────────
 
-        static VisualElement Top(ToolState state, Member who, Outcome o, bool ready)
+        static VisualElement Top(ToolState state, Member who, Outcome o, bool ready, VisualElement info)
         {
             var top = Widgets.Row("vg-scout__top");
 
@@ -500,7 +503,10 @@ namespace Playtester.Editor
             var plate = new VisualElement();
             plate.AddToClassList("vg-scout__plate");
             plate.Add(Theme.Text(who.Rank, "vg-heavy", "vg-scout__rank"));
-            plate.Add(Theme.Text(who.Name, "vg-stencil", "vg-scout__name"));
+            var nameRow = Widgets.Row("vg-scout__name-row");
+            nameRow.Add(Theme.Text(who.Name, "vg-stencil", "vg-scout__name"));
+            if (info != null) nameRow.Add(info);
+            plate.Add(nameRow);
             var rule = new VisualElement { pickingMode = PickingMode.Ignore };
             rule.AddToClassList("vg-scout__rule");
             plate.Add(rule);
@@ -556,13 +562,11 @@ namespace Playtester.Editor
 
         // ── The scale ───────────────────────────────────────────────────────
 
-        // The scale: the coloured track, the reference players' names under
-        // it in their colours (a name jumps to its point), and an "i" beside
-        // it. There is no title: the name plate above already says which
-        // scale this is. Pointing at the "i" opens a card with the reference
-        // players (ScaleCard), added to `report` so it lies over the blocks
-        // below the scale.
-        static VisualElement ScaleBlock(PlaytesterWindow window, Member who, VisualElement report)
+        // The scale: the coloured track and the reference players' names
+        // under it in their colours (a name jumps to its point). There is no
+        // title: the name plate above already says which scale this is, and
+        // its "i" explains it (ScaleInfo).
+        static VisualElement ScaleBlock(PlaytesterWindow window, Member who)
         {
             GameDefinition game = window.State.Game;
             Spectrum scale = who.Scale;
@@ -587,30 +591,47 @@ namespace Playtester.Editor
             }
             column.Add(names);
             block.Add(column);
+            return block;
+        }
 
-            var info = Theme.Text("i", "vg-stencil", "vg-scale__info");
-            block.Add(info);
+        // The "i" beside a scale player's name: a brass disc with an ink "i"
+        // and a red copy a little to the side, like two print plates that do
+        // not quite line up. Pointing at it opens the scale's card
+        // (ScaleCard), added to `report` so it lies over the blocks below.
+        static VisualElement ScaleInfo(GameDefinition game, Spectrum scale, VisualElement report)
+        {
+            var badge = new VisualElement();
+            badge.AddToClassList("vg-info");
+            var shadow = new VisualElement { pickingMode = PickingMode.Ignore };
+            shadow.AddToClassList("vg-info__shadow");
+            badge.Add(shadow);
+            var disc = new VisualElement { pickingMode = PickingMode.Ignore };
+            disc.AddToClassList("vg-info__disc");
+            var letter = Theme.Text("i", "vg-stencil-bold", "vg-info__letter");
+            letter.pickingMode = PickingMode.Ignore;
+            disc.Add(letter);
+            badge.Add(disc);
             VisualElement card = ScaleCard(game, scale);
             report.Add(card);
-            info.RegisterCallback<PointerEnterEvent>(e => ShowCard(card, info, report));
-            info.RegisterCallback<PointerLeaveEvent>(e => card.style.display = DisplayStyle.None);
-            return block;
+            badge.RegisterCallback<PointerEnterEvent>(e => ShowCard(card, badge, report));
+            badge.RegisterCallback<PointerLeaveEvent>(e => card.style.display = DisplayStyle.None);
+            return badge;
         }
 
         const float CardWidth = 340f;
 
-        // The card under the "i", right-aligned with it and on top of
-        // everything else in the report.
+        // The card under the "i", from the "i"'s left edge, kept inside the
+        // report, and on top of everything else in it.
         static void ShowCard(VisualElement card, VisualElement info, VisualElement report)
         {
             Rect b = info.worldBound;
-            Vector2 corner = report.WorldToLocal(new Vector2(b.xMax, b.yMax));
+            Vector2 corner = report.WorldToLocal(new Vector2(b.xMin, b.yMax));
             float room = report.layout.width;
             if (float.IsNaN(room) || room <= 0f) return;
             float width = Mathf.Min(CardWidth, room);
             card.style.width = width;
-            card.style.left = Mathf.Clamp(corner.x - width, 0f, room - width);
-            card.style.top = corner.y + 6f;
+            card.style.left = Mathf.Clamp(corner.x - 12f, 0f, room - width);
+            card.style.top = corner.y + 8f;
             card.style.display = DisplayStyle.Flex;
             card.BringToFront();
         }

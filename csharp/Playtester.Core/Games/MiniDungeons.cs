@@ -500,7 +500,7 @@ namespace Playtester.Core.Games
                 },
                 new Persona
                 {
-                    Id = "coward", Name = "Coward",
+                    Id = "coward", Name = "Coward", Nickname = "Otto",
                     Description = "Fears monsters. Avoids fights, keeps away from monsters and heals when hurt.",
                     Active = false,
                     Step = -0.01, Death = -10, Win = 0.5, HpLeft = 0.05, NearThreat = -0.3, Depth = 2, Risk = 1,

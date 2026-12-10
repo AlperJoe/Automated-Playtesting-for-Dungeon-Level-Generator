@@ -652,7 +652,7 @@ namespace Playtester.Editor
                                  "the middle, and the agent sits where its weight is. The question under the weight's name is " +
                                  "what that agent tests in a level.", "vg-body", "vg-alm__axes-lead"));
             block.Add(Axis("FIGHT", "How many fights does the level offer?", "POINTS FOR EACH MONSTER",
-                           Stop.Faces("The coward", "-0.1 a fight", "agent-coward"), Stop.Dot("Neutral", "0"),
+                           Stop.Faces("Otto, the coward", "-0.1 a fight", "agent-coward"), Stop.Dot("Neutral", "0"),
                            Stop.Faces("Bruno, the killer", "+0.75 a kill", "agent-killer")));
             block.Add(Axis("TREASURE", "How much treasure can be reached?", "POINTS FOR EACH TREASURE",
                            Stop.Dot("Neutral", "0"), null, Stop.Faces("Greta, the hunter", "+0.75 a treasure", "agent-hunter")));
@@ -673,7 +673,7 @@ namespace Playtester.Editor
             var block = new VisualElement();
             block.AddToClassList("vg-alm__axes");
             block.Add(Axis("FIGHT SCALE", "Who plays the level?", "FROM FEAR TO DESIRE",
-                           Stop.Faces("The coward", "0", "agent-coward"),
+                           Stop.Faces("Otto, the coward", "0", "agent-coward"),
                            Stop.Faces("The regular player", "50", "agent-regular"),
                            Stop.Faces("Bruno, the killer", "100", "agent-killer")));
             return block;

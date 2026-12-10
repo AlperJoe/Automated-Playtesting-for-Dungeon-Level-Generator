@@ -1293,36 +1293,71 @@
    scale it is), a bar in the scale's colours from the low end to the high
    end (ScaleGradient) with a notch at each reference player, a bone handle
    and a brass tag with the number. The names under it, in their colours,
-   jump to their points. The "i" beside the bar opens a card with the
-   reference players. Between two reference players the portrait shows both,
+   jump to their points. The "i" beside the player's name (vg-info) opens a
+   card with the reference players. Between two reference players the portrait shows both,
    split where the player stands, with a brass seam. */
 .vg-scale {
     align-items: flex-start;
     margin-bottom: 14px;
 }
 
-.vg-scale__column {
-    flex-grow: 1;
-    flex-shrink: 1;
+/* The "i" beside a scale player's name: a brass disc with an ink "i" and a
+   red copy a little to the side, like two print plates that do not quite
+   line up. Pointing at it presses the disc onto the red one. */
+.vg-scout__name-row {
+    align-items: center;
 }
 
-.vg-scale__info {
+.vg-info {
     flex-shrink: 0;
-    width: 20px;
-    height: 20px;
-    margin: 26px 0 0 4px;
-    padding: 0;
+    width: 32px;
+    height: 32px;
+    margin: 0 0 0 12px;
+    cursor: link;
+}
+
+.vg-info__shadow {
+    position: absolute;
+    left: 4px;
+    top: 4px;
+    width: 28px;
+    height: 28px;
+    border-radius: 14px;
+    background-color: var(--blood);
+}
+
+.vg-info__disc {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 28px;
+    height: 28px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 14px;
     border-width: 2px;
-    border-color: var(--brass);
-    border-radius: 10px;
-    color: var(--brass);
-    font-size: 13px;
+    border-color: var(--ink-deep);
+    background-color: var(--brass);
+    transition-property: translate, background-color;
+    transition-duration: 0.08s;
+}
+
+.vg-info:hover .vg-info__disc {
+    translate: 3px 3px;
+    background-color: var(--bone);
+}
+
+.vg-info__letter {
+    margin: 0;
+    padding: 0;
+    font-size: 18px;
+    color: var(--ink);
     -unity-text-align: middle-center;
 }
 
-.vg-scale__info:hover {
-    background-color: var(--brass);
-    color: var(--ink);
+.vg-scale__column {
+    flex-grow: 1;
+    flex-shrink: 1;
 }
 
 .vg-scale__track {
