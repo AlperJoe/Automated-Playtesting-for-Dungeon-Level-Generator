@@ -13,6 +13,15 @@
 // The references are ordinary personas in GameDefinition.Personas, named
 // here by id. They plan equally far ahead (Depth), so only the weights and
 // Risk are blended.
+//
+// The designer's handle can be bent (Bend). A straight mix changes the play
+// unevenly: on the fight scale most of the change in fights comes between 50
+// and 70, and on the treasure scale most of the change in treasure between 50
+// and 60. The bend gives, for each step of 5 of the handle, the point the
+// weights are mixed at, measured so that equal moves of the handle give about
+// equal change in what that half of the scale is about (LowMeasure below 50,
+// HighMeasure above). The reference players stay where they are. AtHandle
+// gives the player at a handle; At gives the plain mix at a point.
 
 using System;
 using System.Collections.Generic;
@@ -47,6 +56,37 @@ namespace Playtester.Core
         public string HighName = "";   // the end at 100 ("Monster Killer")
         public string Description = "";
         public List<SpectrumPoint> Points = new List<SpectrumPoint>();   // from 0 to 100, in order
+        public string LowMeasure = "";    // the named measure (Measures) the half below 50 is about
+        public string HighMeasure = "";   // the named measure the half above 50 is about
+        public List<double> Bend = new List<double>();   // the mix point for the handle at 0, 5, ..., 100; empty is straight
+
+        // The mix point for a handle from 0 to 100: the handle itself when
+        // the scale is straight, else read from Bend between its steps of 5.
+        public double PointAt(double handle)
+        {
+            if (handle < 0) handle = 0;
+            if (handle > 100) handle = 100;
+            if (Bend.Count != 21) return handle;
+            double i = handle / 5;
+            int k = (int)Math.Floor(i);
+            if (k >= 20) return Bend[20];
+            return Bend[k] + (Bend[k + 1] - Bend[k]) * (i - k);
+        }
+
+        // The player at a handle from 0 to 100, named by the handle
+        // ("Fight 75"). Null when a reference persona is missing.
+        public Persona AtHandle(GameDefinition game, double handle)
+        {
+            if (handle < 0) handle = 0;
+            if (handle > 100) handle = 100;
+            Persona p = At(game, PointAt(handle));
+            if (p == null) return null;
+            string at = handle.ToString("0.##", CultureInfo.InvariantCulture);
+            p.Id = Id + "@" + at;
+            p.Name = Name + " " + at;
+            p.Description = "A player at " + at + " between " + LowName + " (0) and " + HighName + " (100).";
+            return p;
+        }
 
         // The persona at `point` (0 to 100; a point outside is moved to the
         // nearest end). Null when a reference persona is missing.
@@ -97,6 +137,7 @@ namespace Playtester.Core
             var s = (Spectrum)MemberwiseClone();
             s.Points = new List<SpectrumPoint>();
             foreach (SpectrumPoint p in Points) s.Points.Add(p.Clone());
+            s.Bend = new List<double>(Bend);
             return s;
         }
     }

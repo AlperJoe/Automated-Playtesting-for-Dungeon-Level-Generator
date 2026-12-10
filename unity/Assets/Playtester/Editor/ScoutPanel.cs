@@ -117,7 +117,7 @@ namespace Playtester.Editor
         static Member ScaleMember(GameDefinition game, Spectrum scale, int point)
         {
             point = Mathf.Clamp(point, 0, 100);
-            Persona persona = scale.At(game, point);
+            Persona persona = scale.AtHandle(game, point);
             if (persona == null) return null;
             int i = 0;
             while (i + 1 < scale.Points.Count - 1 && point > scale.Points[i + 1].At) ++i;
@@ -548,7 +548,8 @@ namespace Playtester.Editor
                 text.Append(i == 0 ? " from the " : i == scale.Points.Count - 1 ? " to the " : " through the ");
                 text.Append(p.Name.ToLowerInvariant()).Append(" (").Append(Whole(scale.Points[i].At)).Append(")");
             }
-            text.Append(". Every point mixes the two nearest players. The player plays the level again when you let go.");
+            text.Append(". Every point mixes the two nearest players, and the scale is bent so that equal moves of the handle " +
+                        "change the play about equally. The player plays the level again when you let go.");
             return text.ToString();
         }
 

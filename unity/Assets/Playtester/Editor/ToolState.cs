@@ -238,7 +238,7 @@ namespace Playtester.Editor
             if (scaleGames.TryGetValue(spectrumId, out ScaleCache c) && c.Game != null && c.Level == Report.Level &&
                 c.Seed == Report.Seed && c.Mode == ScoutMode && c.Point == point)
                 return c.Game;
-            Persona p = scale.At(Game, point);
+            Persona p = scale.AtHandle(Game, point);
             if (p == null) return null;
             c = new ScaleCache
             {

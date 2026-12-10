@@ -398,10 +398,11 @@ namespace Playtester.Core.Games
             // weight, but every persona gets 0.003 for each HP left at the
             // exit, so HP is worth keeping. A potion's 10 HP is then worth
             // 0.03: more than a detour of one tile (2 steps, 0.02) for the
-            // base, less than that detour for the runner (0.04), so a hurt
+            // base, less than that detour for the runner (0.06), so a hurt
             // persona takes a potion next to its way and the runner keeps
-            // its hurry. A fight (14 HP assumed) costs the runner as much as
-            // 2 steps. This weight is not in the papers. The personas assume
+            // its hurry. A fight costs the runner (11 HP assumed, 0.033)
+            // less than 2 steps, so it cuts through. This weight is not in
+            // the papers. The personas assume
             // the worst damage (Risk 1: 14) for monsters they have not
             // fought, so they keep a margin of HP like a careful player, and
             // plan two targets ahead. Only the killer assumes less.
@@ -492,6 +493,13 @@ namespace Playtester.Core.Games
                 {
                     Id = "fight", Name = "Fight", LowName = "Coward", HighName = "Monster Killer",
                     Description = "How a player feels about monsters: fear, none, or desire.",
+                    LowMeasure = "stat_left", HighMeasure = "extra_threats",
+                    // Measured on 300 levels (Playtester.Tests --scales): each
+                    // step of 5 of the handle changes the HP at the exit by
+                    // about 0.5 below 50 and the extra fights by about 0.5
+                    // above it. Straight, 84% of the change in fights came by 70.
+                    Bend = { 0, 17.65, 28.13, 34.04, 36.16, 40.43, 42.55, 44.68, 47.05, 48.93, 50,
+                             53.46, 54.13, 55.46, 56.8, 58.13, 60.8, 63.8, 67.46, 72.8, 100 },
                     Points =
                     {
                         new SpectrumPoint(0, "coward"),
@@ -503,6 +511,15 @@ namespace Playtester.Core.Games
                 {
                     Id = "treasure", Name = "Treasure", LowName = "Shortcut Runner", HighName = "Treasure Hunter",
                     Description = "How far a player goes out of its way: not at all and in a hurry, not at all, or for every treasure.",
+                    LowMeasure = "steps", HighMeasure = "taken:treasure",
+                    // Measured the same way. Straight, 97% of the change in
+                    // treasure came by 70. The play changes in jumps that no
+                    // bend can split: a treasure becomes worth a detour of 2
+                    // more steps about every 1.33 points above 50, and below 50
+                    // the expected damage moves in whole steps, at 8.3, 25 and
+                    // 41.7. So on the runner's half some steps change nothing.
+                    Bend = { 0, 8.34, 25.01, 25.01, 25.01, 37.49, 37.49, 41.66, 41.66, 41.66, 50,
+                             51.34, 51.99, 52.66, 53.93, 54.66, 55.66, 57.46, 59.46, 64.07, 100 },
                     Points =
                     {
                         new SpectrumPoint(0, "runner"),

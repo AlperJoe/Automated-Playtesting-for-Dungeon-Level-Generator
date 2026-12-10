@@ -1234,6 +1234,23 @@ namespace Playtester.Tests
                 return 0;
             }
 
+            // --scales [levels] measures the bend of each scale instead of
+            // running the tests (ScaleCalibration.cs).
+            int scales = Array.IndexOf(args, "--scales");
+            if (scales >= 0)
+            {
+                string[] rest = args.Skip(scales + 1).ToArray();
+                root = FindRoot(args.Take(scales).ToArray());
+                SetupBridgeSearch();
+                if (!GeneratorSource.BridgeAvailable(out string missing))
+                {
+                    Console.WriteLine(missing);
+                    return 1;
+                }
+                ScaleCalibration.Run(ScriptDir, rest.Length > 0 && int.TryParse(rest[0], out int n) ? n : 300);
+                return 0;
+            }
+
             // --calibrate [check ids] measures the limits of the designer's
             // rules instead of running the tests (Calibrate.cs).
             int flag = Array.IndexOf(args, "--calibrate");
