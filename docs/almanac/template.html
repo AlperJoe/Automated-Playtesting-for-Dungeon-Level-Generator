@@ -1,4 +1,4 @@
-<title>Vanguard Almanac</title>
+<title>Vanguard Methodology</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -189,6 +189,11 @@ table.small .num { text-align: right; }
 table.small .yes { color: var(--brass-text); font-weight: 700; }
 table.small .no { color: var(--ink-soft); }
 
+/* Future work */
+.future ul { margin: 0; padding-left: 1.2em; display: grid; gap: 12px; max-width: var(--measure); }
+.future li { color: var(--ink-soft); }
+.future li b { color: var(--ink); font-weight: 600; }
+
 /* Sources */
 .sources ol { margin: 0; padding-left: 1.2em; display: grid; gap: 12px; max-width: var(--measure); }
 .sources li { color: var(--ink-soft); }
@@ -227,9 +232,9 @@ table.small .no { color: var(--ink-soft); }
 <header class="hero">
   <div class="hero__inner">
     <p class="label hero__eyebrow">Vanguard · How the tool decides</p>
-    <h1 class="hero__title">Alma<span>nac</span></h1>
+    <h1 class="hero__title">Method<span>ology</span></h1>
     <p class="hero__claim">Only the levels that play <span>as intended</span> get through.</p>
-    <p class="hero__aim">Vanguard is a filter for a level generator. In an army, the vanguard is the group that goes ahead of everyone else. Vanguard does the same for a dungeon level. A scout and its agents play the level before any player does. This almanac keeps every decision behind the tool, with its reason.</p>
+    <p class="hero__aim">Vanguard is a filter for a level generator. In an army, the vanguard is the group that goes ahead of everyone else. Vanguard does the same for a dungeon level. A scout and its agents play the level before any player does. This page keeps every decision behind the tool, with its reason.</p>
     <div class="squad" aria-label="The vanguard">
       <div class="member">
         <img src="data:image/webp;base64,{{IMG_SCOUT}}" width="300" height="360" alt="Albert the Scout: a hooded figure holding up a lantern.">
@@ -270,6 +275,7 @@ table.small .no { color: var(--ink-soft); }
       <a href="#stage-5">5 Choosing</a>
       <a href="#stage-6">6 Coward to killer</a>
       <a href="#stage-7">7 The setting</a>
+      <a href="#future">Future work</a>
     </nav>
   </div>
 </header>
@@ -696,30 +702,31 @@ table.small .no { color: var(--ink-soft); }
         <p class="dec__text">The designer sets how many extra fights a fighter finds, as a range, for example 3 to 5. Extra fights are fights beyond the fewest needed to reach the exit.</p>
         <span class="label why">Why</span>
         <p>It comes from a designer idea, a level with a lot of fighting that a coward can still play. The rule Monsters you must fight already counts the fewest fights, without any agent. How many fights a fighter finds while it manages its HP and potions can only be learned by playing.</p>
-        <p>The other rules with a lowest and a highest number already use a range, so this one does too. A range three numbers wide, such as 3 to 5, is a target of 4 give or take one. On the 300 levels, these ranges pass this many levels:</p>
+        <p>The other rules with a lowest and a highest number already use a range, so this one does too. A range three numbers wide, such as 3 to 5, is a target of 4 give or take one. On the 300 levels, with the coward keeping 30 HP (7.2), these ranges pass this many levels. The last column says how often 50 tries find such a level:</p>
         <div class="table-wrap"><table class="small">
-          <thead><tr><th scope="col">Range of extra fights</th><th scope="col" class="num">Levels that pass (of 300)</th></tr></thead>
+          <thead><tr><th scope="col">Range of extra fights</th><th scope="col" class="num">Levels that pass (of 300)</th><th scope="col" class="num">Found in 50 tries</th></tr></thead>
           <tbody>
-            <tr><td>0 to 1</td><td class="num">1</td></tr>
-            <tr><td>0 to 2</td><td class="num">16</td></tr>
-            <tr><td>1 to 3</td><td class="num">46</td></tr>
-            <tr><td>2 to 4</td><td class="num">83</td></tr>
-            <tr><td>3 to 5</td><td class="num">137</td></tr>
-            <tr><td>4 to 6</td><td class="num">184</td></tr>
-            <tr><td>5 to 7</td><td class="num">185</td></tr>
-            <tr><td>6 to 8</td><td class="num">130</td></tr>
+            <tr><td>0 to 1</td><td class="num">0</td><td class="num">0%</td></tr>
+            <tr><td>0 to 2</td><td class="num">5</td><td class="num">57%</td></tr>
+            <tr><td>1 to 3</td><td class="num">19</td><td class="num">96%</td></tr>
+            <tr><td>2 to 4</td><td class="num">45</td><td class="num">100%</td></tr>
+            <tr><td>3 to 5</td><td class="num">103</td><td class="num">100%</td></tr>
+            <tr><td>4 to 6</td><td class="num">157</td><td class="num">100%</td></tr>
+            <tr><td>5 to 7</td><td class="num">167</td><td class="num">100%</td></tr>
+            <tr><td>6 to 8</td><td class="num">118</td><td class="num">100%</td></tr>
           </tbody>
         </table></div>
-        <p>Low numbers are rare, because the generator puts 8 monsters in every level. So the designer is not offered the ranges that almost no level passes.</p>
+        <p>Low numbers are rare, because the generator puts 8 monsters in every level. So the highest number starts at 3. Like the other rules, a number is offered when 50 tries find a level at least 70% of the time. A highest number of 2 finds one in 57% of searches, and 3 in 96%. Every lowest number up to 8 is offered.</p>
       </div>
     </article>
     <article class="dec" id="d7-2">
       <div class="dec__id">7.2</div>
       <div class="dec__body">
         <span class="label">Decision</span>
-        <p class="dec__text">The killer and the coward play every new level. The level passes when the killer finds that many extra fights and reaches the exit, and the coward reaches the exit with at least 20 of 40 HP.</p>
+        <p class="dec__text">The killer and the coward play every new level. The level passes when the killer finds that many extra fights and reaches the exit, and the coward reaches the exit with at least 30 of 40 HP.</p>
         <span class="label why">Why</span>
         <p>The two ends of the scale test the two sides of the idea. The level offers fights to a player who wants them, and it lets a player who fears monsters get through. Both games together take about 15 ms per level. The setting always uses these two ends. The fight scale on the Vanguard tab (6.7) only shows how a player at another point plays the level.</p>
+        <p>The coward’s limit is there so that a level made for fights still lets a coward through. It keeps 30 of its 40 HP, three quarters. With 20, the limit removed only 9 of the 300 levels. With 30 it removes 66. The coward’s HP at the exit falls with the fights the hero must fight, from 40.0 on average with none to 31.0 with three and 25.7 with four. So the limit mostly removes levels that force fights. The designer can change the number. It sits small on the rule, and the rule uses 30 when the designer leaves it.</p>
         <p>Liapis et al. (2015) also let personas judge generated MiniDungeons levels. There, one persona at a time pushes the levels towards its highest score, such as the most kills. Here the designer sets the target, and two opposite players test each level together.</p>
         <p>I rejected two other settings. How much the player must fight needs no agent, so the agents would add nothing. Different games for different players needs a threshold for how different, and it is harder for a designer to picture.</p>
       </div>
@@ -733,6 +740,30 @@ table.small .no { color: var(--ink-soft); }
         <p>The tool promises one level that meets the target, and chance plays a part, as in the game. With 10 rolls per level, the killer’s kill count changed in 295 of 300 levels. Playing 10 rolls would make the search ten times slower. Liapis et al. (2015) play each level 10 times, because they score a level by its average over games.</p>
       </div>
     </article>
+    <article class="dec" id="d7-4">
+      <div class="dec__id">7.4</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">The agents play last. In the search, they play only on a level that keeps every other rule, and the coward plays only when the killer passed. On the level the tool shows, both always play.</p>
+        <span class="label why">Why</span>
+        <p>Playing costs more than the other rules. Over 100 searches with the rule at 3 to 5, a search took 3.3 tries and 125 ms on average, against 1 try and 26 ms with the rule off. A level that already broke a rule is thrown away, so its games would say nothing. The designer still sees both games on the level that is shown.</p>
+      </div>
+    </article>
+  </section>
+
+  <section class="block future" id="future">
+    <p class="label block__kicker">Future work</p>
+    <h2 class="block__title">Left for later</h2>
+    <div class="prose"><p>Things left for later, each with the reason. They are not part of the tool yet, and nothing above depends on them.</p></div>
+    <ul>
+      <li><b>A check with human players.</b> Without it, the claim covers only the agents. It can say that agents modelling kinds of players finish a level and that their behaviour differs as intended, but not that people can play it. Holmgård et al. (2014) compared their personas with games played by people, decision by decision.</li>
+      <li><b>A coward’s own kind of level.</b> A level could suit a coward because it leaves places to go away from the monsters it meets. For now, the coward’s HP at the exit and its way of playing stand in for this (7.2).</li>
+      <li><b>MCTS agents.</b> Holmgård et al. (2018) play MiniDungeons 2 with Monte Carlo tree search. The planner here is fast enough for the generation loop (7.4), so it stays.</li>
+      <li><b>A whole Roguelite run.</b> The agents play one level at a time. The tool can also make a run of 10 levels with the HP carried from level to level, and the agents do not play it yet.</li>
+      <li><b>A limit on the chance of death.</b> Each level is played once (7.3), so the rule cannot say how often an agent would die over many rolls.</li>
+      <li><b>Levels with many monsters, reduced.</b> Low fight targets are rare because every level has 8 monsters (7.1). A generator that starts with more monsters and removes some could reach them.</li>
+      <li><b>The rest of the screens.</b> Where the advanced panel for researchers lives, the coward’s and the regular player’s portraits, which are stand-ins, and small polish. These wait until the end of the project.</li>
+    </ul>
   </section>
 
   <section class="block sources" id="sources">
@@ -747,7 +778,7 @@ table.small .no { color: var(--ink-soft); }
   </section>
 
   <footer class="foot">
-    <span>Vanguard · Almanac</span>
+    <span>Vanguard · Methodology</span>
     <span>Last updated 10 December 2026</span>
   </footer>
 </main>

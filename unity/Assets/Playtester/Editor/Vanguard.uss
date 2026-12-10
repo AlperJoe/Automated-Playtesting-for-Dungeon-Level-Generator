@@ -3382,6 +3382,13 @@
     margin-top: 44px;
 }
 
+.vg-alm__future {
+    margin-top: 8px;
+    font-size: 14px;
+    color: var(--muted);
+    white-space: normal;
+}
+
 .vg-alm__source {
     margin-top: 8px;
     font-size: 14px;

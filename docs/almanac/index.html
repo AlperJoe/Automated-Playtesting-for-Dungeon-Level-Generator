@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 </head>
 <body>
-<title>Vanguard Almanac</title>
+<title>Vanguard Methodology</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -196,6 +196,11 @@ table.small .num { text-align: right; }
 table.small .yes { color: var(--brass-text); font-weight: 700; }
 table.small .no { color: var(--ink-soft); }
 
+/* Future work */
+.future ul { margin: 0; padding-left: 1.2em; display: grid; gap: 12px; max-width: var(--measure); }
+.future li { color: var(--ink-soft); }
+.future li b { color: var(--ink); font-weight: 600; }
+
 /* Sources */
 .sources ol { margin: 0; padding-left: 1.2em; display: grid; gap: 12px; max-width: var(--measure); }
 .sources li { color: var(--ink-soft); }
@@ -234,9 +239,9 @@ table.small .no { color: var(--ink-soft); }
 <header class="hero">
   <div class="hero__inner">
     <p class="label hero__eyebrow">Vanguard · How the tool decides</p>
-    <h1 class="hero__title">Alma<span>nac</span></h1>
+    <h1 class="hero__title">Method<span>ology</span></h1>
     <p class="hero__claim">Only the levels that play <span>as intended</span> get through.</p>
-    <p class="hero__aim">Vanguard is a filter for a level generator. In an army, the vanguard is the group that goes ahead of everyone else. Vanguard does the same for a dungeon level. A scout and its agents play the level before any player does. This almanac keeps every decision behind the tool, with its reason.</p>
+    <p class="hero__aim">Vanguard is a filter for a level generator. In an army, the vanguard is the group that goes ahead of everyone else. Vanguard does the same for a dungeon level. A scout and its agents play the level before any player does. This page keeps every decision behind the tool, with its reason.</p>
     <div class="squad" aria-label="The vanguard">
       <div class="member">
         <img src="data:image/webp;base64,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" width="300" height="360" alt="Albert the Scout: a hooded figure holding up a lantern.">
@@ -277,6 +282,7 @@ table.small .no { color: var(--ink-soft); }
       <a href="#stage-5">5 Choosing</a>
       <a href="#stage-6">6 Coward to killer</a>
       <a href="#stage-7">7 The setting</a>
+      <a href="#future">Future work</a>
     </nav>
   </div>
 </header>
@@ -703,30 +709,31 @@ table.small .no { color: var(--ink-soft); }
         <p class="dec__text">The designer sets how many extra fights a fighter finds, as a range, for example 3 to 5. Extra fights are fights beyond the fewest needed to reach the exit.</p>
         <span class="label why">Why</span>
         <p>It comes from a designer idea, a level with a lot of fighting that a coward can still play. The rule Monsters you must fight already counts the fewest fights, without any agent. How many fights a fighter finds while it manages its HP and potions can only be learned by playing.</p>
-        <p>The other rules with a lowest and a highest number already use a range, so this one does too. A range three numbers wide, such as 3 to 5, is a target of 4 give or take one. On the 300 levels, these ranges pass this many levels:</p>
+        <p>The other rules with a lowest and a highest number already use a range, so this one does too. A range three numbers wide, such as 3 to 5, is a target of 4 give or take one. On the 300 levels, with the coward keeping 30 HP (7.2), these ranges pass this many levels. The last column says how often 50 tries find such a level:</p>
         <div class="table-wrap"><table class="small">
-          <thead><tr><th scope="col">Range of extra fights</th><th scope="col" class="num">Levels that pass (of 300)</th></tr></thead>
+          <thead><tr><th scope="col">Range of extra fights</th><th scope="col" class="num">Levels that pass (of 300)</th><th scope="col" class="num">Found in 50 tries</th></tr></thead>
           <tbody>
-            <tr><td>0 to 1</td><td class="num">1</td></tr>
-            <tr><td>0 to 2</td><td class="num">16</td></tr>
-            <tr><td>1 to 3</td><td class="num">46</td></tr>
-            <tr><td>2 to 4</td><td class="num">83</td></tr>
-            <tr><td>3 to 5</td><td class="num">137</td></tr>
-            <tr><td>4 to 6</td><td class="num">184</td></tr>
-            <tr><td>5 to 7</td><td class="num">185</td></tr>
-            <tr><td>6 to 8</td><td class="num">130</td></tr>
+            <tr><td>0 to 1</td><td class="num">0</td><td class="num">0%</td></tr>
+            <tr><td>0 to 2</td><td class="num">5</td><td class="num">57%</td></tr>
+            <tr><td>1 to 3</td><td class="num">19</td><td class="num">96%</td></tr>
+            <tr><td>2 to 4</td><td class="num">45</td><td class="num">100%</td></tr>
+            <tr><td>3 to 5</td><td class="num">103</td><td class="num">100%</td></tr>
+            <tr><td>4 to 6</td><td class="num">157</td><td class="num">100%</td></tr>
+            <tr><td>5 to 7</td><td class="num">167</td><td class="num">100%</td></tr>
+            <tr><td>6 to 8</td><td class="num">118</td><td class="num">100%</td></tr>
           </tbody>
         </table></div>
-        <p>Low numbers are rare, because the generator puts 8 monsters in every level. So the designer is not offered the ranges that almost no level passes.</p>
+        <p>Low numbers are rare, because the generator puts 8 monsters in every level. So the highest number starts at 3. Like the other rules, a number is offered when 50 tries find a level at least 70% of the time. A highest number of 2 finds one in 57% of searches, and 3 in 96%. Every lowest number up to 8 is offered.</p>
       </div>
     </article>
     <article class="dec" id="d7-2">
       <div class="dec__id">7.2</div>
       <div class="dec__body">
         <span class="label">Decision</span>
-        <p class="dec__text">The killer and the coward play every new level. The level passes when the killer finds that many extra fights and reaches the exit, and the coward reaches the exit with at least 20 of 40 HP.</p>
+        <p class="dec__text">The killer and the coward play every new level. The level passes when the killer finds that many extra fights and reaches the exit, and the coward reaches the exit with at least 30 of 40 HP.</p>
         <span class="label why">Why</span>
         <p>The two ends of the scale test the two sides of the idea. The level offers fights to a player who wants them, and it lets a player who fears monsters get through. Both games together take about 15 ms per level. The setting always uses these two ends. The fight scale on the Vanguard tab (6.7) only shows how a player at another point plays the level.</p>
+        <p>The coward’s limit is there so that a level made for fights still lets a coward through. It keeps 30 of its 40 HP, three quarters. With 20, the limit removed only 9 of the 300 levels. With 30 it removes 66. The coward’s HP at the exit falls with the fights the hero must fight, from 40.0 on average with none to 31.0 with three and 25.7 with four. So the limit mostly removes levels that force fights. The designer can change the number. It sits small on the rule, and the rule uses 30 when the designer leaves it.</p>
         <p>Liapis et al. (2015) also let personas judge generated MiniDungeons levels. There, one persona at a time pushes the levels towards its highest score, such as the most kills. Here the designer sets the target, and two opposite players test each level together.</p>
         <p>I rejected two other settings. How much the player must fight needs no agent, so the agents would add nothing. Different games for different players needs a threshold for how different, and it is harder for a designer to picture.</p>
       </div>
@@ -740,6 +747,30 @@ table.small .no { color: var(--ink-soft); }
         <p>The tool promises one level that meets the target, and chance plays a part, as in the game. With 10 rolls per level, the killer’s kill count changed in 295 of 300 levels. Playing 10 rolls would make the search ten times slower. Liapis et al. (2015) play each level 10 times, because they score a level by its average over games.</p>
       </div>
     </article>
+    <article class="dec" id="d7-4">
+      <div class="dec__id">7.4</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">The agents play last. In the search, they play only on a level that keeps every other rule, and the coward plays only when the killer passed. On the level the tool shows, both always play.</p>
+        <span class="label why">Why</span>
+        <p>Playing costs more than the other rules. Over 100 searches with the rule at 3 to 5, a search took 3.3 tries and 125 ms on average, against 1 try and 26 ms with the rule off. A level that already broke a rule is thrown away, so its games would say nothing. The designer still sees both games on the level that is shown.</p>
+      </div>
+    </article>
+  </section>
+
+  <section class="block future" id="future">
+    <p class="label block__kicker">Future work</p>
+    <h2 class="block__title">Left for later</h2>
+    <div class="prose"><p>Things left for later, each with the reason. They are not part of the tool yet, and nothing above depends on them.</p></div>
+    <ul>
+      <li><b>A check with human players.</b> Without it, the claim covers only the agents. It can say that agents modelling kinds of players finish a level and that their behaviour differs as intended, but not that people can play it. Holmgård et al. (2014) compared their personas with games played by people, decision by decision.</li>
+      <li><b>A coward’s own kind of level.</b> A level could suit a coward because it leaves places to go away from the monsters it meets. For now, the coward’s HP at the exit and its way of playing stand in for this (7.2).</li>
+      <li><b>MCTS agents.</b> Holmgård et al. (2018) play MiniDungeons 2 with Monte Carlo tree search. The planner here is fast enough for the generation loop (7.4), so it stays.</li>
+      <li><b>A whole Roguelite run.</b> The agents play one level at a time. The tool can also make a run of 10 levels with the HP carried from level to level, and the agents do not play it yet.</li>
+      <li><b>A limit on the chance of death.</b> Each level is played once (7.3), so the rule cannot say how often an agent would die over many rolls.</li>
+      <li><b>Levels with many monsters, reduced.</b> Low fight targets are rare because every level has 8 monsters (7.1). A generator that starts with more monsters and removes some could reach them.</li>
+      <li><b>The rest of the screens.</b> Where the advanced panel for researchers lives, the coward’s and the regular player’s portraits, which are stand-ins, and small polish. These wait until the end of the project.</li>
+    </ul>
   </section>
 
   <section class="block sources" id="sources">
@@ -754,7 +785,7 @@ table.small .no { color: var(--ink-soft); }
   </section>
 
   <footer class="foot">
-    <span>Vanguard · Almanac</span>
+    <span>Vanguard · Methodology</span>
     <span>Last updated 10 December 2026</span>
   </footer>
 </main>

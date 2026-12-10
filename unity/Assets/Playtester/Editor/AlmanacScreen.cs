@@ -1,6 +1,7 @@
-// The almanac inside the Vanguard window: every research decision behind the
-// tool, with its reason. The book button on the expedition page opens it, and
-// BACK or Esc closes it.
+// The methodology inside the Vanguard window: every research decision behind
+// the tool, with its reason. The book button on the expedition page opens it,
+// and BACK or Esc closes it. On screen it is the Methodology; the code keeps
+// its first name, the almanac.
 //
 // At the top, a claim and the vanguard: Albert the Scout and the agents, the
 // coward among them, with their portraits. Then seven stages. Each stage says what it had to build (its
@@ -8,7 +9,8 @@
 // first stage shows the game's rules with the game's pictures, and the third
 // shows where each agent stands on its axis, with its portrait at that place.
 // The sixth starts with the fight scale and its three reference players, and
-// the seventh with how the designer asks for a level.
+// the seventh with how the designer asks for a level. Future work comes
+// before the sources.
 //
 // The words are the same as on the almanac page in the repository
 // (docs/almanac/template.html); a change in one belongs in the other too.
@@ -183,17 +185,21 @@ namespace Playtester.Editor
                     new Decision("7.1",
                         "The designer sets how many extra fights a fighter finds, as a range, for example 3 to 5. Extra fights are fights beyond the fewest needed to reach the exit.",
                         "It comes from a designer idea, a level with a lot of fighting that a coward can still play. The rule Monsters you must fight already counts the fewest fights, without any agent. How many fights a fighter finds while it manages its HP and potions can only be learned by playing.\n\n" +
-                        "The other rules with a lowest and a highest number already use a range, so this one does too. A range three numbers wide, such as 3 to 5, is a target of 4 give or take one. On the 300 levels, these ranges pass this many levels:\n\n" +
+                        "The other rules with a lowest and a highest number already use a range, so this one does too. A range three numbers wide, such as 3 to 5, is a target of 4 give or take one. On the 300 levels, with the coward keeping 30 HP (7.2), these ranges pass this many levels. The last column says how often 50 tries find such a level:\n\n" +
                         "[targets]\n\n" +
-                        "Low numbers are rare, because the generator puts 8 monsters in every level. So the designer is not offered the ranges that almost no level passes."),
+                        "Low numbers are rare, because the generator puts 8 monsters in every level. So the highest number starts at 3. Like the other rules, a number is offered when 50 tries find a level at least 70% of the time. A highest number of 2 finds one in 57% of searches, and 3 in 96%. Every lowest number up to 8 is offered."),
                     new Decision("7.2",
-                        "The killer and the coward play every new level. The level passes when the killer finds that many extra fights and reaches the exit, and the coward reaches the exit with at least 20 of 40 HP.",
+                        "The killer and the coward play every new level. The level passes when the killer finds that many extra fights and reaches the exit, and the coward reaches the exit with at least 30 of 40 HP.",
                         "The two ends of the scale test the two sides of the idea. The level offers fights to a player who wants them, and it lets a player who fears monsters get through. Both games together take about 15 ms per level. The setting always uses these two ends. The fight scale on the Vanguard tab (6.7) only shows how a player at another point plays the level.\n\n" +
+                        "The coward's limit is there so that a level made for fights still lets a coward through. It keeps 30 of its 40 HP, three quarters. With 20, the limit removed only 9 of the 300 levels. With 30 it removes 66. The coward's HP at the exit falls with the fights the hero must fight, from 40.0 on average with none to 31.0 with three and 25.7 with four. So the limit mostly removes levels that force fights. The designer can change the number. It sits small on the rule, and the rule uses 30 when the designer leaves it.\n\n" +
                         "Liapis et al. (2015) also let personas judge generated MiniDungeons levels. There, one persona at a time pushes the levels towards its highest score, such as the most kills. Here the designer sets the target, and two opposite players test each level together.\n\n" +
                         "I rejected two other settings. How much the player must fight needs no agent, so the agents would add nothing. Different games for different players needs a threshold for how different, and it is harder for a designer to picture."),
                     new Decision("7.3",
                         "Each level is played once, with damage rolled from the level's own number.",
                         "The tool promises one level that meets the target, and chance plays a part, as in the game. With 10 rolls per level, the killer's kill count changed in 295 of 300 levels. Playing 10 rolls would make the search ten times slower. Liapis et al. (2015) play each level 10 times, because they score a level by its average over games."),
+                    new Decision("7.4",
+                        "The agents play last. In the search, they play only on a level that keeps every other rule, and the coward plays only when the killer passed. On the level the tool shows, both always play.",
+                        "Playing costs more than the other rules. Over 100 searches with the rule at 3 to 5, a search took 3.3 tries and 125 ms on average, against 1 try and 26 ms with the rule off. A level that already broke a rule is thrown away, so its games would say nothing. The designer still sees both games on the level that is shown."),
                 },
             },
         };
@@ -217,7 +223,7 @@ namespace Playtester.Editor
         {
             var button = new VisualElement
             {
-                tooltip = "The almanac: every decision behind Vanguard, with its reason.",
+                tooltip = "The methodology: every decision behind Vanguard, with its reason.",
             };
             button.AddToClassList("vg-book-button");
             button.Add(new BookGlyph(46f));
@@ -237,7 +243,7 @@ namespace Playtester.Editor
             bar.Add(Pages.IconButton(new Glyph(Glyph.Kind.Back, 20f), "BACK", window.CloseAlmanac,
                                      "Back to the tool (Esc).", "vg-icon-button--alm"));
             bar.Add(new BookGlyph(40f));
-            bar.Add(Theme.Text("ALMANAC", "vg-stencil", "vg-alm__bar-title"));
+            bar.Add(Theme.Text("METHODOLOGY", "vg-stencil", "vg-alm__bar-title"));
             bar.Add(Widgets.Spacer());
             bar.Add(Theme.Text("Every decision behind the tool, with its reason.", "vg-body", "vg-alm__bar-line"));
             holder.Add(bar);
@@ -253,7 +259,7 @@ namespace Playtester.Editor
             column.Add(Theme.Text("ONLY THE LEVELS THAT PLAY AS INTENDED GET THROUGH.", "vg-heavy", "vg-alm__claim"));
             column.Add(Theme.Text("Vanguard is a filter for a level generator. In an army, the vanguard is the group that goes " +
                                   "ahead of everyone else. Vanguard does the same for a dungeon level. A scout and its agents " +
-                                  "play the level before any player does. This almanac keeps every decision behind the tool, " +
+                                  "play the level before any player does. This page keeps every decision behind the tool, " +
                                   "with its reason. The numbers come from 300 levels made by the generator, where each persona " +
                                   "plays each level once.", "vg-body", "vg-alm__intro"));
             column.Add(Squad(game));
@@ -272,6 +278,7 @@ namespace Playtester.Editor
                 }
                 if (i == 2) column.Add(Axes());
             }
+            column.Add(FutureBlock());
             column.Add(SourcesBlock());
         }
 
@@ -375,16 +382,16 @@ namespace Playtester.Editor
                     new[] { "Deaths (of 300)", "0", "0", "2", "2", "7", "8" },
                 });
             if (text == "[targets]")
-                return Table(new[] { "RANGE OF EXTRA FIGHTS", "LEVELS THAT PASS (OF 300)" }, new[]
+                return Table(new[] { "RANGE OF EXTRA FIGHTS", "LEVELS THAT PASS (OF 300)", "FOUND IN 50 TRIES" }, new[]
                 {
-                    new[] { "0 to 1", "1" },
-                    new[] { "0 to 2", "16" },
-                    new[] { "1 to 3", "46" },
-                    new[] { "2 to 4", "83" },
-                    new[] { "3 to 5", "137" },
-                    new[] { "4 to 6", "184" },
-                    new[] { "5 to 7", "185" },
-                    new[] { "6 to 8", "130" },
+                    new[] { "0 to 1", "0", "0%" },
+                    new[] { "0 to 2", "5", "57%" },
+                    new[] { "1 to 3", "19", "96%" },
+                    new[] { "2 to 4", "45", "100%" },
+                    new[] { "3 to 5", "103", "100%" },
+                    new[] { "4 to 6", "157", "100%" },
+                    new[] { "5 to 7", "167", "100%" },
+                    new[] { "6 to 8", "118", "100%" },
                 });
             return Theme.Text(text, "vg-body", className);
         }
@@ -598,6 +605,29 @@ namespace Playtester.Editor
             e.Add(Theme.Text(stop.Name, null, "vg-alm__stop-name"));
             e.Add(Theme.Text(stop.Value, "vg-body", "vg-alm__stop-value"));
             return e;
+        }
+
+        // What is left for later, each with its reason.
+        static readonly string[,] Future =
+        {
+            { "A check with human players", "Without it, the claim covers only the agents. It can say that agents modelling kinds of players finish a level and that their behaviour differs as intended, but not that people can play it. Holmgård et al. (2014) compared their personas with games played by people, decision by decision." },
+            { "A coward's own kind of level", "A level could suit a coward because it leaves places to go away from the monsters it meets. For now, the coward's HP at the exit and its way of playing stand in for this (7.2)." },
+            { "MCTS agents", "Holmgård et al. (2018) play MiniDungeons 2 with Monte Carlo tree search. The planner here is fast enough for the generation loop (7.4), so it stays." },
+            { "A whole Roguelite run", "The agents play one level at a time. The tool can also make a run of 10 levels with the HP carried from level to level, and the agents do not play it yet." },
+            { "A limit on the chance of death", "Each level is played once (7.3), so the rule cannot say how often an agent would die over many rolls." },
+            { "Levels with many monsters, reduced", "Low fight targets are rare because every level has 8 monsters (7.1). A generator that starts with more monsters and removes some could reach them." },
+            { "The rest of the screens", "Where the advanced panel for researchers lives, the coward's and the regular player's portraits, which are stand-ins, and small polish. These wait until the end of the project." },
+        };
+
+        static VisualElement FutureBlock()
+        {
+            var block = new VisualElement();
+            block.AddToClassList("vg-alm__sources");
+            block.Add(Theme.Text("FUTURE WORK", "vg-stencil", "vg-alm__axes-title"));
+            block.Add(Theme.Text("Things left for later, each with the reason. They are not part of the tool yet, and nothing above depends on them.", "vg-body", "vg-alm__axes-lead"));
+            for (int i = 0; i < Future.GetLength(0); ++i)
+                block.Add(Theme.Text(Future[i, 0] + ". " + Future[i, 1], "vg-body", "vg-alm__future"));
+            return block;
         }
 
         static VisualElement SourcesBlock()
