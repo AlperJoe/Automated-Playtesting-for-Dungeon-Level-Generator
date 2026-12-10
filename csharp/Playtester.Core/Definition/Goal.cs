@@ -42,7 +42,9 @@ namespace Playtester.Core
         Distance,       // shortest path from start to the win object, at least "min"
         ThreatsOnWay,   // Threat objects that must be stepped on to win, in min..max
         Survival,       // the hero can reach a win alive (the solver); setting "random": see Checks.SurvivalModes
-        TestGoals,      // needs agents
+        SpectrumEnds,   // the two ends of a spectrum play the level (agents): the end at 100 takes
+                        // "min" to "max" extra threats and wins, the end at 0 wins with at least
+                        // "keep" of the stat a lose condition watches (see Checks.SpectrumEnds)
         Cases,          // the hero lives or dies as asked with the best, average and worst case
                         // (settings "best", "average", "worst": 0 any, 1 lives, 2 dies)
     }
@@ -56,7 +58,11 @@ namespace Playtester.Core
         public string Hint = "";               // what to change when it fails
         public CheckKind Kind = CheckKind.Connectivity;
         public List<Param> Settings = new List<Param>();   // "enabled" and the check's limits
+        // The check plays agents, so it is slower than the others. The
+        // generation loop runs it only on a level that passed every other
+        // check (Checks.RunChecks with fast).
         public bool NeedsAgents;
+        public string Spectrum = "";          // SpectrumEnds: the spectrum whose two ends play
         // A check the programmer keeps always on is a rule of the game, not a
         // choice. The tool lists it with this object's rules (for example
         // "Everything reachable" with the map). Empty lists it with the goal.

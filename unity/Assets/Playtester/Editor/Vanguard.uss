@@ -182,6 +182,16 @@
     margin-top: 6px;
 }
 
+/* A quiet value of a rule: small and dim under the rule's main values. */
+.vg-set--quiet {
+    margin-top: 10px;
+    opacity: 0.72;
+}
+
+.vg-set--quiet .vg-set__name {
+    font-size: 13px;
+}
+
 .vg-set__top {
     align-items: center;
     min-height: 28px;

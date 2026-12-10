@@ -71,8 +71,10 @@ namespace Playtester.Editor
                 foreach (List<Param> list in new[] { o.Placement, o.Properties })
                     foreach (Param p in list)
                         if (p.Visible && p.Editable) cards.Add(SettingCard(window, o, p));
+            // A rule that plays agents (Fights for a fighter) is a card like the
+            // others. Its quiet values sit small at the bottom of the card.
             foreach (Check check in game.Goal.Checks)
-                if (!check.NeedsAgents && Switchable(check)) cards.Add(OrderCard(window, check));
+                if (Switchable(check)) cards.Add(OrderCard(window, check));
             block.Add(cards);
             return block;
         }
@@ -134,8 +136,20 @@ namespace Playtester.Editor
                     if (range && (p == low || p == high)) continue;
                     string undoName = "Change " + check.Label + " " + p.Label;
                     string path = DesignerValues.CheckPath(check, p);
+                    if (p.Quiet) continue;
                     if (p.Type == ParamType.Choice && p.Options.Count <= 3) card.Add(ChoiceRow(window, p, path, undoName));
                     else card.Add(Widgets.ParamLine(window, p, path, undoName, binder));
+                }
+            // A quiet value is a detail of the rule: the rule uses it whether or
+            // not the designer changes it, so it sits small under the rest.
+            if (on)
+                foreach (Param p in check.Settings)
+                {
+                    if (!p.Quiet || !p.Visible || !p.Editable) continue;
+                    VisualElement line = Widgets.ParamLine(window, p, DesignerValues.CheckPath(check, p),
+                                                           "Change " + check.Label + " " + p.Label, binder);
+                    line.AddToClassList("vg-set--quiet");
+                    card.Add(line);
                 }
             return card;
         }

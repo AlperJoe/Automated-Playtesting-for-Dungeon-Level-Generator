@@ -33,6 +33,10 @@ namespace Playtester.Core
 
         public bool Visible = true;       // the designer can see it
         public bool Editable = true;      // the designer can change it
+        // A detail of its rule. The tool shows it small, under the rule's main
+        // values, and the rule uses its value whether or not the designer
+        // ever changes it (the coward's HP in Fights for a fighter).
+        public bool Quiet;
 
         // The generator parameter this value sets, or empty. A Number, Choice
         // or Toggle sets GeneratorParam. An Amount sets "<name>_min" and

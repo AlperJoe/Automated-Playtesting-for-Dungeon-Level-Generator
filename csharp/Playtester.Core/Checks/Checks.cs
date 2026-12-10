@@ -6,6 +6,7 @@
 // left, down, up), so the measured paths are the same tiles, not only the
 // same lengths.
 
+using System;
 using System.Collections.Generic;
 
 namespace Playtester.Core
@@ -19,6 +20,24 @@ namespace Playtester.Core
         public string Reason = "";
         public List<int> Cells = new List<int>(); // problem tiles, or the path that was measured
         public int Value = -1;                    // the measured number, when there is one
+        public List<AgentResult> Agents = new List<AgentResult>();   // a check that plays agents: one per agent
+    }
+
+    // One agent's game in a check that plays agents, and whether it did what
+    // the check asks. The UI shows these as each agent's success or failure.
+    public class AgentResult
+    {
+        public string Persona = "";     // the persona's id ("killer")
+        public string Name = "";        // the spectrum's word for it ("Monster Killer")
+        public double Point;            // its place on the spectrum, 0 to 100
+        public bool Passed;             // it did what the check asks
+        public bool Won;                // it reached the goal
+        public bool Died;               // it lost (with Won false and Died false it stopped on the way)
+        public int Extra = -1;          // extra threats it took: beyond the fewest needed to reach the goal
+        public int StatLeft = -1;       // the stat a lose condition watches (HP) at the end
+        public List<int> Fights = new List<int>();   // the tiles of the threats it fought, in order
+        public string Reason = "";
+        public Playtrace Game;          // the whole game: its path, its moves, what it took
     }
 
     public static class Checks
@@ -26,33 +45,40 @@ namespace Playtester.Core
         static readonly int[] Dx = { 1, -1, 0, 0 };
         static readonly int[] Dy = { 0, 0, 1, -1 };
 
-        public static List<CheckResult> RunChecks(GameDefinition game, Level level, ulong seed = 0)
+        // Every check of the game on a level, in the game's order. The checks
+        // that play agents run after the others. With `fast` (the generation
+        // loop) they run only when every other check passed, because the
+        // level is thrown away anyway, and they stop playing as soon as the
+        // check has failed. Without it every check that is on runs in full,
+        // so the designer sees every agent's game.
+        public static List<CheckResult> RunChecks(GameDefinition game, Level level, ulong seed = 0, bool fast = false)
         {
-            var results = new List<CheckResult>();
-            foreach (var check in game.Goal.Checks)
+            var results = new CheckResult[game.Goal.Checks.Count];
+            for (int i = 0; i < results.Length; ++i)
             {
-                if (check.NeedsAgents)
-                {
-                    results.Add(NotRun(check, "Comes with agents."));
-                    continue;
-                }
-                if (Def.Setting(check, "enabled", 1) == 0)
-                {
-                    results.Add(NotRun(check, "Off."));
-                    continue;
-                }
-                results.Add(Measure(game, level, check, seed));
+                Check check = game.Goal.Checks[i];
+                if (Def.Setting(check, "enabled", 1) == 0) results[i] = NotRun(check, "Off.");
+                else if (!check.NeedsAgents) results[i] = Measure(game, level, check, seed);
             }
-            return results;
+            bool othersPassed = true;
+            foreach (CheckResult r in results)
+                if (r != null && r.Ran && !r.Passed) othersPassed = false;
+            for (int i = 0; i < results.Length; ++i)
+            {
+                if (results[i] != null) continue;
+                Check check = game.Goal.Checks[i];
+                results[i] = fast && !othersPassed ? NotRun(check, "Waits for the other rules.")
+                                                   : Measure(game, level, check, seed, fast);
+            }
+            return new List<CheckResult>(results);
         }
 
         // Runs one check on a level, even when the check is off. The tool
         // uses it to show what an order that is off would measure, and so the
-        // Scout can report on a level when the survival order is off. A check
-        // that needs agents does not run.
-        public static CheckResult Measure(GameDefinition game, Level level, Check check, ulong seed = 0)
+        // Scout can report on a level when the survival order is off. `fast`
+        // lets a check that plays agents stop once it has failed.
+        public static CheckResult Measure(GameDefinition game, Level level, Check check, ulong seed = 0, bool fast = false)
         {
-            if (check.NeedsAgents) return NotRun(check, "Comes with agents.");
             switch (check.Kind)
             {
                 case CheckKind.Connectivity: return Connectivity(game, level, check);
@@ -60,8 +86,9 @@ namespace Playtester.Core
                 case CheckKind.ThreatsOnWay: return Threats(game, level, check);
                 case CheckKind.Survival:     return Survival(game, level, check, seed);
                 case CheckKind.Cases:        return Cases(game, level, check, seed);
+                case CheckKind.SpectrumEnds: return SpectrumEnds(game, level, check, seed, fast);
             }
-            return NotRun(check, "Comes with agents.");
+            return NotRun(check, "Unknown kind of check.");
         }
 
         // The ways of counting a Cases check asks about, with their setting ids.
@@ -350,6 +377,115 @@ namespace Playtester.Core
                 if (o != null && !string.IsNullOrEmpty(o.Name)) return "the " + o.Name.ToLowerInvariant();
             }
             return "the goal";
+        }
+
+        // ── The check that plays agents ─────────────────────────────────────
+
+        // The two ends of a spectrum play the level once each, with the
+        // amounts rolled from the level's seed like the real game (Almanac
+        // 7.3). The end at 100 must take from "min" to "max" extra threats and
+        // reach the goal. An extra threat is one beyond the fewest the hero
+        // must take on any way to the goal (ThreatsOnWay), so "extra" counts
+        // what the agent chose, not what the map forced. The end at 0 must
+        // reach the goal with at least "keep" of the stat a lose condition
+        // watches. In MiniDungeons the killer finds that many extra fights,
+        // and the coward gets out with HP to spare (Almanac 7.1 and 7.2).
+        //
+        // The end at 100 plays first. With `fast`, the end at 0 plays only
+        // when the end at 100 passed. Value is the extra threats of the end
+        // at 100 and Cells its way, so pointing at the rule shows that way.
+        static CheckResult SpectrumEnds(GameDefinition game, Level level, Check check, ulong seed, bool fast)
+        {
+            Spectrum spectrum = game.FindSpectrum(check.Spectrum);
+            if (spectrum == null || spectrum.Points.Count < 2) return NotRun(check, "The game has no such spectrum.");
+            SpectrumPoint lowEnd = spectrum.Points[0], highEnd = spectrum.Points[spectrum.Points.Count - 1];
+            Persona low = game.FindPersona(lowEnd.Persona), high = game.FindPersona(highEnd.Persona);
+            if (low == null || high == null) return NotRun(check, "An end of the spectrum has no persona.");
+
+            var r = new CheckResult { Id = check.Id, Label = check.Label, Ran = true };
+            int fewest = ThreatsOnWay(game, level, StartCell(game, level), WinCells(game, level));
+            if (fewest < 0)
+            {
+                r.Passed = false;
+                r.Reason = "The goal cannot be reached.";
+                return r;
+            }
+            int min = Def.Setting(check, "min", 0);
+            int max = Def.Setting(check, "max", int.MaxValue);
+            int keep = Def.Setting(check, "keep", int.MinValue);
+            int stat = LoseStat(game);
+            string goal = GoalName(game);
+            string statName = stat >= 0 ? game.Stats[stat].Label : "";
+
+            AgentResult top = PlayEnd(game, level, seed, high, highEnd.At, spectrum.HighName, fewest, stat);
+            top.Passed = top.Won && top.Extra >= min && top.Extra <= max;
+            string asked = max == int.MaxValue ? "at least " + min : min + " to " + max;
+            if (top.Won)
+                top.Reason = "The " + top.Name + " found " + Plural(top.Extra, "extra fight", "extra fights") +
+                             (top.Passed ? " and reached " + goal + "." : " (asked " + asked + ").");
+            else
+                top.Reason = "The " + top.Name + (top.Died ? " died." : " did not reach " + goal + ".");
+            r.Agents.Add(top);
+            r.Value = top.Extra;
+            r.Cells = new List<int>(top.Game.Path);
+            r.Passed = top.Passed;
+            r.Reason = top.Reason;
+            if (fast && !top.Passed) return r;
+
+            AgentResult bottom = PlayEnd(game, level, seed, low, lowEnd.At, spectrum.LowName, fewest, stat);
+            bottom.Passed = bottom.Won && (stat < 0 || bottom.StatLeft >= keep);
+            if (bottom.Won)
+                bottom.Reason = "The " + bottom.Name + " reached " + goal +
+                                (stat < 0 ? "." : " with " + bottom.StatLeft + " " + statName +
+                                                  (bottom.Passed ? "." : " (needs " + keep + ")."));
+            else
+                bottom.Reason = "The " + bottom.Name + (bottom.Died ? " died." : " did not reach " + goal + ".");
+            r.Agents.Add(bottom);
+            r.Passed = top.Passed && bottom.Passed;
+            r.Reason = top.Reason + " " + bottom.Reason;
+            return r;
+        }
+
+        // One game of the level by `persona`, with what a check needs to know.
+        static AgentResult PlayEnd(GameDefinition game, Level level, ulong seed, Persona persona, double point,
+                                   string name, int fewest, int stat)
+        {
+            Playtrace t = Agents.Play(game, level, seed, persona);
+            var a = new AgentResult
+            {
+                Persona = persona.Id,
+                Name = string.IsNullOrEmpty(name) ? persona.Name : name,
+                Point = point,
+                Won = t.Result == PlayResult.Won,
+                Died = t.Result == PlayResult.Lost,
+                Game = t,
+            };
+            int threats = 0;
+            for (int o = 0; o < game.Objects.Count && o < t.Taken.Length; ++o)
+                if (game.Objects[o].Category == Category.Threat) threats += t.Taken[o];
+            a.Extra = Math.Max(0, threats - fewest);
+            a.StatLeft = stat >= 0 && stat < t.Stats.Count ? t.Stats[stat] : -1;
+            // The first step onto a tile with a threat is a fight. The threat
+            // is gone afterwards, so a later step onto that tile is not.
+            var seen = new HashSet<int>();
+            for (int i = 1; i < t.Path.Count; ++i)
+            {
+                int cell = t.Path[i], thing = level.Thing[cell];
+                if (thing >= 0 && game.Objects[thing].Category == Category.Threat && seen.Add(cell)) a.Fights.Add(cell);
+            }
+            return a;
+        }
+
+        // The stat the first "at most" lose condition watches (HP), or -1.
+        static int LoseStat(GameDefinition game)
+        {
+            foreach (Condition c in game.Goal.Lose)
+                if (c.Kind == ConditionKind.StatAtMost)
+                {
+                    int i = game.StatIndex(c.Stat);
+                    if (i >= 0) return i;
+                }
+            return -1;
         }
 
         static CheckResult Threats(GameDefinition game, Level level, Check check)

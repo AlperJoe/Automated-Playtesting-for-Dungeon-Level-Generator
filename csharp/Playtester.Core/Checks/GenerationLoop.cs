@@ -40,7 +40,7 @@ namespace Playtester.Core
             {
                 ulong s = unchecked(seed + (ulong)t);
                 Level level = source.Generate(game, s);
-                List<CheckResult> results = Checks.RunChecks(game, level, s);
+                List<CheckResult> results = Checks.RunChecks(game, level, s, true);
                 report.Tries = t + 1;
                 CountFailures(game, results, report.Failures);
                 bool passed = Checks.AllPassed(results);
@@ -56,6 +56,10 @@ namespace Playtester.Core
                     break;
                 }
             }
+            // The loop skips the agents on a level that already failed. The
+            // designer sees every agent's game on the level that is shown, so
+            // when none passed, the first level is checked again in full.
+            if (!report.Passed) report.Results = Checks.RunChecks(game, report.Level, report.Seed);
             report.Failures = SortFailures(report.Failures);
             return report;
         }
