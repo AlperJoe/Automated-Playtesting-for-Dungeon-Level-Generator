@@ -238,6 +238,10 @@ namespace Playtester.Editor
             Member who = members[index];
             bool ready = state.HasLevel && (state.Roguelite || state.Report.Passed);
 
+            // The rule that played agents, first: did the level keep it, and
+            // how did each agent do.
+            VisualElement rule = ready ? RuleResult(window) : null;
+            if (rule != null) report.Add(rule);
             report.Add(Roster(window, members, index, ready));
             Outcome outcome = ready ? OutcomeOf(state, who) : new Outcome();
             report.Add(Top(state, who, outcome, ready));
@@ -264,6 +268,85 @@ namespace Playtester.Editor
             if (who.Persona != null && state.Roguelite)
                 report.Add(Theme.Text("Agents play only floor " + (state.RunLevel + 1) + ", from full HP.", "vg-body",
                                       "vg-scout__note"));
+        }
+
+        // ── The rule that plays agents ──────────────────────────────────────
+
+        // The designer's rule that plays agents (Fights for a fighter) on the
+        // level on the map: whether the level kept it, and each agent's game,
+        // with a green or red mark for each thing the rule asked. These are
+        // the rule's own games, with damage rolled like the game, so they can
+        // differ from the reports below when the Scout counts damage another
+        // way. Pointing at an agent shows its way and its fights on the map.
+        static VisualElement RuleResult(PlaytesterWindow window)
+        {
+            ToolState state = window.State;
+            CheckResult r = state.AgentRule();
+            if (r == null) return null;
+            Check check = state.Game.Goal.Checks.Find(c => c.Id == r.Id);
+            if (check == null) return null;
+            int min = Def.Setting(check, "min", 0), max = Def.Setting(check, "max", int.MaxValue);
+            int keep = Def.Setting(check, "keep", 0);
+            int stat = Solver.MainStat(state.Game, out _);
+            string statName = stat >= 0 ? state.Game.Stats[stat].Label : "";
+            string goal = Checks.GoalName(state.Game);
+
+            var block = new VisualElement();
+            block.AddToClassList("vg-rule-result");
+            var head = Widgets.Row("vg-rule-result__head");
+            head.Add(Theme.Text(r.Label.ToUpperInvariant(), "vg-stencil-bold", "vg-rule-result__title"));
+            head.Add(Widgets.Spacer());
+            var tag = Theme.Text(r.Passed ? "KEPT" : "BROKEN", "vg-stencil-bold", "vg-rule-result__tag");
+            tag.AddToClassList(r.Passed ? "vg-rule-result__tag--kept" : "vg-rule-result__tag--broken");
+            head.Add(tag);
+            block.Add(head);
+
+            for (int i = 0; i < r.Agents.Count; ++i)
+            {
+                AgentResult a = r.Agents[i];
+                Persona p = state.Game.FindPersona(a.Persona);
+                var row = Widgets.Row("vg-rule-result__agent");
+                row.Add(Theme.Picture(PortraitOf(a.Persona), 30, 36, "vg-rule-result__face"));
+                var lines = new VisualElement();
+                lines.AddToClassList("vg-rule-result__lines");
+                lines.Add(Theme.Text(p != null ? ShortName(p) : a.Name.ToUpperInvariant(), "vg-stencil", "vg-rule-result__name"));
+                string end = a.Won ? "Reached " + goal : a.Died ? "Died" : "Did not reach " + goal;
+                if (i == 0)
+                {
+                    string asked = max == int.MaxValue ? "at least " + min : min + " to " + max;
+                    lines.Add(RuleLine(a.Extra >= min && a.Extra <= max,
+                                       a.Extra + (a.Extra == 1 ? " extra fight" : " extra fights") + " (" + asked + ")"));
+                    lines.Add(RuleLine(a.Won, a.Won && stat >= 0 ? end + " with " + a.StatLeft + " " + statName : end));
+                }
+                else
+                {
+                    lines.Add(RuleLine(a.Won, end));
+                    if (a.Won && stat >= 0)
+                        lines.Add(RuleLine(a.StatLeft >= keep, a.StatLeft + " " + statName + " left, " + keep + " needed"));
+                }
+                row.Add(lines);
+                row.tooltip = a.Reason;
+                string hover = ToolState.RuleAgentPrefix + i;
+                row.RegisterCallback<PointerEnterEvent>(e => window.SetHoverCheck(hover));
+                row.RegisterCallback<PointerLeaveEvent>(e => window.SetHoverCheck(""));
+                block.Add(row);
+            }
+            block.Add(Theme.Text("Point at a hero to see where it walked and whom it fought.", "vg-body",
+                                 "vg-rule-result__hint"));
+            return block;
+        }
+
+        // One thing the rule asked: a green mark when it holds, a red one
+        // when it does not.
+        static VisualElement RuleLine(bool ok, string text)
+        {
+            var line = Widgets.Row("vg-rule-result__line");
+            var mark = new VisualElement { pickingMode = PickingMode.Ignore };
+            mark.AddToClassList("vg-rule-result__mark");
+            mark.AddToClassList(ok ? "vg-rule-result__mark--ok" : "vg-rule-result__mark--no");
+            line.Add(mark);
+            line.Add(Theme.Text(text, "vg-body", "vg-rule-result__text"));
+            return line;
         }
 
         static Outcome OutcomeOf(ToolState state, Member who)
