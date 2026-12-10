@@ -246,12 +246,6 @@ table.small .no { color: var(--ink-soft); }
         <p class="member__want">Tries every way, and takes the one that leaves the most HP.</p>
       </div>
       <div class="member">
-        <img src="data:image/webp;base64,{{IMG_AGENT_RUNNER}}" width="300" height="360" alt="Rosa the runner: a hooded figure holding up a stopwatch.">
-        <p class="label member__role">The Runner</p>
-        <p class="member__name">Rosa</p>
-        <p class="member__want">Wants the exit in as few steps as possible.</p>
-      </div>
-      <div class="member">
         <img src="data:image/webp;base64,{{IMG_AGENT_COWARD}}" width="300" height="360" alt="The coward: a figure in a hat hiding behind a round shield.">
         <p class="label member__role">The Coward</p>
         <p class="member__name">Coward</p>
@@ -262,6 +256,12 @@ table.small .no { color: var(--ink-soft); }
         <p class="label member__role">The Killer</p>
         <p class="member__name">Bruno</p>
         <p class="member__want">Wants to kill monsters, and drinks potions to keep fighting.</p>
+      </div>
+      <div class="member">
+        <img src="data:image/webp;base64,{{IMG_AGENT_RUNNER}}" width="300" height="360" alt="Rosa the runner: a hooded figure holding up a stopwatch.">
+        <p class="label member__role">The Runner</p>
+        <p class="member__name">Rosa</p>
+        <p class="member__want">Wants the exit in as few steps as possible.</p>
       </div>
       <div class="member">
         <img src="data:image/webp;base64,{{IMG_AGENT_HUNTER}}" width="300" height="360" alt="Greta the hunter: a figure in a wide hat holding up a gem.">
@@ -804,9 +804,9 @@ table.small .no { color: var(--ink-soft); }
       <div class="dec__id">8.4</div>
       <div class="dec__body">
         <span class="label">Decision</span>
-        <p class="dec__text">On the Vanguard tab, the hunter’s report has the treasure scale, as the killer’s report has the fight scale. Each scale keeps its own point.</p>
+        <p class="dec__text">On the Vanguard tab, the hunter’s report has the treasure scale, as the killer’s report has the fight scale. Each scale keeps its own point. The tab shows three members: the Scout, the fight scale and the treasure scale.</p>
         <span class="label why">Why</span>
-        <p>The reasons are the same as for the fight scale (6.7). The runner stays a member of its own, and it is also the 0 end of the treasure scale.</p>
+        <p>The reasons are the same as for the fight scale (6.7). The runner is the 0 end of the treasure scale, so the designer reaches it by moving that handle, as the coward is reached on the fight scale. A separate runner member would show the same player twice.</p>
       </div>
     </article>
   </section>

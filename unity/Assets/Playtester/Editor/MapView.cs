@@ -27,9 +27,10 @@
 // a measured path (a ring on its first tile and one dot for each step), an
 // object the designer points at (its tiles light up and pulse; the tile the
 // hero must reach also gets an arrow with WAY OUT; the map itself lights the
-// whole frame), a hero that slides from tile to tile, things that pop away
-// when they are taken, and short texts that rise from a tile and fade
-// ("-8 HP"). The level page uses the first three; the game inside the window
+// whole frame), tiles numbered in order (the fights of an agent, 1, 2, 3,
+// on small tags), a hero that slides from tile to tile, things that pop
+// away when they are taken, and short texts that rise from a tile and fade
+// ("-8 HP"). The level page uses the first four; the game inside the window
 // (GameScreen) uses the rest. Pointing at a thing shows its name in a small
 // stencil label beside it, with its flavour line under the name. The map repaints itself only while something
 // moves, so the window is idle otherwise, and then it repaints only what moves.
@@ -58,6 +59,7 @@ namespace Playtester.Editor
         public List<int> Bad = new List<int>();    // tiles of a failed check, outlined in red
         public List<int> Path = new List<int>();   // a measured path, drawn as small dots
         public List<int> Broken = new List<int>(); // the path of a rule this level broke, drawn as brass dots
+        public List<int> Numbered = new List<int>(); // tiles numbered 1, 2, 3 in this order, on small tags
         public int Highlight = -1;                 // an object whose tiles light up, or -1
         public bool Arrow;                         // an arrow points at the lit tiles ("WAY OUT")
         public bool FrameGlow;                     // the whole map's frame lights up
@@ -101,6 +103,8 @@ namespace Playtester.Editor
         readonly VisualElement moverLayer;    // the hero and things popping away
         readonly List<VisualElement> moverPool = new List<VisualElement>();
         readonly VisualElement marksLayer;    // outlines on top of the pictures
+        readonly VisualElement numberLayer;   // the numbers of numbered tiles
+        readonly List<Label> numberLabels = new List<Label>();
         readonly VisualElement popupLayer;
         readonly List<Label> popupLabels = new List<Label>();
         readonly Label emptyLabel;
@@ -148,6 +152,8 @@ namespace Playtester.Editor
             marksLayer = NewLayer();
             marksLayer.generateVisualContent += DrawMarks;
             Add(marksLayer);
+            numberLayer = NewLayer();
+            Add(numberLayer);
             popupLayer = NewLayer();
             Add(popupLayer);
             nameLayer = NewLayer();
@@ -180,6 +186,7 @@ namespace Playtester.Editor
             {
                 LayoutIcons();
                 LayoutMovers();
+                LayoutNumbers();
                 PlaceArrowLabel();
             });
             RegisterCallback<PointerMoveEvent>(e => ShowNameAt(e.localPosition));
@@ -214,6 +221,7 @@ namespace Playtester.Editor
             marksLayer.MarkDirtyRepaint();
             LayoutIcons();
             LayoutMovers();
+            LayoutNumbers();
             PlaceArrowLabel();
             UpdatePopups();
             if (Animating()) animation.Resume();
@@ -669,6 +677,44 @@ namespace Playtester.Editor
             e.style.backgroundImage = new StyleBackground(tex);
             e.style.opacity = opacity;
             e.style.scale = new Scale(new Vector3(scale, scale, 1f));
+        }
+
+        // The numbers of numbered tiles: a small ink tag with a bone number
+        // over the tile's upper left corner, 1 for the first tile in the list.
+        // They are labels, so they move when the map's size changes.
+        void LayoutNumbers()
+        {
+            int shown = 0;
+            if (ComputeLayout())
+                for (int k = 0; k < marks.Numbered.Count; ++k)
+                {
+                    int i = marks.Numbered[k];
+                    if (i < 0 || i >= level.Width * level.Height) continue;
+                    int x = i % level.Width, y = i / level.Width;
+                    if (x < x0 || x > x1 || y < y0 || y > y1) continue;
+                    if (shown == numberLabels.Count)
+                    {
+                        var made = new Label { pickingMode = PickingMode.Ignore };
+                        made.AddToClassList("vg-map__number");
+                        made.AddToClassList("vg-stencil-bold");
+                        if (Theme.StencilBold != null)
+                            made.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromFont(Theme.StencilBold));
+                        made.style.position = Position.Absolute;
+                        numberLabels.Add(made);
+                        numberLayer.Add(made);
+                    }
+                    Label label = numberLabels[shown++];
+                    Vector2 a = TileMin(i);
+                    float size = Mathf.Clamp(Mathf.Round(cell * 0.45f), 13f, 20f);
+                    label.text = (k + 1).ToString();
+                    label.style.display = DisplayStyle.Flex;
+                    label.style.fontSize = Mathf.Round(size * 0.75f);
+                    label.style.minWidth = size;
+                    label.style.height = size;
+                    label.style.left = a.x - size * 0.3f;
+                    label.style.top = a.y - size * 0.3f;
+                }
+            for (int j = shown; j < numberLabels.Count; ++j) numberLabels[j].style.display = DisplayStyle.None;
         }
 
         // The rising texts are labels on top of the map, moved and faded each frame.

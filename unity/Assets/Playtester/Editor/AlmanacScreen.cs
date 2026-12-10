@@ -222,8 +222,8 @@ namespace Playtester.Editor
                         "The hunter gets 0.75 a treasure.",
                         "0.75, 1, 2 and 4 a treasure gave the same games. So the end stops at 0.75, by the same rule that stopped the killer at 0.75 a kill (6.3)."),
                     new Decision("8.4",
-                        "On the Vanguard tab, the hunter's report has the treasure scale, as the killer's report has the fight scale. Each scale keeps its own point.",
-                        "The reasons are the same as for the fight scale (6.7). The runner stays a member of its own, and it is also the 0 end of the treasure scale."),
+                        "On the Vanguard tab, the hunter's report has the treasure scale, as the killer's report has the fight scale. Each scale keeps its own point. The tab shows three members: the Scout, the fight scale and the treasure scale.",
+                        "The reasons are the same as for the fight scale (6.7). The runner is the 0 end of the treasure scale, so the designer reaches it by moving that handle, as the coward is reached on the fight scale. A separate runner member would show the same player twice."),
                 },
             },
             new Stage
@@ -387,16 +387,23 @@ namespace Playtester.Editor
             column.Add(SourcesBlock());
         }
 
-        // The Scout and the agents, each with a portrait. The two ends of the
-        // fight scale both stand here, the coward before the killer, because
-        // the designer setting (stage 07) is tested by both.
+        // The Scout and the agents, each with a portrait. Both ends of each
+        // scale stand here, the low end before the top (the coward before
+        // the killer, the runner before the hunter), because each designer
+        // rule (stages 07 and 10) plays both ends.
         static VisualElement Squad(GameDefinition game)
         {
             var row = Widgets.Row("vg-alm__squad");
             List<ScoutPanel.Member> members = ScoutPanel.Members(game);
-            string fight = game.Spectra != null && game.Spectra.Count > 0 ? game.Spectra[0].Id : "";
-            int top = members.FindIndex(m => m.Scale != null && m.Scale.Id == fight);
-            if (top >= 0) members.Insert(top, ScoutPanel.Members(game, new Dictionary<string, int> { { fight, 0 } })[top]);
+            if (game.Spectra != null)
+                foreach (Spectrum s in game.Spectra)
+                {
+                    int top = members.FindIndex(m => m.Scale != null && m.Scale.Id == s.Id);
+                    if (top < 0) continue;
+                    List<ScoutPanel.Member> low = ScoutPanel.Members(game, new Dictionary<string, int> { { s.Id, 0 } });
+                    ScoutPanel.Member end = low.Find(m => m.Scale != null && m.Scale.Id == s.Id);
+                    if (end != null) members.Insert(top, end);
+                }
             foreach (ScoutPanel.Member m in members)
             {
                 var card = new VisualElement();

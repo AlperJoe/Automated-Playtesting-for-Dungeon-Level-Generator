@@ -1,14 +1,18 @@
 // Part 5 in Unity, the VANGUARD tab: the Scout and the agents, each with a
 // report on the level on the right. In an army the vanguard is the group
-// that goes ahead of everyone; here it is the four who play the level before
+// that goes ahead of everyone; here it is the ones who play the level before
 // any player does.
 //
 // At the top, one mini button per member: Albert the Scout, then one per
-// active persona (Rosa the shortcut runner, Bruno the monster killer, Greta
-// the treasure hunter; the persona's Nickname). Each shows the member's face,
-// role and, as a coloured edge, how its game ends: green when it reaches the
-// exit, red when it dies. A click opens that member's report below. Every
-// member has the same report, so they can be compared at a glance:
+// active persona. In MiniDungeons these are the tops of the two scales,
+// Bruno the monster killer on the fight scale and Greta the treasure hunter
+// on the treasure scale; the coward, the regular player and Rosa the runner
+// are reached by moving a scale's handle. Each button shows the member's
+// face, role and, as a coloured edge, how its game ends: green when it
+// reaches the exit, red when it dies. A scale's button also has a thin strip
+// in the scale's colours with a tick where the player stands. A click opens
+// that member's report below. Every member has the same report, so they can
+// be compared at a glance:
 //   - the portrait with a stamp on it (SURVIVED, DIED or STUCK), and the name
 //     plate;
 //   - the HP at the exit with a bar, and the steps of its way (pointing at
@@ -19,14 +23,16 @@
 // The Scout walks every way and takes the one that leaves the most HP (the
 // solver); an agent plays as its persona and chooses as it goes (Agent).
 //
-// The killer's report has the fight scale under the name plate: a scale
-// from the coward (0) through the regular player (50) to the killer (100).
-// The player at the chosen point plays the level, and the whole report,
-// WATCH too, is about that player. Between two reference players the portrait
-// shows both of them side by side, split where the player stands, and the
-// mini button and the name plate say "FIGHT 75". At 100 it is Bruno, the
-// killer, as before. Dragging moves only the number and the handle; letting
-// go plays the level again (ToolState.ScaleGame).
+// A scale's report has the scale under the name plate, for example the
+// fight scale from the coward (0) through the regular player (50) to the
+// killer (100), drawn in the scale's colours. The player at the chosen point
+// plays the level, and the whole report, WATCH too, is about that player.
+// Between two reference players the portrait shows both of them side by
+// side, split where the player stands, and the mini button and the name
+// plate say "FIGHT 75". At 100 it is Bruno, the killer. Dragging moves only
+// the number and the handle; letting go plays the level again
+// (ToolState.ScaleGame). Pointing at the "i" beside the scale opens a card
+// with its reference players.
 //
 // Under the reports is how monster damage is counted: RANDOM (each monster
 // rolled once, like the game), BEST CASE, AVERAGE CASE and WORST CASE, each
@@ -55,14 +61,14 @@ namespace Playtester.Editor
         public class Member
         {
             public Persona Persona;      // null for the Scout
-            public string Short = "";    // on the mini button: "SCOUT", "RUNNER"
+            public string Short = "";    // on the mini button: "SCOUT", "KILLER", "FIGHT 75"
             public string Rank = "";     // on the red strip: "THE SCOUT", "AGENT"
-            public string Name = "";     // big on the plate: "ALBERT", "RUNNER"
+            public string Name = "";     // big on the plate: "ALBERT", "BRUNO", "FIGHT 75"
             public string Motto = "";    // under the name: what it wants
             public string Portrait = ""; // a picture in Editor/Art
             public string Tip = "";      // the mini button's words
 
-            // The player on the fight scale; Scale is null for every other member.
+            // The player on a scale; Scale is null for the Scout and any persona on no scale.
             public Spectrum Scale;
             public int Point;                                  // its place on the scale, 0 to 100
             public string PortraitLo = "", PortraitHi = "";    // the two reference players beside it
@@ -266,7 +272,7 @@ namespace Playtester.Editor
             }
             // The answer first, right under the stamp; then what it took and
             // the way to watch it; then how damage was counted.
-            if (who.Scale != null) report.Add(ScaleBlock(window, who));
+            if (who.Scale != null) report.Add(ScaleBlock(window, who, report));
             report.Add(Numbers(window, who, outcome, index));
             VisualElement took = Took(state, outcome);
             if (took != null) report.Add(took);
@@ -281,8 +287,8 @@ namespace Playtester.Editor
 
         // ── The rule that plays agents ──────────────────────────────────────
 
-        // A designer's rule that plays agents (Fights for a fighter, Treasure
-        // worth a detour) on the level on the map: whether the level kept it,
+        // A designer's rule that plays agents (Monsters for a monster killer,
+        // Treasure worth a detour) on the level on the map: whether the level kept it,
         // and each agent's game, with a green or red mark for each thing the
         // rule asked. These are the rule's own games, with damage rolled like
         // the game, so they can differ from the reports below when the Scout
@@ -330,7 +336,7 @@ namespace Playtester.Editor
                 if (i == 0)
                 {
                     string asked = max == int.MaxValue ? "at least " + min : min + " to " + max;
-                    lines.Add(RuleLine(a.Value >= min && a.Value <= max, Checks.Unit(check.TopUnit, a.Value) + " (" + asked + ")"));
+                    lines.Add(RuleLine(a.Value >= min && a.Value <= max, TopLine(check, a) + " (" + asked + ")"));
                     lines.Add(RuleLine(a.Won, a.Won && stat >= 0 ? end + " with " + a.StatLeft + " " + statName : end));
                 }
                 else
@@ -350,9 +356,25 @@ namespace Playtester.Editor
                 row.RegisterCallback<PointerLeaveEvent>(e => window.SetHoverCheck(""));
                 block.Add(row);
             }
-            block.Add(Theme.Text("Point at a hero to see where it walked and what it went for.", "vg-body",
+            block.Add(Theme.Text("Point at a hero to see where it walked and what it went for, in order.", "vg-body",
                                  "vg-rule-result__hint"));
             return block;
+        }
+
+        // What the top agent measured. When the measure counts extras, the
+        // whole comes first: "6 fights, 4 extra", "82 steps, 48 extra". The
+        // words come from the rule's unit ("extra fight|extra fights").
+        static string TopLine(Check check, AgentResult a)
+        {
+            const string extra = "extra ";
+            string units = check.TopUnit ?? "";
+            int all = check.TopMeasure == "extra_threats" ? a.Fights.Count
+                    : check.TopMeasure == "extra_steps" && a.Game != null ? a.Game.Steps : -1;
+            if (all < 0 || !units.StartsWith(extra, System.StringComparison.Ordinal)) return Checks.Unit(units, a.Value);
+            string[] words = units.Split('|');
+            for (int w = 0; w < words.Length; ++w)
+                if (words[w].StartsWith(extra, System.StringComparison.Ordinal)) words[w] = words[w].Substring(extra.Length);
+            return Checks.Unit(string.Join("|", words), all) + ", " + a.Value + " extra";
         }
 
         // One thing the rule asked: a green mark when it holds, a red one
@@ -417,6 +439,7 @@ namespace Playtester.Editor
                 var face = Theme.Picture(m.Portrait, 50, 60, "vg-roster__face");
                 face.Add(Theme.Halftone("halftone-portrait", 4));
                 cell.Add(face);
+                cell.Add(ScaleStrip(m));
                 cell.Add(Theme.Text(m.Short, "vg-stencil-bold", "vg-roster__name"));
                 cell.tooltip = m.Tip.Replace("\n", " ") + (o.Known ? "\n" + Line(o) : "");
                 cell.RegisterCallback<ClickEvent>(e => window.SelectMember(index));
@@ -424,6 +447,24 @@ namespace Playtester.Editor
                 row.Add(cell);
             }
             return row;
+        }
+
+        // A thin strip in the scale's colours under a scale member's face, with
+        // a tick at its point, so the button shows where the player stands.
+        // The Scout gets an empty strip, so every name sits at one height.
+        static VisualElement ScaleStrip(Member m)
+        {
+            var strip = new VisualElement { pickingMode = PickingMode.Ignore };
+            strip.AddToClassList("vg-roster__strip");
+            if (m.Scale == null) return strip;
+            var bar = new ScaleGradient(m.Scale);
+            bar.AddToClassList("vg-roster__strip-bar");
+            strip.Add(bar);
+            var tick = new VisualElement { pickingMode = PickingMode.Ignore };
+            tick.AddToClassList("vg-roster__strip-tick");
+            tick.style.left = new Length(m.Point, LengthUnit.Percent);
+            strip.Add(tick);
+            return strip;
         }
 
         // A member's game in one sentence, for the mini button's tooltip.
@@ -513,58 +554,117 @@ namespace Playtester.Editor
             frame.Add(seam);
         }
 
-        // ── The fight scale ─────────────────────────────────────────────────
+        // ── The scale ───────────────────────────────────────────────────────
 
-        // The scale with its reference players' names under it. A name jumps
-        // to its point; the track is dragged or clicked (ScaleTrack).
-        static VisualElement ScaleBlock(PlaytesterWindow window, Member who)
+        // The scale: the coloured track, the reference players' names under
+        // it in their colours (a name jumps to its point), and an "i" beside
+        // it. There is no title: the name plate above already says which
+        // scale this is. Pointing at the "i" opens a card with the reference
+        // players (ScaleCard), added to `report` so it lies over the blocks
+        // below the scale.
+        static VisualElement ScaleBlock(PlaytesterWindow window, Member who, VisualElement report)
         {
             GameDefinition game = window.State.Game;
-            var block = new VisualElement();
-            block.AddToClassList("vg-scale");
-            var head = SectionTitle(who.Scale.Name.ToUpperInvariant() + " SCALE");
-            var gap = new VisualElement { pickingMode = PickingMode.Ignore };
-            gap.style.flexGrow = 1;
-            head.Add(gap);
-            var info = Theme.Text("i", "vg-stencil", "vg-scale__info");
-            info.tooltip = ScaleHelp(game, who.Scale);
-            head.Add(info);
-            block.Add(head);
-
-            string scaleId = who.Scale.Id;
-            block.Add(new ScaleTrack(who.Point, who.Scale.Points, point => window.SetScalePoint(scaleId, point)));
+            Spectrum scale = who.Scale;
+            string scaleId = scale.Id;
+            var block = Widgets.Row("vg-scale");
+            var column = new VisualElement();
+            column.AddToClassList("vg-scale__column");
+            column.Add(new ScaleTrack(who.Point, scale, point => window.SetScalePoint(scaleId, point)));
 
             var names = Widgets.Row("vg-scale__names");
-            foreach (SpectrumPoint p in who.Scale.Points)
+            foreach (SpectrumPoint p in scale.Points)
             {
                 Persona reference = game.FindPersona(p.Persona);
                 if (reference == null) continue;
                 int at = (int)System.Math.Round(p.At);
                 var name = Theme.Text(ShortName(reference), "vg-stencil-bold", "vg-scale__name");
+                name.style.color = ScaleGradient.At(scale, p.At);
                 if (at == who.Point) name.AddToClassList("vg-scale__name--on");
-                name.tooltip = Called(reference) + ", at " + at + ". " + reference.Description;
+                name.tooltip = Called(reference) + ", at " + at + ".";
                 name.RegisterCallback<ClickEvent>(e => window.SetScalePoint(scaleId, at));
                 names.Add(name);
             }
-            block.Add(names);
+            column.Add(names);
+            block.Add(column);
+
+            var info = Theme.Text("i", "vg-stencil", "vg-scale__info");
+            block.Add(info);
+            VisualElement card = ScaleCard(game, scale);
+            report.Add(card);
+            info.RegisterCallback<PointerEnterEvent>(e => ShowCard(card, info, report));
+            info.RegisterCallback<PointerLeaveEvent>(e => card.style.display = DisplayStyle.None);
             return block;
         }
 
-        // The info button's words: "Moves this player from the coward (0)
-        // through the regular player (50) to the monster killer (100). ..."
-        static string ScaleHelp(GameDefinition game, Spectrum scale)
+        const float CardWidth = 340f;
+
+        // The card under the "i", right-aligned with it and on top of
+        // everything else in the report.
+        static void ShowCard(VisualElement card, VisualElement info, VisualElement report)
         {
-            var text = new System.Text.StringBuilder("Moves this player");
-            for (int i = 0; i < scale.Points.Count; ++i)
+            Rect b = info.worldBound;
+            Vector2 corner = report.WorldToLocal(new Vector2(b.xMax, b.yMax));
+            float room = report.layout.width;
+            if (float.IsNaN(room) || room <= 0f) return;
+            float width = Mathf.Min(CardWidth, room);
+            card.style.width = width;
+            card.style.left = Mathf.Clamp(corner.x - width, 0f, room - width);
+            card.style.top = corner.y + 6f;
+            card.style.display = DisplayStyle.Flex;
+            card.BringToFront();
+        }
+
+        // The card behind the scale's "i": what the scale is about, its
+        // reference players from 0 down to 100 beside a bar in the scale's
+        // colours, each with its face, its point and what it wants, and how
+        // the handle works.
+        static VisualElement ScaleCard(GameDefinition game, Spectrum scale)
+        {
+            var card = new VisualElement { pickingMode = PickingMode.Ignore };
+            card.AddToClassList("vg-scale-card");
+            card.style.display = DisplayStyle.None;
+            card.Add(Theme.Text(scale.Name.ToUpperInvariant() + " SCALE", "vg-stencil-bold", "vg-scale-card__title"));
+            if (!string.IsNullOrEmpty(scale.Description))
+                card.Add(Theme.Text(scale.Description, "vg-body", "vg-scale-card__lead"));
+
+            var body = Widgets.Row("vg-scale-card__body");
+            var line = new ScaleGradient(scale, true);
+            line.AddToClassList("vg-scale-card__line");
+            body.Add(line);
+            var players = new VisualElement();
+            players.AddToClassList("vg-scale-card__players");
+            foreach (SpectrumPoint p in scale.Points)
             {
-                Persona p = game.FindPersona(scale.Points[i].Persona);
-                if (p == null) continue;
-                text.Append(i == 0 ? " from the " : i == scale.Points.Count - 1 ? " to the " : " through the ");
-                text.Append(p.Name.ToLowerInvariant()).Append(" (").Append(Whole(scale.Points[i].At)).Append(")");
+                Persona reference = game.FindPersona(p.Persona);
+                if (reference == null) continue;
+                var row = Widgets.Row("vg-scale-card__player");
+                row.Add(Theme.Picture(PortraitOf(p.Persona), 30, 36, "vg-scale-card__face"));
+                var texts = new VisualElement();
+                texts.AddToClassList("vg-scale-card__texts");
+                var head = Widgets.Row("vg-scale-card__head");
+                var name = Theme.Text(ShortName(reference), "vg-stencil-bold", "vg-scale-card__name");
+                name.style.color = ScaleGradient.At(scale, p.At);
+                head.Add(name);
+                head.Add(Theme.Text(Whole(p.At), "vg-stencil", "vg-scale-card__at"));
+                texts.Add(head);
+                texts.Add(Theme.Text(reference.Description, "vg-body", "vg-scale-card__want"));
+                row.Add(texts);
+                players.Add(row);
             }
-            text.Append(". Every point mixes the two nearest players, and the scale is bent so that equal moves of the handle " +
-                        "change the play about equally. The player plays the level again when you let go.");
-            return text.ToString();
+            body.Add(players);
+            card.Add(body);
+            card.Add(Theme.Text(HandleHelp(scale), "vg-body", "vg-scale-card__foot"));
+            foreach (VisualElement e in card.Query<VisualElement>().ToList()) e.pickingMode = PickingMode.Ignore;
+            return card;
+        }
+
+        // How the handle works, under the reference players.
+        static string HandleHelp(Spectrum scale)
+        {
+            string text = "A point between two players mixes them.";
+            if (scale.Bend.Count == 21) text += " The handle is bent, so equal moves change the play about equally.";
+            return text + " The player plays the level again when you let go.";
         }
 
         // A small title with a short red slash before it, like the page headings.

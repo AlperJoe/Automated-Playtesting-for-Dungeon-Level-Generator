@@ -71,7 +71,7 @@ namespace Playtester.Editor
                 foreach (List<Param> list in new[] { o.Placement, o.Properties })
                     foreach (Param p in list)
                         if (p.Visible && p.Editable) cards.Add(SettingCard(window, o, p));
-            // A rule that plays agents (Fights for a fighter) is a card like the
+            // A rule that plays agents (Monsters for a monster killer) is a card like the
             // others. Its quiet values sit small at the bottom of the card.
             foreach (Check check in game.Goal.Checks)
                 if (Switchable(check)) cards.Add(OrderCard(window, check));

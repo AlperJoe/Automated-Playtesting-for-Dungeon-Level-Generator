@@ -59,6 +59,11 @@ namespace Playtester.Core
         public string LowMeasure = "";    // the named measure (Measures) the half below 50 is about
         public string HighMeasure = "";   // the named measure the half above 50 is about
         public List<double> Bend = new List<double>();   // the mix point for the handle at 0, 5, ..., 100; empty is straight
+        // The colours of the two ends (0xRRGGBB), like an object's Look. The
+        // tool draws the scale from the low colour through a neutral grey at
+        // each reference player between the ends to the high colour. 0 lets
+        // the tool choose.
+        public uint LowColor, HighColor;
 
         // The mix point for a handle from 0 to 100: the handle itself when
         // the scale is straight, else read from Bend between its steps of 5.

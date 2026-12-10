@@ -1,4 +1,4 @@
-// Tests for the designer's fight rule, "Fights for a fighter" (a check of
+// Tests for the designer's fight rule, "Monsters for a monster killer" (a check of
 // kind SpectrumEnds): the killer and the coward play a level, and the rule
 // counts the killer's extra fights and the coward's HP at the exit.
 

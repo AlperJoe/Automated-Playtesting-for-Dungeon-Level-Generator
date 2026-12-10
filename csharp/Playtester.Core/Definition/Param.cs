@@ -35,7 +35,7 @@ namespace Playtester.Core
         public bool Editable = true;      // the designer can change it
         // A detail of its rule. The tool shows it small, under the rule's main
         // values, and the rule uses its value whether or not the designer
-        // ever changes it (the coward's HP in Fights for a fighter).
+        // ever changes it (the coward's HP in Monsters for a monster killer).
         public bool Quiet;
 
         // The generator parameter this value sets, or empty. A Number, Choice

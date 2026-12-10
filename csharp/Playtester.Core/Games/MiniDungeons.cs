@@ -364,7 +364,7 @@ namespace Playtester.Core.Games
             var fights = new Check
             {
                 Id = "fights",
-                Label = "Fights for a fighter",
+                Label = "Monsters for a monster killer",
                 Help = "The killer finds this many extra fights and reaches the exit. The coward reaches it too, " +
                        "with HP to spare. An extra fight is a fight beyond the fewest needed to reach the exit.",
                 Hint = "Widen the range of extra fights, or let the coward keep less HP.",
@@ -483,15 +483,18 @@ namespace Playtester.Core.Games
             // way, so the half from 0 to 50 changes little. Most of the
             // change in treasure comes between 50 and 60 (1.10 treasures a
             // game at 50, 6.17 at 60, 6.85 at 100).
-            // The coward and the regular player are switched off
-            // (Active = false): the tool does not show or play them on their
-            // own, but the spectra use them.
+            // Only the player at the top of each spectrum is switched on (the
+            // killer, the hunter). The others are switched off (Active =
+            // false): the tool does not show or play them on their own, and
+            // the designer reaches them by moving that spectrum's handle (the
+            // coward and the runner at 0, the regular player at 50).
             g.Personas = new List<Persona>
             {
                 new Persona
                 {
                     Id = "runner", Name = "Shortcut Runner", Nickname = "Rosa",
                     Description = "Wants the exit in as few steps as possible. Skips detours and cuts through monsters it expects to survive.",
+                    Active = false,
                     Step = -0.03, Death = -10, Win = 0.5, HpLeft = 0.003, Depth = 2,
                     Risk = 6.0 / 9,   // 11 damage: 6 of the 9 steps from 5 to 14
                 },
@@ -534,6 +537,7 @@ namespace Playtester.Core.Games
                     Id = "fight", Name = "Fight", LowName = "Coward", HighName = "Monster Killer",
                     Description = "How a player feels about monsters: fear, none, or desire.",
                     LowMeasure = "stat_left", HighMeasure = "extra_threats",
+                    LowColor = 0x3FA592, HighColor = 0xC8352B,   // calm green-blue for fear, blood red for desire
                     // Measured on 300 levels (Playtester.Tests --scales): each
                     // step of 5 of the handle changes the HP at the exit by
                     // about 0.5 below 50 and the extra fights by about 0.5
@@ -552,6 +556,7 @@ namespace Playtester.Core.Games
                     Id = "treasure", Name = "Treasure", LowName = "Shortcut Runner", HighName = "Treasure Hunter",
                     Description = "How far a player goes out of its way: not at all and in a hurry, not at all, or for every treasure.",
                     LowMeasure = "steps", HighMeasure = "taken:treasure",
+                    LowColor = 0x5B8FD6, HighColor = 0xE2B33C,   // cool blue for hurry, gold for treasure
                     // Measured the same way. Straight, 97% of the change in
                     // treasure came by 70. The play changes in jumps that no
                     // bend can split: a treasure becomes worth a detour of 2
