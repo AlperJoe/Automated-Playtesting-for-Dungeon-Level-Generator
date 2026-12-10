@@ -42,9 +42,9 @@ namespace Playtester.Core
         Distance,       // shortest path from start to the win object, at least "min"
         ThreatsOnWay,   // Threat objects that must be stepped on to win, in min..max
         Survival,       // the hero can reach a win alive (the solver); setting "random": see Checks.SurvivalModes
-        SpectrumEnds,   // the two ends of a spectrum play the level (agents): the end at 100 takes
-                        // "min" to "max" extra threats and wins, the end at 0 wins with at least
-                        // "keep" of the stat a lose condition watches (see Checks.SpectrumEnds)
+        SpectrumEnds,   // the two ends of a spectrum play the level (agents): the end at 100 wins with
+                        // its TopMeasure from "min" to "max", the end at 0 wins with its BottomMeasure
+                        // at least (or, with BottomAtMost, at most) "keep" (see Checks.SpectrumEnds)
         Cases,          // the hero lives or dies as asked with the best, average and worst case
                         // (settings "best", "average", "worst": 0 any, 1 lives, 2 dies)
     }
@@ -63,6 +63,11 @@ namespace Playtester.Core
         // check (Checks.RunChecks with fast).
         public bool NeedsAgents;
         public string Spectrum = "";          // SpectrumEnds: the spectrum whose two ends play
+        // SpectrumEnds: what each end is measured by (named measures, see
+        // Measures), and the words for its number, "one|many".
+        public string TopMeasure = "", TopUnit = "";
+        public string BottomMeasure = "", BottomUnit = "";
+        public bool BottomAtMost;             // the end at 0 must stay at or under "keep", not reach it
         // A check the programmer keeps always on is a rule of the game, not a
         // choice. The tool lists it with this object's rules (for example
         // "Everything reachable" with the map). Empty lists it with the goal.
