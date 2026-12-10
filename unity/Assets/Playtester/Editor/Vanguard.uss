@@ -3382,6 +3382,12 @@
     margin-top: 44px;
 }
 
+.vg-alm__chart {
+    margin: 12px 0 6px;
+    border-width: 1px;
+    border-color: var(--line);
+}
+
 .vg-alm__future {
     margin-top: 8px;
     font-size: 14px;
