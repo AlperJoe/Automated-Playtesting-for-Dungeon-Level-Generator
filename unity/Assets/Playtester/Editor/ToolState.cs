@@ -356,6 +356,7 @@ namespace Playtester.Editor
             {
                 Run = null;
                 Report = GenerationLoop.GenerateUntilPass(Game, Generator, seed);
+                GenerationLoop.AddRolls(Game, Report);   // on how many other rolls each agent rule holds
                 MeasureOffOrders();
                 Rescout();
                 return;

@@ -21,6 +21,9 @@ namespace Playtester.Core
         public List<int> Cells = new List<int>(); // problem tiles, or the path that was measured
         public int Value = -1;                    // the measured number, when there is one
         public List<AgentResult> Agents = new List<AgentResult>();   // a check that plays agents: one per agent
+        // A check that plays agents, on the level the tool shows: on how many
+        // of Rolls other damage rolls it would also hold (-1 when not counted).
+        public int Rolls, RollsHeld = -1;
     }
 
     // One agent's game in a check that plays agents, and whether it did what
@@ -449,6 +452,17 @@ namespace Playtester.Core
             r.Passed = top.Passed && bottom.Passed;
             r.Reason = top.Reason + " " + bottom.Reason;
             return r;
+        }
+
+        // On how many of `rolls` other damage rolls a check that plays agents
+        // would also hold on this level. Roll k uses the seed + k * 7919, as
+        // the evaluation does (Methodology 11.4 and 11.6).
+        public static int HoldsOnRolls(GameDefinition game, Level level, Check check, ulong seed, int rolls)
+        {
+            int held = 0;
+            for (int k = 1; k <= rolls; ++k)
+                if (Measure(game, level, check, unchecked(seed + (ulong)k * 7919UL)).Passed) ++held;
+            return held;
         }
 
         // "4 extra fights" from "extra fight|extra fights".

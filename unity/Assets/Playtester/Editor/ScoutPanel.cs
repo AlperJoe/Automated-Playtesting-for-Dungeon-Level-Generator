@@ -308,6 +308,14 @@ namespace Playtester.Editor
             tag.AddToClassList(r.Passed ? "vg-rule-result__tag--kept" : "vg-rule-result__tag--broken");
             head.Add(tag);
             block.Add(head);
+            if (r.RollsHeld >= 0)
+            {
+                var rolls = Theme.Text("Holds on " + r.RollsHeld + " of " + r.Rolls + " other damage rolls.", "vg-body",
+                                       "vg-rule-result__rolls");
+                rolls.tooltip = "The rule plays the level once, with the level's own damage roll. This counts how many of " +
+                                r.Rolls + " other rolls it would also keep, so you can see how much the level rests on luck.";
+                block.Add(rolls);
+            }
 
             for (int i = 0; i < r.Agents.Count; ++i)
             {
