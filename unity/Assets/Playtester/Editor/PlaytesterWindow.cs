@@ -898,6 +898,18 @@ namespace Playtester.Editor
                 Playtrace t = State.AgentGameOf(State.HoverCheck.Substring(ToolState.AgentPathPrefix.Length));
                 if (t != null) marks.Path = t.Path;
             }
+            // An agent of the rule that plays agents: its way, and the
+            // threats it fought outlined.
+            if (State.HoverCheck.StartsWith(ToolState.RuleAgentPrefix, System.StringComparison.Ordinal))
+            {
+                CheckResult rule = State.AgentRule();
+                if (rule != null && int.TryParse(State.HoverCheck.Substring(ToolState.RuleAgentPrefix.Length), out int i) &&
+                    i >= 0 && i < rule.Agents.Count)
+                {
+                    marks.Path = rule.Agents[i].Game.Path;
+                    marks.Bad.AddRange(rule.Agents[i].Fights);
+                }
+            }
             // The way of the player on the fight scale.
             if (State.HoverCheck == ToolState.ScalePath)
             {
