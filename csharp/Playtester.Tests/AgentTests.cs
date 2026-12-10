@@ -83,12 +83,33 @@ namespace Playtester.Tests
             CheckEq(treasure.At(game, 25).Risk, (6.0 / 9 + 1) / 2, "at 25: risk halfway");
             CheckEq(treasure.At(game, 75).WeightOf("treasure"), 0.375, "at 75: half the hunter's treasure weight");
             CheckEq(treasure.At(game, 100).WeightOf("treasure"), 0.75, "at 100: the hunter");
+
+            // The bend: the handle's references stay where they are, the bend
+            // never goes down, and a straight scale is its own handle.
+            foreach (Spectrum s in game.Spectra)
+            {
+                CheckEq(s.Bend.Count, 21, s.Id + ": a point for each step of 5 of the handle");
+                foreach (SpectrumPoint r in s.Points)
+                    CheckEq(s.PointAt(r.At), r.At, s.Id + ": the reference at " + r.At + " stays");
+                for (int i = 1; i < s.Bend.Count; ++i)
+                    Check(s.Bend[i] >= s.Bend[i - 1], s.Id + ": the bend never goes down at " + (i * 5));
+                Check(s.PointAt(75) < 75, s.Id + ": the change comes early above 50, so 75 on the handle is a lower point");
+                Persona top = s.AtHandle(game, 100);
+                CheckEq(top.Name, s.Name + " 100", s.Id + ": the player is named by the handle");
+            }
+            Spectrum straight = fight.Clone();
+            straight.Bend.Clear();
+            CheckEq(straight.PointAt(37.5), 37.5, "a straight scale: the handle is the point");
+            CheckEq(fight.AtHandle(game, 100).WeightOf("monster"), 0.75, "the handle at 100 is the killer");
+            CheckEq(fight.AtHandle(game, 0).WeightOf("monster"), -0.1, "the handle at 0 is the coward");
+            Check(Math.Abs(fight.PointAt(52.5) - (fight.Bend[10] + fight.Bend[11]) / 2) < 1e-9, "between two steps the bend is a straight line");
             CheckEq(Def.Validate(game).Count, 0, "the definition is valid");
 
             GameDefinition broken = MiniDungeons.Create();
             broken.Spectra[0].Points[1].Persona = "ghost";                   // no such persona
             broken.Spectra[0].Points[2].At = 40;                             // out of order, and no 100
-            CheckEq(Def.Validate(broken).Count, 3, "the validator finds the three spectrum problems");
+            // The reference moved to 40 is also no longer where the bend keeps it.
+            CheckEq(Def.Validate(broken).Count, 4, "the validator finds the four spectrum problems");
         }
 
         static void TestPersonas()

@@ -4,6 +4,7 @@
 // Write `using static Playtester.Core.Def;` to use the builders without a
 // prefix, like the C++ definitions do with `using namespace def;`.
 
+using System;
 using System.Collections.Generic;
 
 namespace Playtester.Core
@@ -224,6 +225,19 @@ namespace Playtester.Core
                     if (depth >= 0 && r.Depth != depth)
                         Problem("spectrum '" + s.Id + "' mixes personas that plan to different depths");
                     depth = r.Depth;
+                }
+                foreach (string m in new[] { s.LowMeasure, s.HighMeasure })
+                    if (!string.IsNullOrEmpty(m) && !Measures.Known(game, m))
+                        Problem("spectrum '" + s.Id + "' names unknown measure '" + m + "'");
+                if (s.Bend.Count > 0)
+                {
+                    bool ok = s.Bend.Count == 21;
+                    for (int i = 1; ok && i < s.Bend.Count; ++i) if (s.Bend[i] < s.Bend[i - 1]) ok = false;
+                    if (!ok) Problem("spectrum '" + s.Id + "' needs a bend of 21 points that never go down");
+                    else
+                        foreach (SpectrumPoint p in s.Points)
+                            if (Math.Abs(s.PointAt(p.At) - p.At) > 1e-9)
+                                Problem("spectrum '" + s.Id + "' bends its reference at " + p.At + " away from itself");
                 }
             }
 
