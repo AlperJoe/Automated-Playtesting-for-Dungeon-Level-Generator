@@ -2946,6 +2946,14 @@
     padding: 28px 32px 64px;
 }
 
+.vg-alm__claim {
+    max-width: 640px;
+    margin-bottom: 14px;
+    font-size: 40px;
+    color: var(--brass);
+    white-space: normal;
+}
+
 .vg-alm__intro {
     max-width: 760px;
     margin-bottom: 24px;
