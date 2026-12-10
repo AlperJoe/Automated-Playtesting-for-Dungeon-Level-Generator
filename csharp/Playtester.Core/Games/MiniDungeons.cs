@@ -389,8 +389,8 @@ namespace Playtester.Core.Games
             // can give, so no persona trades its life for points; Holmgård et
             // al. (2018) give every persona a death penalty too. Each persona
             // then moves one weight to one end of an axis:
-            //   - treasure: the hunter gets 1 a treasure;
-            //   - hurry: the runner loses 0.02 a step;
+            //   - treasure: the runner and the hunter, the two ends of the
+            //     treasure spectrum below;
             //   - fight: the coward and the killer, the two ends of the fight
             //     spectrum below.
             // On its own, hurry changes almost nothing: a player who wants
@@ -422,16 +422,37 @@ namespace Playtester.Core.Games
             //   - The killer seeks monsters. It gets 0.75 a kill, where more
             //     changes nothing, and assumes 13 damage, the least before
             //     its deaths jump (8 in 300 generated levels; 12 gives 27).
+            // The treasure spectrum describes how far a player goes out of
+            // its way, from hurry (0, the runner) through none (50, the
+            // regular player) to desire for treasure (100, the hunter).
+            // Measured on 300 generated levels (10 December):
+            //   - The runner wants the exit. Hurry stops changing anything at
+            //     -0.03 a step (-0.03 to -0.3 give the same games): it skips
+            //     the potion detours the regular player takes. It also
+            //     assumes 11 damage, so it cuts through monsters it expects
+            //     to survive; assuming less changes nothing more. It walks
+            //     another way than the regular player in 76 of 300 levels
+            //     (1.2 fewer steps, 1.04 potions instead of 1.27) and dies
+            //     once. A runner is a player who saves steps, so taking a
+            //     hit to save them is part of the same want.
+            //   - The hunter gets 0.75 a treasure, where more changes
+            //     nothing (0.75, 1, 2 and 4 give the same games), like the
+            //     killer's 0.75 a kill.
+            // On these levels the regular player already walks the shortest
+            // way, so the half from 0 to 50 changes little. Most of the
+            // change in treasure comes between 50 and 60 (1.10 treasures a
+            // game at 50, 6.17 at 60, 6.85 at 100).
             // The coward and the regular player are switched off
             // (Active = false): the tool does not show or play them on their
-            // own, but the spectrum uses them.
+            // own, but the spectra use them.
             g.Personas = new List<Persona>
             {
                 new Persona
                 {
                     Id = "runner", Name = "Shortcut Runner", Nickname = "Rosa",
-                    Description = "Wants the exit in as few steps as possible.",
-                    Step = -0.02, Death = -10, Win = 0.5, HpLeft = 0.003, Depth = 2, Risk = 1,
+                    Description = "Wants the exit in as few steps as possible. Skips detours and cuts through monsters it expects to survive.",
+                    Step = -0.03, Death = -10, Win = 0.5, HpLeft = 0.003, Depth = 2,
+                    Risk = 6.0 / 9,   // 11 damage: 6 of the 9 steps from 5 to 14
                 },
                 new Persona
                 {
@@ -461,7 +482,7 @@ namespace Playtester.Core.Games
                     Id = "hunter", Name = "Treasure Hunter", Nickname = "Greta",
                     Description = "Wants every treasure it can reach.",
                     Step = -0.01, Death = -10, Win = 0.5, HpLeft = 0.003, Depth = 2, Risk = 1,
-                    Takes = { new ObjectWeight("treasure", 1) },
+                    Takes = { new ObjectWeight("treasure", 0.75) },
                 },
             };
 
@@ -476,6 +497,17 @@ namespace Playtester.Core.Games
                         new SpectrumPoint(0, "coward"),
                         new SpectrumPoint(50, "regular"),
                         new SpectrumPoint(100, "killer"),
+                    },
+                },
+                new Spectrum
+                {
+                    Id = "treasure", Name = "Treasure", LowName = "Shortcut Runner", HighName = "Treasure Hunter",
+                    Description = "How far a player goes out of its way: not at all and in a hurry, not at all, or for every treasure.",
+                    Points =
+                    {
+                        new SpectrumPoint(0, "runner"),
+                        new SpectrumPoint(50, "regular"),
+                        new SpectrumPoint(100, "hunter"),
                     },
                 },
             };
