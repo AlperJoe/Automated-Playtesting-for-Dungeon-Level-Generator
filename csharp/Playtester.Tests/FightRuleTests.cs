@@ -112,6 +112,14 @@ namespace Playtester.Tests
                 Check(f.Agents[0].Extra >= 3 && f.Agents[0].Extra <= 5, "3 to 5 extra fights");
                 Check(f.Agents[1].StatLeft >= 30, "the coward kept 30");
 
+                // On how many other rolls the rule holds, counted once for the level.
+                CheckEq(f.RollsHeld, -1, "not counted during the search");
+                GenerationLoop.AddRolls(fresh, a);
+                CheckEq(f.Rolls, 10, "ten other rolls");
+                Check(f.RollsHeld >= 0 && f.RollsHeld <= 10, "held on 0 to 10 of them");
+                Check fightRule = fresh.Goal.Checks.Find(c => c.Id == "fights");
+                CheckEq(f.RollsHeld, Checks.HoldsOnRolls(fresh, a.Level, fightRule, a.Seed, 10), "the same count again");
+
                 // A target no level meets: the report names the rule, and the
                 // level that is shown still has both agents' games.
                 fresh.CheckSetting("fights", "min").Value = 8;

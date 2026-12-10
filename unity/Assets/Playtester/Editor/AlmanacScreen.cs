@@ -300,6 +300,9 @@ namespace Playtester.Editor
                         "The fourth question is whether a rule leaves the other scale alone.",
                         "With the fight rule on, the hunter's extra steps stay between 48.7 and 52.0, against 49.8 on the generator's levels. With the treasure rule on, the killer's extra fights stay between 4.9 and 5.4, against 5.4. Each rule changes its own axis and leaves the other one about where it was.\n\n" +
                         "[chart-eval-apart]"),
+                    new Decision("11.6",
+                        "On the level the tool shows, each rule that plays agents is checked once more with 10 other damage rolls, and its result says on how many of them it holds.",
+                        "Requiring the rule on most rolls during the search would make each search about ten times slower, because every try would play ten times. Counting it once for the level that is shown costs about 0.1 s for each rule. The designer then sees how much the level rests on luck, and can ask for another level when the count is low."),
                 },
             },
         };

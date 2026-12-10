@@ -64,6 +64,26 @@ namespace Playtester.Core
             return report;
         }
 
+        // How many other damage rolls each rule that played agents would also
+        // keep on the report's level. The rule plays the level once, with its
+        // own roll (Methodology 7.3), and on other rolls the fight rule holds
+        // only about 6 times in 10 (11.4). Counting it once for the level the
+        // tool shows costs about 0.1 s for each rule; requiring it during the
+        // search would make the search about ten times slower (11.6).
+        public const int Rolls = 10;
+
+        public static void AddRolls(GameDefinition game, GenerationReport report, int rolls = Rolls)
+        {
+            foreach (CheckResult r in report.Results)
+            {
+                if (!r.Ran || r.Agents.Count == 0) continue;
+                Check check = game.Goal.Checks.Find(c => c.Id == r.Id);
+                if (check == null) continue;
+                r.Rolls = rolls;
+                r.RollsHeld = Checks.HoldsOnRolls(game, report.Level, check, report.Seed, rolls);
+            }
+        }
+
         // The same report for a ready-made level: one try, no loop. `seed`
         // rolls its random amounts, like the game started with that seed.
         public static GenerationReport CheckLevel(GameDefinition game, Level level, ulong seed = 0)
