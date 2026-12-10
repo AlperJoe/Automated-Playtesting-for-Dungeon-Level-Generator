@@ -70,9 +70,10 @@ namespace Playtester.Editor
         }
 
         // The Scout, then the game's active personas in order. The persona at
-        // the top of the game's first spectrum (MiniDungeons: the killer) is
-        // the player at `fightPoint` on that spectrum.
-        public static List<Member> Members(GameDefinition game, int fightPoint = 100)
+        // the top of each spectrum (MiniDungeons: the killer for fight, the
+        // hunter for treasure) is the player at that spectrum's point, from
+        // `points` by the spectrum's id; a spectrum not in it stands at 100.
+        public static List<Member> Members(GameDefinition game, IReadOnlyDictionary<string, int> points = null)
         {
             var members = new List<Member>
             {
@@ -83,11 +84,15 @@ namespace Playtester.Editor
                     Tip = "Albert the Scout. Tries every way, and takes the one that leaves the most HP.",
                 },
             };
-            Spectrum scale = game.Spectra != null && game.Spectra.Count > 0 ? game.Spectra[0] : null;
-            string top = scale != null && scale.Points.Count > 1 ? scale.Points[scale.Points.Count - 1].Persona : null;
             foreach (Persona p in game.ActivePersonas())
             {
-                Member onScale = p.Id == top ? ScaleMember(game, scale, fightPoint) : null;
+                Spectrum scale = null;
+                if (game.Spectra != null)
+                    foreach (Spectrum s in game.Spectra)
+                        if (s.Points.Count > 1 && s.Points[s.Points.Count - 1].Persona == p.Id) { scale = s; break; }
+                int point = 100;
+                if (scale != null && points != null && points.TryGetValue(scale.Id, out int at)) point = at;
+                Member onScale = scale != null ? ScaleMember(game, scale, point) : null;
                 if (onScale != null)
                 {
                     members.Add(onScale);
@@ -233,7 +238,7 @@ namespace Playtester.Editor
         {
             ToolState state = window.State;
             report.Clear();
-            List<Member> members = Members(state.Game, state.FightPoint);
+            List<Member> members = Members(state.Game, state.ScalePoints);
             int index = Mathf.Clamp(state.Member, 0, members.Count - 1);
             Member who = members[index];
             bool ready = state.HasLevel && (state.Roguelite || state.Report.Passed);
@@ -369,7 +374,7 @@ namespace Playtester.Editor
                 if (level != null && main >= 0 && level.StartStats.Count > main) o.CameIn = level.StartStats[main];
                 return o;
             }
-            Playtrace t = who.Scale != null ? state.ScaleGame() : state.AgentGameOf(who.Persona.Id);
+            Playtrace t = who.Scale != null ? state.ScaleGame(who.Scale.Id) : state.AgentGameOf(who.Persona.Id);
             if (t == null) return o;
             o.Known = true;
             o.Alive = t.Result == PlayResult.Won;
@@ -512,7 +517,8 @@ namespace Playtester.Editor
             head.Add(info);
             block.Add(head);
 
-            block.Add(new ScaleTrack(who.Point, who.Scale.Points, point => window.SetFightPoint(point)));
+            string scaleId = who.Scale.Id;
+            block.Add(new ScaleTrack(who.Point, who.Scale.Points, point => window.SetScalePoint(scaleId, point)));
 
             var names = Widgets.Row("vg-scale__names");
             foreach (SpectrumPoint p in who.Scale.Points)
@@ -523,7 +529,7 @@ namespace Playtester.Editor
                 var name = Theme.Text(ShortName(reference), "vg-stencil-bold", "vg-scale__name");
                 if (at == who.Point) name.AddToClassList("vg-scale__name--on");
                 name.tooltip = Called(reference) + ", at " + at + ". " + reference.Description;
-                name.RegisterCallback<ClickEvent>(e => window.SetFightPoint(at));
+                name.RegisterCallback<ClickEvent>(e => window.SetScalePoint(scaleId, at));
                 names.Add(name);
             }
             block.Add(names);
@@ -599,7 +605,7 @@ namespace Playtester.Editor
             if (hasWay)
             {
                 string hover = who.Persona == null ? ToolState.ScoutPath
-                             : who.Scale != null ? ToolState.ScalePath
+                             : who.Scale != null ? ToolState.ScalePathPrefix + who.Scale.Id
                              : ToolState.AgentPathPrefix + who.Persona.Id;
                 stepsBox.tooltip = "Point here to see the way on the map.";
                 stepsBox.AddToClassList("vg-number--hover");

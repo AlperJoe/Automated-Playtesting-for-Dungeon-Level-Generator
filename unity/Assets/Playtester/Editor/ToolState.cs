@@ -20,8 +20,9 @@
 //
 // The fight scale: the killer's report on the Vanguard tab can show any
 // player on the game's first spectrum (MiniDungeons: from the coward at 0 to
-// the killer at 100). The player at FightPoint plays the level the same way
-// (ScaleGame).
+// the killer at 100). Every spectrum works the same way: the treasure scale is
+// on the hunter's report. The player at a scale's point plays the level the
+// same way as the agents (ScaleGame).
 
 using System;
 using System.Collections.Generic;
@@ -135,8 +136,7 @@ namespace Playtester.Editor
             Measured.Clear();
             agentGames.Clear();
             agentsLevel = null;
-            scaleGame = null;
-            scaleLevel = null;
+            scaleGames.Clear();
             scoutGame = null;
             scoutGameOf = null;
         }
@@ -184,43 +184,69 @@ namespace Playtester.Editor
             return null;
         }
 
-        // ── The fight scale ─────────────────────────────────────────────────
+        // ── The scales ──────────────────────────────────────────────────────
 
-        // Where the Vanguard tab's fight scale stands, from 0 to 100. The
-        // killer's report shows the player at this point; at 100 that is the
-        // killer himself.
-        public int FightPoint = 100;
+        // Where each scale on the Vanguard tab stands, from 0 to 100, by the
+        // spectrum's id. A scale that is not here stands at 100, so the report
+        // shows the reference player at the top (the killer, the hunter).
+        public readonly Dictionary<string, int> ScalePoints = new Dictionary<string, int>();
 
-        // HoverCheck for the way of the player on the fight scale.
-        public const string ScalePath = "@scale";
+        public int PointOf(string spectrumId) => ScalePoints.TryGetValue(spectrumId, out int p) ? p : 100;
 
-        // The game's first spectrum (MiniDungeons: fight), or null.
-        public Spectrum FightScale => Game.Spectra != null && Game.Spectra.Count > 0 ? Game.Spectra[0] : null;
-
-        Level scaleLevel;
-        ulong scaleSeed;
-        int scaleMode = -1, scalePoint = -1;
-        Playtrace scaleGame;
-
-        // The game of the player at FightPoint on the level on the map, with
-        // the damage counted like ScoutMode. Played when first asked for and
-        // kept until the level, ScoutMode or the point changes. Null when
-        // there is no level or the game has no spectrum.
-        public Playtrace ScaleGame()
+        // The points as text for the saved view state: "fight=75;treasure=100".
+        public string ScalePointsText()
         {
-            Spectrum scale = FightScale;
+            var parts = new List<string>();
+            foreach (var kv in ScalePoints) parts.Add(kv.Key + "=" + kv.Value);
+            return string.Join(";", parts);
+        }
+
+        public void ReadScalePoints(string text)
+        {
+            ScalePoints.Clear();
+            if (string.IsNullOrEmpty(text)) return;
+            foreach (string part in text.Split(';'))
+            {
+                string[] kv = part.Split('=');
+                if (kv.Length == 2 && int.TryParse(kv[1], out int p)) ScalePoints[kv[0]] = p;
+            }
+        }
+
+        // HoverCheck for the way of the player on a scale: this, then the
+        // spectrum's id.
+        public const string ScalePathPrefix = "@scale:";
+
+        class ScaleCache
+        {
+            public Level Level;
+            public ulong Seed;
+            public int Mode = -1, Point = -1;
+            public Playtrace Game;
+        }
+
+        readonly Dictionary<string, ScaleCache> scaleGames = new Dictionary<string, ScaleCache>();
+
+        // The game of the player at the scale's point on the level on the
+        // map, with the damage counted like ScoutMode. Played when first
+        // asked for and kept until the level, ScoutMode or the point changes.
+        // Null when there is no level or no such spectrum.
+        public Playtrace ScaleGame(string spectrumId)
+        {
+            Spectrum scale = Game.FindSpectrum(spectrumId);
             if (Report.Level.Empty || scale == null) return null;
-            if (scaleGame != null && scaleLevel == Report.Level && scaleSeed == Report.Seed && scaleMode == ScoutMode &&
-                scalePoint == FightPoint)
-                return scaleGame;
-            Persona p = scale.At(Game, FightPoint);
+            int point = PointOf(spectrumId);
+            if (scaleGames.TryGetValue(spectrumId, out ScaleCache c) && c.Game != null && c.Level == Report.Level &&
+                c.Seed == Report.Seed && c.Mode == ScoutMode && c.Point == point)
+                return c.Game;
+            Persona p = scale.At(Game, point);
             if (p == null) return null;
-            scaleGame = Agents.Play(Game, Report.Level, Report.Seed, p, 1000, ScoutRandomMode);
-            scaleLevel = Report.Level;
-            scaleSeed = Report.Seed;
-            scaleMode = ScoutMode;
-            scalePoint = FightPoint;
-            return scaleGame;
+            c = new ScaleCache
+            {
+                Game = Agents.Play(Game, Report.Level, Report.Seed, p, 1000, ScoutRandomMode),
+                Level = Report.Level, Seed = Report.Seed, Mode = ScoutMode, Point = point,
+            };
+            scaleGames[spectrumId] = c;
+            return c.Game;
         }
 
         // The Scout's walk on the level on the map: in One Level the level, in

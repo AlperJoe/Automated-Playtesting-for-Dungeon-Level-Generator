@@ -72,7 +72,7 @@ namespace Playtester.Editor
         {
             public long seed;
             public int tab, page, openCategory, mode, runLevel, scoutMode, member, gameIndex;
-            public int fightPoint = 100;
+            public string scalePoints = "";
             public List<string> openObjects = new List<string>();
             public string designerValues = "";
             public bool onStartScreen;
@@ -95,7 +95,7 @@ namespace Playtester.Editor
         [SerializeField] int runLevel;
         [SerializeField] int scoutMode;
         [SerializeField] int member;
-        [SerializeField] int fightPoint = 100;
+        [SerializeField] string scalePoints = "";
         [SerializeField] int gameIndex;
         [SerializeField] bool shrunkForPlay;
         [SerializeField] bool onStartScreen = true;
@@ -177,11 +177,11 @@ namespace Playtester.Editor
                 RunLevel = runLevel,
                 ScoutMode = scoutMode,
                 Member = member,
-                FightPoint = fightPoint,
                 Tab = (LeftTab)tab,
                 Page = (ToolPage)page,
                 OpenCategory = openCategory,
             };
+            State.ReadScalePoints(scalePoints);
             if (openObjects.Count > 0) State.Open.Add(openObjects[0]);   // one open row at a time
             // The designer's values from before the reload; each game takes only its own.
             foreach (GameDefinition g in State.Games) ValueSet.Apply(g, designerValues);
@@ -363,7 +363,7 @@ namespace Playtester.Editor
             return new ViewState
             {
                 seed = seed, tab = tab, page = page, openCategory = openCategory, mode = mode, runLevel = runLevel,
-                scoutMode = scoutMode, member = member, fightPoint = fightPoint, gameIndex = gameIndex,
+                scoutMode = scoutMode, member = member, scalePoints = scalePoints, gameIndex = gameIndex,
                 openObjects = new List<string>(openObjects), designerValues = designerValues, onStartScreen = onStartScreen,
             };
         }
@@ -379,7 +379,7 @@ namespace Playtester.Editor
             runLevel = v.runLevel;
             scoutMode = v.scoutMode;
             member = v.member;
-            fightPoint = v.fightPoint;
+            scalePoints = v.scalePoints ?? "";
             gameIndex = v.gameIndex;
             openObjects = v.openObjects ?? new List<string>();
             designerValues = v.designerValues ?? "";
@@ -407,7 +407,7 @@ namespace Playtester.Editor
             runLevel = State.RunLevel;
             scoutMode = State.ScoutMode;
             member = State.Member;
-            fightPoint = State.FightPoint;
+            scalePoints = State.ScalePointsText();
             gameIndex = State.GameIndex;
         }
 
@@ -697,13 +697,14 @@ namespace Playtester.Editor
             QueueRefresh();
         }
 
-        // The fight scale on the Vanguard tab: the player at this point (0 to
-        // 100) plays the level on the map, and the killer's report is about it.
-        public void SetFightPoint(int point)
+        // A scale on the Vanguard tab: the player at this point (0 to 100)
+        // plays the level on the map, and the report of the player at the
+        // top of the scale (the killer, the hunter) is about it.
+        public void SetScalePoint(string spectrumId, int point)
         {
             point = Mathf.Clamp(point, 0, 100);
-            if (State == null || State.FightPoint == point) return;
-            State.FightPoint = point;
+            if (State == null || State.PointOf(spectrumId) == point) return;
+            State.ScalePoints[spectrumId] = point;
             State.HoverCheck = "";
             SaveViewState();
             QueueRefresh();
@@ -716,7 +717,7 @@ namespace Playtester.Editor
         public void WatchMember(int index)
         {
             if (EditorApplication.isPlaying || State == null || !State.HasLevel) return;
-            List<ScoutPanel.Member> members = ScoutPanel.Members(State.Game, State.FightPoint);
+            List<ScoutPanel.Member> members = ScoutPanel.Members(State.Game, State.ScalePoints);
             if (index < 0 || index >= members.Count) return;
             ScoutPanel.Member who = members[index];
             IPilot pilot;
@@ -911,9 +912,9 @@ namespace Playtester.Editor
                 }
             }
             // The way of the player on the fight scale.
-            if (State.HoverCheck == ToolState.ScalePath)
+            if (State.HoverCheck.StartsWith(ToolState.ScalePathPrefix, System.StringComparison.Ordinal))
             {
-                Playtrace t = State.ScaleGame();
+                Playtrace t = State.ScaleGame(State.HoverCheck.Substring(ToolState.ScalePathPrefix.Length));
                 if (t != null) marks.Path = t.Path;
             }
             map.Show(State.Game, State.Report.Level, marks, null);
