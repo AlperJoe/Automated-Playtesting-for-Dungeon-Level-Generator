@@ -86,6 +86,7 @@ namespace Playtester.Tests
             foreach (Spectrum s in game.Spectra)
                 Check(s.LowColor != 0 && s.HighColor != 0 && s.LowColor != s.HighColor, s.Id + ": its two ends have their own colours");
             Check(game.Clone().FindSpectrum("treasure").HighColor == treasure.HighColor, "a copy keeps the colours");
+            Check(treasure.LowColor == game.FindSpectrum("fight").LowColor, "the runner's end has the coward's colour");
 
             // The bend: the handle's references stay where they are, the bend
             // never goes down, and a straight scale is its own handle.
