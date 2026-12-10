@@ -4,12 +4,13 @@
 // its first name, the almanac.
 //
 // At the top, a claim and the vanguard: Albert the Scout and the agents, the
-// coward among them, with their portraits. Then seven stages. Each stage says what it had to build (its
+// coward among them, with their portraits. Then nine stages. Each stage says what it had to build (its
 // motivation) and lists its decisions, each with a Decision and a Why. The
 // first stage shows the game's rules with the game's pictures, and the third
 // shows where each agent stands on its axis, with its portrait at that place.
 // The sixth starts with the fight scale and its three reference players, and
-// the seventh with how the designer asks for a level. Future work comes
+// the seventh with how the designer asks for a level. The eighth and ninth
+// have charts of the scales, made from the measurements. Future work comes
 // before the sources.
 //
 // The words are the same as on the almanac page in the repository
@@ -82,7 +83,7 @@ namespace Playtester.Editor
                         "I want to turn the motivations into spectra, with opposite players at the two ends. On the generated levels, two weights change the play on their own, the fight weight and the treasure weight. The step weight and the death weight change almost nothing on their own, because a player who wants nothing else already takes the shortest way. They change how much a player pays for what it wants. Each axis can later become a designer parameter, tested by its two ends."),
                     new Decision("3.2",
                         "Start with three personas from Holmgård et al. (2014): the shortcut runner, the monster killer and the treasure hunter. The neutral player is their Exit persona, which loses 0.01 for each step and gets 0.5 for the exit.",
-                        "These are the motivations I see in MiniDungeons, and the weights come from published work. The coward, the other end of the fight axis, joined later as the 0 end of the fight scale (stage 06). The killer moved to the other end of that scale, and its weight changed from 1 to 0.75 a kill."),
+                        "These are the motivations I see in MiniDungeons, and the weights come from published work. The coward, the other end of the fight axis, joined later as the 0 end of the fight scale (stage 06). The killer moved to the other end of that scale, and its weight changed from 1 to 0.75 a kill. The runner and the hunter later became the two ends of the treasure scale (stage 08). The runner then lost 0.03 a step and expected 11 damage, and the hunter got 0.75 a treasure."),
                     new Decision("3.3", "Each agent cares only about its own axis and about staying alive. Everything else costs it nothing.",
                         "Each agent then tests one thing about a level. If the runner also avoided fights, its result would mix speed and fights, and I could not tell which one caused it. A player who cares about two things is a mix of weights."),
                 },
@@ -192,6 +193,7 @@ namespace Playtester.Editor
                         "The killer and the coward play every new level. The level passes when the killer finds that many extra fights and reaches the exit, and the coward reaches the exit with at least 30 of 40 HP.",
                         "The two ends of the scale test the two sides of the idea. The level offers fights to a player who wants them, and it lets a player who fears monsters get through. Both games together take about 15 ms per level. The setting always uses these two ends. The fight scale on the Vanguard tab (6.7) only shows how a player at another point plays the level.\n\n" +
                         "The coward's limit is there so that a level made for fights still lets a coward through. It keeps 30 of its 40 HP, three quarters. With 20, the limit removed only 9 of the 300 levels. With 30 it removes 66. The coward's HP at the exit falls with the fights the hero must fight, from 40.0 on average with none to 31.0 with three and 25.7 with four. So the limit mostly removes levels that force fights. The designer can change the number. It sits small on the rule, and the rule uses 30 when the designer leaves it.\n\n" +
+                        "[chart-coward]\n\n" +
                         "Liapis et al. (2015) also let personas judge generated MiniDungeons levels. There, one persona at a time pushes the levels towards its highest score, such as the most kills. Here the designer sets the target, and two opposite players test each level together.\n\n" +
                         "I rejected two other settings. How much the player must fight needs no agent, so the agents would add nothing. Different games for different players needs a threshold for how different, and it is harder for a designer to picture."),
                     new Decision("7.3",
@@ -200,6 +202,47 @@ namespace Playtester.Editor
                     new Decision("7.4",
                         "The agents play last. In the search, they play only on a level that keeps every other rule, and the coward plays only when the killer passed. On the level the tool shows, both always play.",
                         "Playing costs more than the other rules. Over 100 searches with the rule at 3 to 5, a search took 3.3 tries and 125 ms on average, against 1 try and 26 ms with the rule off. A level that already broke a rule is thrown away, so its games would say nothing. The designer still sees both games on the level that is shown."),
+                },
+            },
+            new Stage
+            {
+                Number = "08", Title = "FROM RUNNER TO HUNTER",
+                Motivation = "Turn the treasure axis into a second scale with the same shape, so that any player from a runner to a hunter can play a level.",
+                Decisions = new[]
+                {
+                    new Decision("8.1",
+                        "The treasure scale runs from the runner (0) through the regular player (50) to the hunter (100). It is built like the fight scale.",
+                        "Fight and treasure are the only two weights that change the play on their own (3.1). Hurry alone changes little, because the regular player already takes the shortest way (6.5). So hurry becomes the low end of the treasure scale. The scale runs from a player who goes out of its way for nothing to one who goes out of its way for every treasure."),
+                    new Decision("8.2",
+                        "The runner loses 0.03 a step and expects 11 damage. Its other weights are the regular player's.",
+                        "Hurry stops changing anything at -0.03 a step, because -0.03 to -0.3 gave the same games. At -0.03 the runner skips the potion detours the regular player takes. Valuing HP left at 0 gave exactly the same games, so healing is not a separate want.\n\n" +
+                        "Expecting less damage makes the runner cut through monsters it expects to survive. Expecting 11 and expecting 9 gave the same games, so the runner stops at 11. A runner is a player who saves steps, so taking a hit to save them belongs to the same want. The boldness also belongs to the fight axis, and the researchers' panel can separate the two later.\n\n" +
+                        "[runner]"),
+                    new Decision("8.3",
+                        "The hunter gets 0.75 a treasure.",
+                        "0.75, 1, 2 and 4 a treasure gave the same games. So the end stops at 0.75, by the same rule that stopped the killer at 0.75 a kill (6.3)."),
+                    new Decision("8.4",
+                        "On the Vanguard tab, the hunter's report has the treasure scale, as the killer's report has the fight scale. Each scale keeps its own point.",
+                        "The reasons are the same as for the fight scale (6.7). The runner stays a member of its own, and it is also the 0 end of the treasure scale."),
+                },
+            },
+            new Stage
+            {
+                Number = "09", Title = "A HANDLE THAT MOVES EVENLY",
+                Motivation = "Make every move of a scale's handle change the play, so the designer sees that it has an effect.",
+                Decisions = new[]
+                {
+                    new Decision("9.1",
+                        "Each scale's handle is bent. Each step of 5 of the handle gets the point where the play has made the same share of its change in that half. Below 50 the change is read from what that half is about, the HP at the exit on the fight scale and the steps on the treasure scale. Above 50 it is read from the extra fights and the treasures. The reference players stay at 0, 50 and 100.",
+                        "With a straight mix, the fight scale had made 84% of its change in extra fights by 70, and the treasure scale 97% of its change in treasure. The last 30 points of the handle changed almost nothing. With the bend, the extra fights grow by about 0.5 for each step of 5 of the handle, and the treasures by about 0.6 from 70 on. The dashed lines are the straight mix, and the red lines the bent handle, both on the 300 levels.\n\n" +
+                        "[chart-fight]\n\n" +
+                        "[chart-treasure]\n\n" +
+                        "Le Pelletier de Woillemont et al. (2022) give their agent the target value of a measured behaviour instead of its weights, so that each control matches one measure. The bend does the same with the weights kept: the designer moves a handle in steps of play, and the tool finds the weights."),
+                    new Decision("9.2",
+                        "The bend is measured on the 300 levels. The point for each step is first placed between two whole points, then found by halving that gap six times, playing the levels each time.",
+                        "The change can jump inside one point, because many levels change their way at the same weight. On the treasure scale the treasure went from 1.15 at 51 to 2.36 at 52. A straight line between whole points missed these jumps.\n\n" +
+                        "Some jumps cannot be split at all. A treasure becomes worth a detour of 2 more steps about every 1.33 points above 50, and the expected damage moves only in whole steps (4.3), at 8.3, 25 and 41.7 on the runner's half. So a few steps of the handle change more than others, and on the runner's half some steps change nothing. That half moves only 1.3 steps in all.\n\n" +
+                        "The bend fits the generator's average level, so on one level the change can come a little earlier or later. A new generator must be measured again (Playtester.Tests --scales)."),
                 },
             },
         };
@@ -214,6 +257,8 @@ namespace Playtester.Editor
               "https://arxiv.org/pdf/1802.06881" },
             { "Zhao, Borovikov, de Mesentier Silva, Beirami et al. (2020). Winning Is Not Everything: Enhancing Game Development with Intelligent Agents.",
               "https://arxiv.org/pdf/1903.10545" },
+            { "Le Pelletier de Woillemont, Labory and Corruble (2022). Automated Play-Testing through RL Based Human-Like Play-Styles Generation.",
+              "https://arxiv.org/pdf/2211.17188" },
         };
 
         // ── The button ──────────────────────────────────────────────────────
@@ -382,6 +427,21 @@ namespace Playtester.Editor
                     new[] { "HP at the exit", "34.6", "29.4", "15.4", "11.3", "9.3", "8.2" },
                     new[] { "Deaths (of 300)", "0", "0", "2", "2", "7", "8" },
                 });
+            if (text == "[runner]")
+                return Table(new[] { "", "REGULAR", "HURRY ONLY", "CHOSEN" }, new[]
+                {
+                    new[] { "Steps per game", "22.1", "21.7", "20.9" },
+                    new[] { "Potions per game", "1.27", "1.13", "1.04" },
+                    new[] { "HP at the exit", "29.4", "27.6", "26.6" },
+                    new[] { "Extra fights per game", "0.08", "0.14", "0.17" },
+                    new[] { "Deaths (of 300)", "0", "0", "1" },
+                    new[] { "Same way as the regular player (of 300)", "300", "255", "224" },
+                });
+            if (text.StartsWith("[chart-", System.StringComparison.Ordinal))
+            {
+                string name = "chart-" + text.Substring(7, text.Length - 8) + (text == "[chart-coward]" ? "-limit" : text == "[chart-fight]" || text == "[chart-treasure]" ? "-scale" : "");
+                return Theme.Picture(name, 760, text == "[chart-coward]" ? 274 : 289, "vg-alm__chart");
+            }
             if (text == "[targets]")
                 return Table(new[] { "RANGE OF EXTRA FIGHTS", "LEVELS THAT PASS (OF 300)", "FOUND IN 50 TRIES" }, new[]
                 {
@@ -514,9 +574,9 @@ namespace Playtester.Editor
                            Stop.Faces("The coward", "-0.1 a fight", "agent-coward"), Stop.Dot("Neutral", "0"),
                            Stop.Faces("Bruno, the killer", "+0.75 a kill", "agent-killer")));
             block.Add(Axis("TREASURE", "How much treasure can be reached?", "POINTS FOR EACH TREASURE",
-                           Stop.Dot("Neutral", "0"), null, Stop.Faces("Greta, the hunter", "+1 a treasure", "agent-hunter")));
+                           Stop.Dot("Neutral", "0"), null, Stop.Faces("Greta, the hunter", "+0.75 a treasure", "agent-hunter")));
             block.Add(Axis("HURRY", "How fast can the exit be reached?", "POINTS FOR EACH STEP",
-                           Stop.Dot("Neutral", "-0.01 a step"), null, Stop.Faces("Rosa, the runner", "-0.02 a step", "agent-runner")));
+                           Stop.Dot("Neutral", "-0.01 a step"), null, Stop.Faces("Rosa, the runner", "-0.03 a step", "agent-runner")));
             block.Add(Axis("CARE", "Can it be done alive?", "POINTS FOR DYING AND FOR HP LEFT",
                            Stop.Dot("Reckless", "dying costs 0"), null,
                            Stop.Faces("Careful, all three", "dying costs 10, +0.003 a HP", "agent-runner", "agent-killer", "agent-hunter")));
