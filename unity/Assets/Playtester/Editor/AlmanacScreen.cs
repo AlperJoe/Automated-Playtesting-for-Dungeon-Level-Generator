@@ -4,7 +4,7 @@
 // its first name, the almanac.
 //
 // At the top, a claim and the vanguard: Albert the Scout and the agents, the
-// coward among them, with their portraits. Then nine stages. Each stage says what it had to build (its
+// coward among them, with their portraits. Then ten stages. Each stage says what it had to build (its
 // motivation) and lists its decisions, each with a Decision and a Why. The
 // first stage shows the game's rules with the game's pictures, and the third
 // shows where each agent stands on its axis, with its portrait at that place.
@@ -245,6 +245,32 @@ namespace Playtester.Editor
                         "The bend fits the generator's average level, so on one level the change can come a little earlier or later. A new generator must be measured again (Playtester.Tests --scales)."),
                 },
             },
+            new Stage
+            {
+                Number = "10", Title = "A RULE FOR EACH SCALE",
+                Motivation = "Give the treasure scale a designer setting like the fight rule, and build the rules so that the next one needs no new code.",
+                Decisions = new[]
+                {
+                    new Decision("10.1",
+                        "A rule that plays agents names its measures in the game definition. The fight rule names the extra fights for the killer and the HP left for the coward. A new rule is a new entry in the definition.",
+                        "A game is data and a level generator. The agents, the scales and the rules read the same named measures, so the tool's code knows nothing about MiniDungeons. The same code already runs a second definition that is not MiniDungeons, in the tests. Before this, the fight rule's two measures were written in the code, so every new rule would have needed new code."),
+                    new Decision("10.2",
+                        "The designer sets how many extra steps the hunter walks for treasure, as a range, for example 30 to 60. An extra step is a step beyond the shortest way to the exit. The hunter must also reach the exit.",
+                        "The hunter takes all 7 treasures in 267 of the 300 levels, so a range of treasures would pass almost every level. The extra steps spread from 10 to 98, and half of the levels give 34 to 60. The extra fights for treasure spread too, but they would measure the fight axis a second time, and each scale should test its own want (3.3).\n\n" +
+                        "[chart-treasure-measures]\n\n" +
+                        "It comes from a designer idea of its own, a level where treasure lures a hunter far from the shortest way."),
+                    new Decision("10.3",
+                        "The runner's way passes at most one treasure. Like the coward's HP, this is a quiet setting that the rule uses when the designer leaves it.",
+                        "The runner walks the shortest way in 273 of 300 levels and reaches the exit in 299, so \"the runner gets through\" would say almost nothing. Few treasures on its way say that treasure is a choice. A player who does not go for it gets little. 206 of the 300 levels keep this."),
+                    new Decision("10.4",
+                        "The highest number of extra steps starts at 25, and the lowest number goes up to 80. With nothing changed the range is 30 to 60.",
+                        "The limits are measured like the other rules. A number is offered when 50 tries find a level at least 70% of the time. A highest number of 20 finds one in 28% of searches and 25 in 74%. A lowest number of 80 finds one in 85% and 85 in 69%.\n\n" +
+                        "Over 100 searches, a search took 2.5 tries and 92 ms with the treasure rule, 3.3 tries and 126 ms with the fight rule, and 7.4 tries and 311 ms with both. All searches found a level. With both rules, the treasure rule waits while the fight rule fails (7.4)."),
+                    new Decision("10.5",
+                        "Vanguard works for turn-based grid games whose objects change the hero's stats when the hero steps on them.",
+                        "The agent plans over objects by their category on a grid with four directions, and the game's rules act when the hero steps on a tile. A game outside this family needs a new planner. Its rules and measures would still be data."),
+                },
+            },
         };
 
         static readonly string[,] Sources =
@@ -440,7 +466,7 @@ namespace Playtester.Editor
             if (text.StartsWith("[chart-", System.StringComparison.Ordinal))
             {
                 string name = "chart-" + text.Substring(7, text.Length - 8) + (text == "[chart-coward]" ? "-limit" : text == "[chart-fight]" || text == "[chart-treasure]" ? "-scale" : "");
-                return Theme.Picture(name, 760, text == "[chart-coward]" ? 274 : 289, "vg-alm__chart");
+                return Theme.Picture(name, 760, text == "[chart-coward]" || text == "[chart-treasure-measures]" ? 274 : 289, "vg-alm__chart");
             }
             if (text == "[targets]")
                 return Table(new[] { "RANGE OF EXTRA FIGHTS", "LEVELS THAT PASS (OF 300)", "FOUND IN 50 TRIES" }, new[]
