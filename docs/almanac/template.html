@@ -280,6 +280,7 @@ table.small .no { color: var(--ink-soft); }
       <a href="#stage-7">7 The setting</a>
       <a href="#stage-8">8 Runner to hunter</a>
       <a href="#stage-9">9 Even handle</a>
+      <a href="#stage-10">10 A rule for each scale</a>
       <a href="#future">Future work</a>
     </nav>
   </div>
@@ -289,7 +290,7 @@ table.small .no { color: var(--ink-soft); }
 
   <section class="block" id="how">
     <p class="label block__kicker">How to read</p>
-    <h2 class="block__title">Nine stages, each with its decisions</h2>
+    <h2 class="block__title">Ten stages, each with its decisions</h2>
     <div class="prose">
       <p>The tool was built in stages. Each stage says what it had to build, and then the decisions made for it. The numbers in the reasons come from 300 levels made by the generator, where each persona plays each level once.</p>
     </div>
@@ -839,6 +840,65 @@ table.small .no { color: var(--ink-soft); }
         <p>The change can jump inside one point, because many levels change their way at the same weight. On the treasure scale the treasure went from 1.15 at 51 to 2.36 at 52. A straight line between whole points missed these jumps.</p>
         <p>Some jumps cannot be split at all. A treasure becomes worth a detour of 2 more steps about every 1.33 points above 50, and the expected damage moves only in whole steps (4.3), at 8.3, 25 and 41.7 on the runner’s half. So a few steps of the handle change more than others, and on the runner’s half some steps change nothing. That half moves only 1.3 steps in all.</p>
         <p>The bend fits the generator’s average level, so on one level the change can come a little earlier or later. A new generator must be measured again (Playtester.Tests −-scales).</p>
+      </div>
+    </article>
+  </section>
+
+  <!-- ── Stage 10 ─────────────────────────────────────────── -->
+  <section class="stage" id="stage-10">
+    <header class="stage__head">
+      <div class="stage__num"><small>Stage</small>10</div>
+      <div>
+        <h2 class="stage__title">A rule for each scale</h2>
+        <div class="stage__why"><span class="label">Motivation</span><p>Give the treasure scale a designer setting like the fight rule, and build the rules so that the next one needs no new code.</p></div>
+      </div>
+    </header>
+    <article class="dec" id="d10-1">
+      <div class="dec__id">10.1</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">A rule that plays agents names its measures in the game definition. The fight rule names the extra fights for the killer and the HP left for the coward. A new rule is a new entry in the definition.</p>
+        <span class="label why">Why</span>
+        <p>A game is data and a level generator. The agents, the scales and the rules read the same named measures, so the tool’s code knows nothing about MiniDungeons. The same code already runs a second definition that is not MiniDungeons, in the tests. Before this, the fight rule’s two measures were written in the code, so every new rule would have needed new code.</p>
+      </div>
+    </article>
+    <article class="dec" id="d10-2">
+      <div class="dec__id">10.2</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">The designer sets how many extra steps the hunter walks for treasure, as a range, for example 30 to 60. An extra step is a step beyond the shortest way to the exit. The hunter must also reach the exit.</p>
+        <span class="label why">Why</span>
+        <p>The hunter takes all 7 treasures in 267 of the 300 levels, so a range of treasures would pass almost every level. The extra steps spread from 10 to 98, and half of the levels give 34 to 60. The extra fights for treasure spread too, but they would measure the fight axis a second time, and each scale should test its own want (3.3).</p>
+        <figure class="chart"><img src="data:image/png;base64,{{CHART_CHART_TREASURE_MEASURES}}" alt="Three measures of the hunter on 300 levels: treasures taken, extra steps for treasure and extra fights for treasure." width="1500" height="540"></figure>
+        <p>It comes from a designer idea of its own, a level where treasure lures a hunter far from the shortest way.</p>
+      </div>
+    </article>
+    <article class="dec" id="d10-3">
+      <div class="dec__id">10.3</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">The runner’s way passes at most one treasure. Like the coward’s HP, this is a quiet setting that the rule uses when the designer leaves it.</p>
+        <span class="label why">Why</span>
+        <p>The runner walks the shortest way in 273 of 300 levels and reaches the exit in 299, so "the runner gets through" would say almost nothing. Few treasures on its way say that treasure is a choice. A player who does not go for it gets little. 206 of the 300 levels keep this.</p>
+      </div>
+    </article>
+    <article class="dec" id="d10-4">
+      <div class="dec__id">10.4</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">The highest number of extra steps starts at 25, and the lowest number goes up to 80. With nothing changed the range is 30 to 60.</p>
+        <span class="label why">Why</span>
+        <p>The limits are measured like the other rules. A number is offered when 50 tries find a level at least 70% of the time. A highest number of 20 finds one in 28% of searches and 25 in 74%. A lowest number of 80 finds one in 85% and 85 in 69%.</p>
+        <p>Over 100 searches, a search took 2.5 tries and 92 ms with the treasure rule, 3.3 tries and 126 ms with the fight rule, and 7.4 tries and 311 ms with both. All searches found a level. With both rules, the treasure rule waits while the fight rule fails (7.4).</p>
+      </div>
+    </article>
+    <article class="dec" id="d10-5">
+      <div class="dec__id">10.5</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">Vanguard works for turn-based grid games whose objects change the hero’s stats when the hero steps on them.</p>
+        <span class="label why">Why</span>
+        <p>The agent plans over objects by their category on a grid with four directions, and the game’s rules act when the hero steps on a tile. A game outside this family needs a new planner. Its rules and measures would still be data.</p>
       </div>
     </article>
   </section>
