@@ -1234,6 +1234,24 @@ namespace Playtester.Tests
                 return 0;
             }
 
+            // --evaluate [searches] [file] evaluates the designer's agent rules
+            // instead of running the tests (Evaluation.cs).
+            int evaluate = Array.IndexOf(args, "--evaluate");
+            if (evaluate >= 0)
+            {
+                string[] rest = args.Skip(evaluate + 1).ToArray();
+                root = FindRoot(args.Take(evaluate).ToArray());
+                SetupBridgeSearch();
+                if (!GeneratorSource.BridgeAvailable(out string missing))
+                {
+                    Console.WriteLine(missing);
+                    return 1;
+                }
+                Evaluation.Run(ScriptDir, rest.Length > 0 && int.TryParse(rest[0], out int n) ? n : 100,
+                               rest.Length > 1 ? rest[1] : "");
+                return 0;
+            }
+
             // --scales [levels] measures the bend of each scale instead of
             // running the tests (ScaleCalibration.cs).
             int scales = Array.IndexOf(args, "--scales");

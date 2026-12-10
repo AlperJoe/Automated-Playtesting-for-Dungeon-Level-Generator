@@ -4,7 +4,7 @@
 // its first name, the almanac.
 //
 // At the top, a claim and the vanguard: Albert the Scout and the agents, the
-// coward among them, with their portraits. Then ten stages. Each stage says what it had to build (its
+// coward among them, with their portraits. Then eleven stages. Each stage says what it had to build (its
 // motivation) and lists its decisions, each with a Decision and a Why. The
 // first stage shows the game's rules with the game's pictures, and the third
 // shows where each agent stands on its axis, with its portrait at that place.
@@ -271,6 +271,37 @@ namespace Playtester.Editor
                         "The agent plans over objects by their category on a grid with four directions, and the game's rules act when the hero steps on a tile. A game outside this family needs a new planner. Its rules and measures would still be data."),
                 },
             },
+            new Stage
+            {
+                Number = "11", Title = "DOES IT WORK?",
+                Motivation = "Check, on levels the rules have not seen, that the rules deliver levels that play as intended, and find where they do not.",
+                Decisions = new[]
+                {
+                    new Decision("11.1",
+                        "The rules are evaluated on 100 searches for each setting, from new level numbers (200000 + i·97), with the command Playtester.Tests --evaluate.",
+                        "The rules and the scales were measured on the 300 levels from 1000. New numbers show how the rules work on levels they have not seen. Every setting found a level in at least 96 of 100 searches.\n\n" +
+                        "[evalrun]"),
+                    new Decision("11.2",
+                        "The first question is whether the levels change. It is answered without agents, from where the monsters and the treasures lie.",
+                        "A high fight target picks levels where fights are a choice. With 6 to 8, 1.0 monster stands on every way, against 1.7 on the generator's levels, and 4.6 stand 3 or more steps off the way. A low target picks levels where monsters block the way, with 2.9 on every way. The treasure rule picks levels whose treasure lies farther from the way, 4.5 steps with 60 to 80 against 3.5, and fewer treasures lie on the way.\n\n" +
+                        "[chart-eval-levels]\n\n" +
+                        "These counts alone do not pick the same levels as the agents. On the generator's levels, the monsters that are not on every way match the killer's extra fights in only 38 of 100. Picking 3 to 5 by that count would find 22 levels, while the killer finds 3 to 5 extra fights in 45. The hunter's extra steps follow the treasures' distance only loosely (a correlation of 0.55). So the agents see what the counts miss."),
+                    new Decision("11.3",
+                        "The second question is whether players other than the two testers feel the change.",
+                        "On the fight scale, the player at 75 has 1.2, 2.0 and 3.6 extra fights on levels made for 0 to 3, 3 to 5 and 6 to 8, against 2.7 on the generator's levels. Cautious players keep more HP on levels made for many fights, because fewer fights are forced. The player at 25 ends with 28.9 HP on 0 to 3 and 37.5 on 6 to 8.\n\n" +
+                        "On the treasure scale, the player at 75 takes fewer treasures as the detours grow, 4.4, 3.7 and 3.4 against 4.1. Its steps hardly change, because it leaves the far treasures.\n\n" +
+                        "[chart-eval-players]"),
+                    new Decision("11.4",
+                        "The third question is whether a rule's promise holds when the damage is rolled again. Each delivered level is checked again with 10 other rolls.",
+                        "The treasure rule (30 to 60) holds on 9.3 of 10 other rolls on average, and on all 10 in 82 of 100 levels. The fight rule (3 to 5) holds on 6.1 of 10, and on all 10 in only 23. The killer's extra fights depend on the damage it takes, so the fight rule's promise is tied to the level's own roll (7.3). With 6 to 8 it holds on 7.3 of 10, and with 0 to 3 on 3.1.\n\n" +
+                        "[chart-eval-rolls]\n\n" +
+                        "A rule that must hold on most rolls would play several rolls for each level, and the search would take about ten times as long. It is in Future work."),
+                    new Decision("11.5",
+                        "The fourth question is whether a rule leaves the other scale alone.",
+                        "With the fight rule on, the hunter's extra steps stay between 48.7 and 52.0, against 49.8 on the generator's levels. With the treasure rule on, the killer's extra fights stay between 4.9 and 5.4, against 5.4. Each rule changes its own axis and leaves the other one about where it was.\n\n" +
+                        "[chart-eval-apart]"),
+                },
+            },
         };
 
         static readonly string[,] Sources =
@@ -453,6 +484,18 @@ namespace Playtester.Editor
                     new[] { "HP at the exit", "34.6", "29.4", "15.4", "11.3", "9.3", "8.2" },
                     new[] { "Deaths (of 300)", "0", "0", "2", "2", "7", "8" },
                 });
+            if (text == "[evalrun]")
+                return Table(new[] { "SETTING", "FOUND (OF 100)", "TRIES PER SEARCH", "MS PER SEARCH" }, new[]
+                {
+                    new[] { "Generator alone", "100", "1.0", "26" },
+                    new[] { "Fight 0 to 3", "96", "16.7", "556" },
+                    new[] { "Fight 3 to 5", "100", "2.9", "100" },
+                    new[] { "Fight 6 to 8", "100", "2.3", "74" },
+                    new[] { "Treasure 25 to 40", "100", "5.7", "176" },
+                    new[] { "Treasure 30 to 60", "100", "2.5", "81" },
+                    new[] { "Treasure 60 to 80", "100", "5.7", "192" },
+                    new[] { "Both, 3 to 5 and 30 to 60", "100", "6.4", "234" },
+                });
             if (text == "[runner]")
                 return Table(new[] { "", "REGULAR", "HURRY ONLY", "CHOSEN" }, new[]
                 {
@@ -466,7 +509,9 @@ namespace Playtester.Editor
             if (text.StartsWith("[chart-", System.StringComparison.Ordinal))
             {
                 string name = "chart-" + text.Substring(7, text.Length - 8) + (text == "[chart-coward]" ? "-limit" : text == "[chart-fight]" || text == "[chart-treasure]" ? "-scale" : "");
-                return Theme.Picture(name, 760, text == "[chart-coward]" || text == "[chart-treasure-measures]" ? 274 : 289, "vg-alm__chart");
+                int high = text == "[chart-eval-apart]" ? 258
+                         : text == "[chart-coward]" || text == "[chart-treasure-measures]" || text == "[chart-eval-rolls]" ? 274 : 289;
+                return Theme.Picture(name, 760, high, "vg-alm__chart");
             }
             if (text == "[targets]")
                 return Table(new[] { "RANGE OF EXTRA FIGHTS", "LEVELS THAT PASS (OF 300)", "FOUND IN 50 TRIES" }, new[]
@@ -702,6 +747,7 @@ namespace Playtester.Editor
             { "MCTS agents", "Holmgård et al. (2018) play MiniDungeons 2 with Monte Carlo tree search. The planner here is fast enough for the generation loop (7.4), so it stays." },
             { "A whole Roguelite run", "The agents play one level at a time. The tool can also make a run of 10 levels with the HP carried from level to level, and the agents do not play it yet." },
             { "A limit on the chance of death", "Each level is played once (7.3), so the rule cannot say how often an agent would die over many rolls." },
+            { "A rule that holds on most rolls", "The fight rule holds on 6.1 of 10 other damage rolls (11.4). Playing several rolls for each level would make its promise hold more often, and the search about ten times slower." },
             { "Levels with many monsters, reduced", "Low fight targets are rare because every level has 8 monsters (7.1). A generator that starts with more monsters and removes some could reach them." },
             { "The rest of the screens", "Where the advanced panel for researchers lives, the coward's and the regular player's portraits, which are stand-ins, and small polish. These wait until the end of the project." },
         };

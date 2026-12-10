@@ -281,6 +281,7 @@ table.small .no { color: var(--ink-soft); }
       <a href="#stage-8">8 Runner to hunter</a>
       <a href="#stage-9">9 Even handle</a>
       <a href="#stage-10">10 A rule for each scale</a>
+      <a href="#stage-11">11 Does it work?</a>
       <a href="#future">Future work</a>
     </nav>
   </div>
@@ -290,7 +291,7 @@ table.small .no { color: var(--ink-soft); }
 
   <section class="block" id="how">
     <p class="label block__kicker">How to read</p>
-    <h2 class="block__title">Ten stages, each with its decisions</h2>
+    <h2 class="block__title">Eleven stages, each with its decisions</h2>
     <div class="prose">
       <p>The tool was built in stages. Each stage says what it had to build, and then the decisions made for it. The numbers in the reasons come from 300 levels made by the generator, where each persona plays each level once.</p>
     </div>
@@ -903,6 +904,73 @@ table.small .no { color: var(--ink-soft); }
     </article>
   </section>
 
+  <!-- ── Stage 11 ─────────────────────────────────────────── -->
+  <section class="stage" id="stage-11">
+    <header class="stage__head">
+      <div class="stage__num"><small>Stage</small>11</div>
+      <div>
+        <h2 class="stage__title">Does it work?</h2>
+        <div class="stage__why"><span class="label">Motivation</span><p>Check, on levels the rules have not seen, that the rules deliver levels that play as intended, and find where they do not.</p></div>
+      </div>
+    </header>
+    <article class="dec" id="d11-1">
+      <div class="dec__id">11.1</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">The rules are evaluated on 100 searches for each setting, from new level numbers (200000 + i·97), with the command Playtester.Tests −-evaluate.</p>
+        <span class="label why">Why</span>
+        <p>The rules and the scales were measured on the 300 levels from 1000. New numbers show how the rules work on levels they have not seen. Every setting found a level in at least 96 of 100 searches.</p>
+        <div class="table-wrap"><table class="small">
+          <thead><tr><th scope="col">Setting</th><th scope="col" class="num">Found (of 100)</th><th scope="col" class="num">Tries per search</th><th scope="col" class="num">ms per search</th></tr></thead>
+          <tbody><tr><td>Generator alone</td><td class="num">100</td><td class="num">1.0</td><td class="num">26</td></tr><tr><td>Fight 0 to 3</td><td class="num">96</td><td class="num">16.7</td><td class="num">556</td></tr><tr><td>Fight 3 to 5</td><td class="num">100</td><td class="num">2.9</td><td class="num">100</td></tr><tr><td>Fight 6 to 8</td><td class="num">100</td><td class="num">2.3</td><td class="num">74</td></tr><tr><td>Treasure 25 to 40</td><td class="num">100</td><td class="num">5.7</td><td class="num">176</td></tr><tr><td>Treasure 30 to 60</td><td class="num">100</td><td class="num">2.5</td><td class="num">81</td></tr><tr><td>Treasure 60 to 80</td><td class="num">100</td><td class="num">5.7</td><td class="num">192</td></tr><tr><td>Both, 3 to 5 and 30 to 60</td><td class="num">100</td><td class="num">6.4</td><td class="num">234</td></tr></tbody>
+        </table></div>
+      </div>
+    </article>
+    <article class="dec" id="d11-2">
+      <div class="dec__id">11.2</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">The first question is whether the levels change. It is answered without agents, from where the monsters and the treasures lie.</p>
+        <span class="label why">Why</span>
+        <p>A high fight target picks levels where fights are a choice. With 6 to 8, 1.0 monster stands on every way, against 1.7 on the generator’s levels, and 4.6 stand 3 or more steps off the way. A low target picks levels where monsters block the way, with 2.9 on every way. The treasure rule picks levels whose treasure lies farther from the way, 4.5 steps with 60 to 80 against 3.5, and fewer treasures lie on the way.</p>
+        <figure class="chart"><img src="data:image/png;base64,{{CHART_CHART_EVAL_LEVELS}}" alt="Where the monsters and the treasure lie in the levels each setting delivers." width="1500" height="570"></figure>
+        <p>These counts alone do not pick the same levels as the agents. On the generator’s levels, the monsters that are not on every way match the killer’s extra fights in only 38 of 100. Picking 3 to 5 by that count would find 22 levels, while the killer finds 3 to 5 extra fights in 45. The hunter’s extra steps follow the treasures’ distance only loosely (a correlation of 0.55). So the agents see what the counts miss.</p>
+      </div>
+    </article>
+    <article class="dec" id="d11-3">
+      <div class="dec__id">11.3</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">The second question is whether players other than the two testers feel the change.</p>
+        <span class="label why">Why</span>
+        <p>On the fight scale, the player at 75 has 1.2, 2.0 and 3.6 extra fights on levels made for 0 to 3, 3 to 5 and 6 to 8, against 2.7 on the generator’s levels. Cautious players keep more HP on levels made for many fights, because fewer fights are forced. The player at 25 ends with 28.9 HP on 0 to 3 and 37.5 on 6 to 8.</p>
+        <p>On the treasure scale, the player at 75 takes fewer treasures as the detours grow, 4.4, 3.7 and 3.4 against 4.1. Its steps hardly change, because it leaves the far treasures.</p>
+        <figure class="chart"><img src="data:image/png;base64,{{CHART_CHART_EVAL_PLAYERS}}" alt="Extra fights of the player at 75 and the killer, and treasures of the player at 75 on the treasure scale, for each setting." width="1500" height="570"></figure>
+      </div>
+    </article>
+    <article class="dec" id="d11-4">
+      <div class="dec__id">11.4</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">The third question is whether a rule’s promise holds when the damage is rolled again. Each delivered level is checked again with 10 other rolls.</p>
+        <span class="label why">Why</span>
+        <p>The treasure rule (30 to 60) holds on 9.3 of 10 other rolls on average, and on all 10 in 82 of 100 levels. The fight rule (3 to 5) holds on 6.1 of 10, and on all 10 in only 23. The killer’s extra fights depend on the damage it takes, so the fight rule’s promise is tied to the level’s own roll (7.3). With 6 to 8 it holds on 7.3 of 10, and with 0 to 3 on 3.1.</p>
+        <figure class="chart"><img src="data:image/png;base64,{{CHART_CHART_EVAL_ROLLS}}" alt="On how many of 10 other damage rolls each rule still holds." width="1500" height="540"></figure>
+        <p>A rule that must hold on most rolls would play several rolls for each level, and the search would take about ten times as long. It is in Future work.</p>
+      </div>
+    </article>
+    <article class="dec" id="d11-5">
+      <div class="dec__id">11.5</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">The fourth question is whether a rule leaves the other scale alone.</p>
+        <span class="label why">Why</span>
+        <p>With the fight rule on, the hunter’s extra steps stay between 48.7 and 52.0, against 49.8 on the generator’s levels. With the treasure rule on, the killer’s extra fights stay between 4.9 and 5.4, against 5.4. Each rule changes its own axis and leaves the other one about where it was.</p>
+        <figure class="chart"><img src="data:image/png;base64,{{CHART_CHART_EVAL_APART}}" alt="The other scale’s tester under each rule." width="1500" height="510"></figure>
+      </div>
+    </article>
+  </section>
+
   <section class="block future" id="future">
     <p class="label block__kicker">Future work</p>
     <h2 class="block__title">Left for later</h2>
@@ -913,6 +981,7 @@ table.small .no { color: var(--ink-soft); }
       <li><b>MCTS agents.</b> Holmgård et al. (2018) play MiniDungeons 2 with Monte Carlo tree search. The planner here is fast enough for the generation loop (7.4), so it stays.</li>
       <li><b>A whole Roguelite run.</b> The agents play one level at a time. The tool can also make a run of 10 levels with the HP carried from level to level, and the agents do not play it yet.</li>
       <li><b>A limit on the chance of death.</b> Each level is played once (7.3), so the rule cannot say how often an agent would die over many rolls.</li>
+      <li><b>A rule that holds on most rolls.</b> The fight rule holds on 6.1 of 10 other damage rolls (11.4). Playing several rolls for each level would make its promise hold more often, and the search about ten times slower.</li>
       <li><b>Levels with many monsters, reduced.</b> Low fight targets are rare because every level has 8 monsters (7.1). A generator that starts with more monsters and removes some could reach them.</li>
       <li><b>The rest of the screens.</b> Where the advanced panel for researchers lives, the coward’s and the regular player’s portraits, which are stand-ins, and small polish. These wait until the end of the project.</li>
     </ul>
