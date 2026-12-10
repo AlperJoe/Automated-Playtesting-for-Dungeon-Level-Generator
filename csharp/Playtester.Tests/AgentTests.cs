@@ -83,6 +83,9 @@ namespace Playtester.Tests
             CheckEq(treasure.At(game, 25).Risk, (6.0 / 9 + 1) / 2, "at 25: risk halfway");
             CheckEq(treasure.At(game, 75).WeightOf("treasure"), 0.375, "at 75: half the hunter's treasure weight");
             CheckEq(treasure.At(game, 100).WeightOf("treasure"), 0.75, "at 100: the hunter");
+            foreach (Spectrum s in game.Spectra)
+                Check(s.LowColor != 0 && s.HighColor != 0 && s.LowColor != s.HighColor, s.Id + ": its two ends have their own colours");
+            Check(game.Clone().FindSpectrum("treasure").HighColor == treasure.HighColor, "a copy keeps the colours");
 
             // The bend: the handle's references stay where they are, the bend
             // never goes down, and a straight scale is its own handle.
@@ -140,8 +143,9 @@ namespace Playtester.Tests
                     "the killer assumes 13 damage");
             CheckEq(game.FindPersona("hunter").WeightOf("treasure"), 0.75, "the hunter gets 0.75 a treasure");
             CheckEq(game.FindPersona("hunter").WeightOf("potion"), 0.0, "potions have no weight");
-            CheckList(game.ActivePersonas().Select(p => p.Id).ToList(), new[] { "runner", "killer", "hunter" },
-                      "the coward and the regular player are switched off, the others are on");
+            CheckList(game.ActivePersonas().Select(p => p.Id).ToList(), new[] { "killer", "hunter" },
+                      "only the top of each spectrum is on; the coward, the regular player and the runner are reached by the scales");
+            Check(!game.FindPersona("runner").Active, "the runner is off: the treasure scale reaches it at 0");
             Check(!game.Clone().FindPersona("coward").Active, "a copy keeps the switch");
 
             // A copy of the definition copies the personas.

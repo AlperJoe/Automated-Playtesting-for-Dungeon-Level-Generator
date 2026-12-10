@@ -1257,23 +1257,60 @@
     white-space: nowrap;
 }
 
+/* A scale's mini button: a thin strip in the scale's colours under the
+   face, with a bone tick where the player stands. The Scout's strip is
+   empty, so every name sits at one height. */
+.vg-roster__strip {
+    width: 50px;
+    height: 9px;
+    margin-top: 4px;
+}
+
+.vg-roster__strip-bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 3px;
+    height: 3px;
+}
+
+.vg-roster__strip-tick {
+    position: absolute;
+    top: 0;
+    width: 3px;
+    height: 9px;
+    margin-left: -1px;
+    background-color: var(--bone);
+    border-width: 0 1px;
+    border-color: var(--ink-deep);
+}
+
 .vg-roster__member--on .vg-roster__name {
     color: var(--bone);
 }
 
-/* The fight scale on the killer's report: a bar from the coward (bone, 0)
-   to the killer (blood, 100) with a notch at each reference player, a bone
-   handle and a brass tag with the number. The names under it jump to their
-   points. Between two reference players the portrait shows both, split where
-   the player stands, with a brass seam. */
+/* A scale on its top player's report: no title (the name plate says which
+   scale it is), a bar in the scale's colours from the low end to the high
+   end (ScaleGradient) with a notch at each reference player, a bone handle
+   and a brass tag with the number. The names under it, in their colours,
+   jump to their points. The "i" beside the bar opens a card with the
+   reference players. Between two reference players the portrait shows both,
+   split where the player stands, with a brass seam. */
 .vg-scale {
+    align-items: flex-start;
     margin-bottom: 14px;
 }
 
+.vg-scale__column {
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
 .vg-scale__info {
+    flex-shrink: 0;
     width: 20px;
     height: 20px;
-    margin: 0;
+    margin: 26px 0 0 4px;
     padding: 0;
     border-width: 2px;
     border-color: var(--brass);
@@ -1298,29 +1335,15 @@
     position: absolute;
     left: 0;
     right: 0;
-    top: 32px;
-    height: 8px;
-    flex-direction: row;
+    top: 31px;
+    height: 10px;
     border-width: 1px;
-    border-color: var(--line);
-}
-
-.vg-scale__half {
-    flex-grow: 1;
-    flex-basis: 0;
-}
-
-.vg-scale__half--low {
-    background-color: rgba(237, 227, 207, 0.32);
-}
-
-.vg-scale__half--high {
-    background-color: rgba(200, 53, 43, 0.75);
+    border-color: var(--ink-deep);
 }
 
 .vg-scale__notch {
     position: absolute;
-    top: 42px;
+    top: 43px;
     width: 2px;
     height: 7px;
     margin-left: -1px;
@@ -1370,25 +1393,118 @@
 
 .vg-scale__names {
     justify-content: space-between;
-    margin: 2px 0 0;
+    margin: 2px 6px 0;
 }
 
+/* The colour of each name is set in code, from the scale. */
 .vg-scale__name {
+    padding-bottom: 1px;
     font-size: 13px;
     letter-spacing: 1px;
-    color: var(--faint);
+    opacity: 0.75;
+    border-bottom-width: 2px;
+    border-bottom-color: rgba(0, 0, 0, 0);
     cursor: link;
-    transition-property: color;
+    transition-property: opacity;
     transition-duration: 0.1s;
 }
 
 .vg-scale__name:hover {
-    color: var(--brass);
+    opacity: 1;
 }
 
 .vg-scale__name--on,
 .vg-scale__name--on:hover {
-    color: var(--bone);
+    opacity: 1;
+    border-bottom-color: var(--bone);
+}
+
+/* The card under the scale's "i": the scale's name and what it is about,
+   the reference players beside a bar in the scale's colours, and how the
+   handle works. It lies over the report below the scale. */
+.vg-scale-card {
+    position: absolute;
+    padding: 10px 12px 10px;
+    background-color: var(--ink-deep);
+    border-width: 2px;
+    border-color: var(--brass);
+}
+
+.vg-scale-card__title {
+    font-size: 15px;
+    letter-spacing: 1.5px;
+    color: var(--brass);
+}
+
+.vg-scale-card__lead {
+    margin: 2px 0 8px;
+    font-size: 12px;
+    color: var(--muted);
+    white-space: normal;
+}
+
+.vg-scale-card__body {
+    align-items: stretch;
+}
+
+.vg-scale-card__line {
+    flex-shrink: 0;
+    width: 6px;
+    margin: 4px 10px 4px 0;
+}
+
+.vg-scale-card__players {
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
+.vg-scale-card__player {
+    align-items: flex-start;
+    margin-bottom: 8px;
+}
+
+.vg-scale-card__face {
+    flex-shrink: 0;
+    margin-right: 10px;
+    border-width: 2px;
+    border-color: var(--ink);
+}
+
+.vg-scale-card__texts {
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
+.vg-scale-card__head {
+    align-items: center;
+}
+
+.vg-scale-card__name {
+    font-size: 14px;
+    letter-spacing: 1px;
+}
+
+.vg-scale-card__at {
+    margin-left: 8px;
+    padding: 0 4px;
+    font-size: 12px;
+    color: var(--ink);
+    background-color: var(--brass);
+}
+
+.vg-scale-card__want {
+    font-size: 12px;
+    color: var(--muted);
+    white-space: normal;
+}
+
+.vg-scale-card__foot {
+    padding-top: 6px;
+    font-size: 12px;
+    color: var(--faint);
+    white-space: normal;
+    border-top-width: 1px;
+    border-top-color: var(--line);
 }
 
 .vg-portrait__clip {
@@ -2026,6 +2142,18 @@
 }
 
 /* "WAY OUT" at the tail of the arrow that points at the exit. */
+/* The number of a numbered tile on the map (an agent's fights, in the
+   order it fought them): a small ink tag on the tile's upper left corner. */
+.vg-map__number {
+    padding: 0 3px;
+    margin: 0;
+    background-color: var(--ink-deep);
+    border-width: 1px;
+    border-color: var(--bone);
+    color: var(--bone);
+    -unity-text-align: middle-center;
+}
+
 .vg-map__arrow-label {
     padding: 1px 7px 2px;
     background-color: var(--brass);
