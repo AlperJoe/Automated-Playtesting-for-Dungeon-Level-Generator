@@ -77,6 +77,7 @@ namespace Playtester.Core
         // Chainable setters. Like the C++ ones they return a changed copy.
         public static Param Fixed(Param p)  { p = p.Clone(); p.Editable = false; return p; }                     // visible, not editable
         public static Param Hidden(Param p) { p = p.Clone(); p.Visible = false; p.Editable = false; return p; }  // not visible, not editable
+        public static Param Quiet(Param p)  { p = p.Clone(); p.Quiet = true; return p; }                         // shown small, used always
         public static Param Bound(Param p, string generatorParam) { p = p.Clone(); p.GeneratorParam = generatorParam; return p; }
         // A Choice with one short line of help per option, in the options' order.
         public static Param OptionHelp(Param p, params string[] help) { p = p.Clone(); p.OptionHelp = new List<string>(help); return p; }
@@ -172,6 +173,14 @@ namespace Playtester.Core
             var cids = new HashSet<string>();
             foreach (var c in game.Goal.Checks)
                 if (!cids.Add(c.Id)) Problem("check '" + c.Id + "' is used twice");
+            foreach (var c in game.Goal.Checks)
+            {
+                if (c.Kind != CheckKind.SpectrumEnds) continue;
+                Spectrum s = game.FindSpectrum(c.Spectrum);
+                if (s == null || s.Points.Count < 2)
+                    Problem("check '" + c.Id + "' needs a spectrum with two ends, not '" + c.Spectrum + "'");
+                if (!c.NeedsAgents) Problem("check '" + c.Id + "' plays agents, so it must say NeedsAgents");
+            }
 
             bool hpWatched = false;
             foreach (var c in game.Goal.Lose)

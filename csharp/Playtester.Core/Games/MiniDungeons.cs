@@ -343,16 +343,44 @@ namespace Playtester.Core.Games
                 },
             };
 
-            var testGoals = new Check
+            // The designer's fight rule (Almanac 7.1 to 7.3): the two ends of the
+            // fight scale play every new level once. The killer must find that
+            // many extra fights and reach the exit, and the coward must reach
+            // it with HP to spare. An extra fight is one beyond the fewest the
+            // hero must fight on any way to the exit.
+            //
+            // The coward keeps 30 of its 40 HP, three quarters, unless the
+            // designer says otherwise. Measured on 300 levels: with 20 the
+            // coward removed 9 levels and said almost nothing, with 30 it
+            // removes 66. The coward's HP at the exit falls with the fights
+            // the hero must fight (40.0 on average with none, 31.0 with three,
+            // 25.7 with four), so it mostly removes levels that force fights.
+            //
+            // The limits are measured like the others (csharp/README.md): a
+            // number is offered when 50 tries find a level at least 70% of the
+            // time. With the coward at 30, "at most" 3 finds one in 96% of
+            // searches and "at most" 2 in 57%, so "at most" starts at 3. "At
+            // least" 8 finds one in 91% (Almanac 7.1).
+            var fights = new Check
             {
-                Id = "test_goals",
-                Label = "Test goals",
-                Help = "Your own goals, tested by agents later.",
-                Kind = CheckKind.TestGoals,
+                Id = "fights",
+                Label = "Fights for a fighter",
+                Help = "The killer finds this many extra fights and reaches the exit. The coward reaches it too, " +
+                       "with HP to spare. An extra fight is a fight beyond the fewest needed to reach the exit.",
+                Hint = "Widen the range of extra fights, or let the coward keep less HP.",
+                Kind = CheckKind.SpectrumEnds,
+                Spectrum = "fight",
                 NeedsAgents = true,
+                Settings =
+                {
+                    Toggle("enabled", "On", false),
+                    Number("min", "At least", 3, 0, 8, "Fewest extra fights the killer finds."),
+                    Number("max", "At most", 5, 3, 8, "Most extra fights the killer finds."),
+                    Quiet(Number("keep", "Coward keeps", 30, 0, 40, "HP the coward still has at the exit, of its 40.")),
+                },
             };
 
-            g.Goal.Checks = new List<Check> { connectivity, distance, threats, survival, cases, testGoals };
+            g.Goal.Checks = new List<Check> { connectivity, distance, threats, survival, cases, fights };
 
             // ── Personas ────────────────────────────────────────────────────
             // Every persona starts from one neutral player: it loses 0.01 a

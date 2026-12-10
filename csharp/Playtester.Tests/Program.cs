@@ -1286,6 +1286,7 @@ namespace Playtester.Tests
             TestAgentsOnPaperLevels();
             TestPilots();
             TestPersonasPlayAsIntended();
+            TestFightRule();
 
             if (failures == 0)
             {
