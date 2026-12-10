@@ -2,12 +2,13 @@
 // tool, with its reason. The book button on the expedition page opens it, and
 // BACK or Esc closes it.
 //
-// At the top, the vanguard: Albert the Scout and the three agents, with their
-// portraits. Then seven stages. Each stage says what it had to build (its
+// At the top, a claim and the vanguard: Albert the Scout and the agents, the
+// coward among them, with their portraits. Then seven stages. Each stage says what it had to build (its
 // motivation) and lists its decisions, each with a Decision and a Why. The
 // first stage shows the game's rules with the game's pictures, and the third
 // shows where each agent stands on its axis, with its portrait at that place.
-// The sixth starts with the fight scale and its three reference players.
+// The sixth starts with the fight scale and its three reference players, and
+// the seventh with how the designer asks for a level.
 //
 // The words are the same as on the almanac page in the repository
 // (docs/almanac/template.html); a change in one belongs in the other too.
@@ -50,9 +51,9 @@ namespace Playtester.Editor
                 Decisions = new[]
                 {
                     new Decision("1.1", "Use MiniDungeons as the test game.",
-                        "I wanted common ground with earlier research. The task was simple, but I still checked the published work, and every article I checked used MiniDungeons."),
+                        "I wanted common ground with earlier research. The closest earlier work, Liapis et al. (2015), used personas to judge generated MiniDungeons levels. Their levels have the same size and the same 8 monsters, 7 treasures and 4 potions as mine, so my results can be compared with theirs."),
                     new Decision("1.2", "Add a solver that checks whether a level can be completed alive.",
-                        "The generator guarantees a path to the exit, but having a path does not mean the player can survive it. The solver checks whether the player can reach the exit under the game's rules."),
+                        "The generator guarantees a path to the exit, but having a path does not mean the player can survive it. The solver checks whether the player can reach the exit under the game's rules. In the tool, the solver is the Scout, Albert."),
                     new Decision("1.3", "Keep the game's rules, and let the solver count damage in four ways: random, best case (5), average case (9) and worst case (14).",
                         "The tool is made for MiniDungeons, so I kept its rules. Damage is random, so one roll shows only one possible game. The four ways show how much a level depends on luck."),
                 },
@@ -97,12 +98,12 @@ namespace Playtester.Editor
                         "Without it, the HP left at the exit counted for nothing, so the agents walked past potions while they were hurt. A player keeps HP as a margin for what comes later. With 0.003, a potion's 10 HP is worth more than a detour of one tile for the neutral player, and less than that detour for the runner, so the runner keeps its hurry. The treasure hunter then walked past a potion while hurt in 36 of 300 games instead of 84, and no measured result got worse. This weight is my addition.\n\n" +
                         "The coward gets 0.05, because it heals when it is hurt (6.4)."),
                     new Decision("4.3",
-                        "Each persona expects one amount of damage from a monster it has not fought. Most expect the worst, 14. The killer expects 13.",
+                        "Each persona expects one amount of damage from a monster it has not fought. Every persona expects the worst, 14, except the killer (6.6).",
                         "With the average damage, 9, the monster killer died in 118 of 300 levels, every time from a monster that hit harder than 9. Expecting the worst keeps a margin of HP, like a careful player.\n\n" +
-                        "The damage a persona expects is a number called Risk. It runs from the best case (0, damage 5) to the worst case (1, damage 14). Damage is a whole number, so Risk changes the agent only at whole steps of damage. This lets a player on the fight scale expect less or more. The killer expects 13, because a fearless player expects less. It then dies in 8 of 300 levels. At 12 it would die in 27."),
+                        "The damage a persona expects is a number called Risk. It runs from the best case (0, damage 5) to the worst case (1, damage 14). Damage is a whole number, so Risk changes the agent only at whole steps of damage. This lets a player on the fight scale expect less or more."),
                     new Decision("4.4",
                         "When every plan ends in death with the agent's own damage guess, the agent asks the solver for a way to the exit that it survives with the same guess. It walks that way to the next thing on it and then chooses again. Only when there is no such way does it hope for less damage.",
-                        "All 5 deaths of the old killer came after this kind of dead end. In 4 of them, the solver could survive the level even when every monster hit 14. With this rule the killer, which then still expected 14, died in 2 of 300 levels instead of 5. No way survives those two levels at 14. The time per game did not change.\n\n" +
+                        "All 5 deaths of the old killer came after this kind of dead end. In 4 of them, the solver could survive the level even when every monster hit 14. With this rule the killer, still expecting 14 at the time, died in 2 of 300 levels instead of 5. No way survives those two levels at 14. The time per game did not change.\n\n" +
                         "Planning three targets ahead everywhere also cut the deaths, to 3, but it made each game about three times slower."),
                 },
             },
@@ -148,26 +149,26 @@ namespace Playtester.Editor
                     new Decision("6.1",
                         "The fight scale runs from 0 to 100, with three reference players. The coward is at 0, the regular player at 50 and the killer at 100. A player between two of them moves every weight in a straight line between those two.",
                         "So the player at 25 has every weight halfway between the coward's and the regular player's. Three reference players give the middle of the scale a player of its own, and each half only blends two neighbours.\n\n" +
-                        "On the 300 levels, the fights never drop and the HP at the exit never rises as the point goes up:\n\n" +
+                        "An extra fight is a fight beyond the fewest needed to reach the exit. On the 300 levels, the extra fights never drop and the HP at the exit never rises as the point goes up:\n\n" +
                         "[scale]\n\n" +
                         "The two halves change different things. Few monsters can be avoided on these levels, so between 0 and 50 the fights hardly change. That half changes how much the player heals and how far it walks. Between 50 and 100, most of the change in fights comes between 50 and 70. At 75 the expected damage drops from 14 to 13, and the deaths go from 2 to 7."),
                     new Decision("6.2",
                         "Each reference player is built from its purpose, and is described by behaviour a person can recognise. A weight changes along the scale only when it adds such behaviour.",
                         "The aim is levels that players with different behaviours play in humanlike ways. A count such as half of the fights says what an agent does, and nothing about who it is. Without games played by people, I cannot measure whether an agent plays like a person. What I can measure is that the behaviours differ from each other and can be described.\n\n" +
-                        "The step (-0.01), the exit (0.5), treasure (0), dying (-10) and the planning depth (2) stay the same along the scale. For the coward, dying at -1, -10 and -100 gave the same games."),
+                        "The step (-0.01), the exit (0.5), treasure (0), dying (-10) and the planning depth (2) stay the same along the scale. So the scale changes how a player plays and keeps how well it plans. Zhao et al. (2020) call these two sides of a player its style and its skill. For the coward, dying at -1, -10 and -100 gave the same games."),
                     new Decision("6.3",
                         "An end of the scale sits where turning a want up changes nothing more. When turning it up starts a sudden jump against the player's character, the end stops just before the jump.",
-                        "Past that point the scale would have a part that does nothing. The killer's fight weight stops at 0.75, because 0.75, 1 and 2 gave the same games. The coward's keep-away weight stops at -0.3. Up to there, its optional fights rose slowly, to 13 in 300 games. At -0.5 they jumped to 31, because the coward began to fight monsters to clear its way."),
+                        "Past that point the scale would have a part that does nothing. The killer's fight weight stops at 0.75, because 0.75, 1 and 2 gave the same games. The coward's keep-away weight stops at -0.3. Up to there, its extra fights rose slowly, to 13 in 300 games. At -0.5 they jumped to 31, because the coward began to fight monsters to clear its way."),
                     new Decision("6.4",
                         "The coward fears monsters. It avoids every fight it can (-0.1 a fight), keeps away from monsters (-0.3 for each step beside one) and heals when it is hurt (0.05 for each HP left at the exit). It expects 14 damage.",
                         "In MiniDungeons, monsters are the only thing that takes HP, and potions are the only thing that gives it. So fear of monsters can show in four ways. The player fights less, keeps away, heals, or expects harder hits. Of the monsters on the runner's way, only about 33 in 300 levels can be avoided. But the runner walks right beside a monster in 240 of 300 levels, and every level has 4 potions. So keeping away and healing show the most. Expecting harder hits changed nothing once the coward healed, so it expects 14 like the regular player.\n\n" +
-                        "Keeping away is a new weight. The score recorded for a game counts it the same way the agent's planning does. The coward walks beside a monster 3.30 times per game, slightly less than the runner (3.34), although it walks further. It fights 13 optional monsters in 300 games, fewer than half of the runner's 33."),
+                        "Keeping away is a new weight. The score recorded for a game counts it the same way the agent's planning does. The coward walks beside a monster 3.30 times per game, slightly less than the runner (3.34), although it walks further. It has 13 extra fights in 300 games, fewer than half of the runner's 33."),
                     new Decision("6.5",
                         "The regular player has no wish about monsters. It fights what is on its way when a way around costs more than the fight. It expects 14 damage.",
-                        "The scale runs from fear to desire, so its middle wants neither, and each want of the axis is at 0. It fights 0.08 optional monsters per game and walks the runner's way in 262 of 300 levels. In these levels, a player who wants nothing else already takes short ways."),
+                        "The regular player is the neutral player of stage 3 with the care of stage 4, so dying costs it 10 and each HP left gives it 0.003. The scale runs from fear to desire, so its middle wants neither, and each want of the axis is at 0. It has 0.08 extra fights per game and walks the runner's way in 262 of 300 levels. In these levels, a player who wants nothing else already takes short ways."),
                     new Decision("6.6",
                         "The killer hunts almost every monster, far ones too (0.75 a kill). It drinks potions to keep fighting, and it expects 13 damage.",
-                        "0.75 is where fighting stops growing (6.3). Without a value for HP left, the killer drank fewer potions and fought less, because a potion is worth something only through HP left. So it keeps 0.003. Expecting 13 fits a fearless player (4.3), and it halves the games where the killer is cornered, from 42 to 21."),
+                        "0.75 is where fighting stops growing (6.3). Without a value for HP left, the killer drank fewer potions and fought less, because a potion is worth something only through HP left. So it keeps 0.003. Expecting 13 fits a fearless player, who expects less (4.3). It halves the games where the killer is cornered, from 42 to 21. The killer then dies in 8 of 300 levels. At 12 it would die in 27."),
                     new Decision("6.7",
                         "On the Vanguard tab, the killer's report has the fight scale. The player at any point from 0 to 100 plays the level, with its own report, its way on the map and WATCH.",
                         "The Vanguard tab is where the agents already play the level, so a designer can see in the same place how a more careful or a braver player gets through. Between two reference players the portrait shows both of them, split where the player stands. The player plays the level when the handle is let go, so dragging stays smooth."),
@@ -184,14 +185,15 @@ namespace Playtester.Editor
                         "It comes from a designer idea, a level with a lot of fighting that a coward can still play. The rule Monsters you must fight already counts the fewest fights, without any agent. How many fights a fighter finds while it manages its HP and potions can only be learned by playing.\n\n" +
                         "The other rules with a lowest and a highest number already use a range, so this one does too. A range three numbers wide, such as 3 to 5, is a target of 4 give or take one. On the 300 levels, these ranges pass this many levels:\n\n" +
                         "[targets]\n\n" +
-                        "Low numbers are rare, because the generator puts 8 monsters in every level."),
+                        "Low numbers are rare, because the generator puts 8 monsters in every level. So the designer is not offered the ranges that almost no level passes."),
                     new Decision("7.2",
                         "The killer and the coward play every new level. The level passes when the killer finds that many extra fights and reaches the exit, and the coward reaches the exit with at least 20 of 40 HP.",
-                        "The two ends of the scale test the two sides of the idea. The level offers fights to a player who wants them, and it lets a player who fears monsters get through. Both games together take about 15 ms per level.\n\n" +
+                        "The two ends of the scale test the two sides of the idea. The level offers fights to a player who wants them, and it lets a player who fears monsters get through. Both games together take about 15 ms per level. The setting always uses these two ends. The fight scale on the Vanguard tab (6.7) only shows how a player at another point plays the level.\n\n" +
+                        "Liapis et al. (2015) also let personas judge generated MiniDungeons levels. There, one persona at a time pushes the levels towards its highest score, such as the most kills. Here the designer sets the target, and two opposite players test each level together.\n\n" +
                         "I rejected two other settings. How much the player must fight needs no agent, so the agents would add nothing. Different games for different players needs a threshold for how different, and it is harder for a designer to picture."),
                     new Decision("7.3",
                         "Each level is played once, with damage rolled from the level's own number.",
-                        "The tool promises one level that meets the target, and chance plays a part, as in the game. With 10 rolls per level, the killer's kill count changed in 295 of 300 levels. Playing 10 rolls would make the search ten times slower."),
+                        "The tool promises one level that meets the target, and chance plays a part, as in the game. With 10 rolls per level, the killer's kill count changed in 295 of 300 levels. Playing 10 rolls would make the search ten times slower. Liapis et al. (2015) play each level 10 times, because they score a level by its average over games."),
                 },
             },
         };
@@ -204,6 +206,8 @@ namespace Playtester.Editor
               "https://mail.antoniosliapis.com/papers/procedural_personas_as_critics_for_dungeon_generation.pdf" },
             { "Holmgård, Green, Liapis and Togelius (2018). Automated Playtesting with Procedural Personas through MCTS with Evolved Heuristics.",
               "https://arxiv.org/pdf/1802.06881" },
+            { "Zhao, Borovikov, de Mesentier Silva, Beirami et al. (2020). Winning Is Not Everything: Enhancing Game Development with Intelligent Agents.",
+              "https://arxiv.org/pdf/1903.10545" },
         };
 
         // ── The button ──────────────────────────────────────────────────────
@@ -246,10 +250,12 @@ namespace Playtester.Editor
             column.AddToClassList("vg-alm__column");
             scroll.Add(column);
 
-            column.Add(Theme.Text("In an army, the vanguard is the group that goes ahead of everyone else. Vanguard does the same " +
-                                  "for a dungeon level: a scout and three agents play it before any player does. This almanac " +
-                                  "keeps every decision behind the tool, with its reason. The numbers come from 300 levels made " +
-                                  "by the generator, where each persona plays each level once.", "vg-body", "vg-alm__intro"));
+            column.Add(Theme.Text("ONLY THE LEVELS THAT PLAY AS INTENDED GET THROUGH.", "vg-heavy", "vg-alm__claim"));
+            column.Add(Theme.Text("Vanguard is a filter for a level generator. In an army, the vanguard is the group that goes " +
+                                  "ahead of everyone else. Vanguard does the same for a dungeon level. A scout and its agents " +
+                                  "play the level before any player does. This almanac keeps every decision behind the tool, " +
+                                  "with its reason. The numbers come from 300 levels made by the generator, where each persona " +
+                                  "plays each level once.", "vg-body", "vg-alm__intro"));
             column.Add(Squad(game));
 
             for (int i = 0; i < Stages.Length; ++i)
@@ -258,6 +264,7 @@ namespace Playtester.Editor
                 column.Add(StageHead(stage));
                 if (i == 0) column.Add(GameRules(game));
                 if (i == 5) column.Add(ScaleAxis());
+                if (i == 6) column.Add(DesignerRules());
                 foreach (Decision d in stage.Decisions)
                 {
                     column.Add(DecisionRow(d));
@@ -268,11 +275,16 @@ namespace Playtester.Editor
             column.Add(SourcesBlock());
         }
 
-        // The Scout and the three agents, each with a portrait.
+        // The Scout and the agents, each with a portrait. The two ends of the
+        // fight scale both stand here, the coward before the killer, because
+        // the designer setting (stage 07) is tested by both.
         static VisualElement Squad(GameDefinition game)
         {
             var row = Widgets.Row("vg-alm__squad");
-            foreach (ScoutPanel.Member m in ScoutPanel.Members(game))
+            List<ScoutPanel.Member> members = ScoutPanel.Members(game);
+            int top = members.FindIndex(m => m.Scale != null);
+            if (top >= 0) members.Insert(top, ScoutPanel.Members(game, 0)[top]);
+            foreach (ScoutPanel.Member m in members)
             {
                 var card = new VisualElement();
                 card.AddToClassList("vg-alm__member");
@@ -285,6 +297,17 @@ namespace Playtester.Editor
                 row.Add(card);
             }
             return row;
+        }
+
+        // How the designer asks for a level: the rules and the generation
+        // loop, which stage 07 builds on.
+        static VisualElement DesignerRules()
+        {
+            var block = new VisualElement();
+            block.AddToClassList("vg-alm__axes");
+            block.Add(Theme.Text("HOW THE DESIGNER ASKS FOR A LEVEL", "vg-stencil", "vg-alm__axes-title"));
+            block.Add(Theme.Text("The designer asks for a level through rules. Each rule checks one thing about a new level, such as whether everything can be reached or how many monsters the hero must fight. Most rules take a lowest and a highest number. The generator makes one level after another and keeps the first one that passes every rule that is on. If none passes within the tries the designer sets, 50 by default, the tool shows the first level and the rules it failed. Until this stage, no rule used the agents.", "vg-body", "vg-alm__axes-lead"));
+            return block;
         }
 
         static VisualElement StageHead(Stage stage)
@@ -346,7 +369,7 @@ namespace Playtester.Editor
             if (text == "[scale]")
                 return Table(new[] { "POINT", "0", "50", "60", "70", "75", "100" }, new[]
                 {
-                    new[] { "Optional fights per game", "0.04", "0.08", "2.87", "4.30", "4.76", "5.08" },
+                    new[] { "Extra fights per game", "0.04", "0.08", "2.87", "4.30", "4.76", "5.08" },
                     new[] { "Potions per game", "1.93", "1.27", "2.25", "3.20", "3.48", "3.69" },
                     new[] { "HP at the exit", "34.6", "29.4", "15.4", "11.3", "9.3", "8.2" },
                     new[] { "Deaths (of 300)", "0", "0", "2", "2", "7", "8" },
