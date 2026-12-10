@@ -72,6 +72,17 @@ namespace Playtester.Tests
             CheckEq(fight.At(game, -20).WeightOf("monster"), -0.1, "a point below 0 is the coward");
             CheckEq(fight.At(game, 140).WeightOf("monster"), 0.75, "a point above 100 is the killer");
             Check(game.Clone().FindSpectrum("fight").Points.Count == 3, "a copy keeps the spectrum");
+
+            // The treasure spectrum: the runner, the regular player and the hunter.
+            Spectrum treasure = game.FindSpectrum("treasure");
+            Check(treasure != null, "MiniDungeons has a treasure spectrum");
+            CheckList(treasure.Points.Select(p => p.Persona).ToList(), new[] { "runner", "regular", "hunter" },
+                      "its references are the runner, the regular player and the hunter");
+            CheckEq(treasure.At(game, 0).Step, -0.03, "at 0: the runner's hurry");
+            CheckEq(treasure.At(game, 25).Step, -0.02, "at 25: hurry halfway");
+            CheckEq(treasure.At(game, 25).Risk, (6.0 / 9 + 1) / 2, "at 25: risk halfway");
+            CheckEq(treasure.At(game, 75).WeightOf("treasure"), 0.375, "at 75: half the hunter's treasure weight");
+            CheckEq(treasure.At(game, 100).WeightOf("treasure"), 0.75, "at 100: the hunter");
             CheckEq(Def.Validate(game).Count, 0, "the definition is valid");
 
             GameDefinition broken = MiniDungeons.Create();
@@ -92,11 +103,13 @@ namespace Playtester.Tests
                 CheckEq(p.Win, 0.5, p.Id + " gets 0.5 for the exit");
                 CheckEq(p.Death, -10.0, p.Id + " loses more for dying than a level can give");
                 CheckEq(p.Depth, 2, p.Id + " plans two targets ahead");
-                if (p.Id != "killer") CheckEq(p.Risk, 1.0, p.Id + " assumes the worst damage");
+                if (p.Id != "killer" && p.Id != "runner") CheckEq(p.Risk, 1.0, p.Id + " assumes the worst damage");
                 if (p.Id != "coward") CheckEq(p.HpLeft, 0.003, p.Id + " gets 0.003 for each HP left at the exit");
                 if (p.Id != "coward") CheckEq(p.NearThreat, 0.0, p.Id + " does not mind walking beside monsters");
             }
-            CheckEq(game.FindPersona("runner").Step, -0.02, "the runner loses twice as much for a step");
+            CheckEq(game.FindPersona("runner").Step, -0.03, "the runner loses three times as much for a step");
+            CheckEq(Rules.AtShare(game.FindParam("monster", "damage"), -1, game.FindPersona("runner").Risk), 11,
+                    "the runner assumes 11 damage");
             CheckEq(game.FindPersona("coward").WeightOf("monster"), -0.1, "the coward pays 0.1 a fight");
             CheckEq(game.FindPersona("coward").HpLeft, 0.05, "the coward gets 0.05 for each HP left: it heals when hurt");
             CheckEq(game.FindPersona("coward").NearThreat, -0.3, "the coward keeps away from monsters");
@@ -104,7 +117,7 @@ namespace Playtester.Tests
             CheckEq(game.FindPersona("killer").WeightOf("monster"), 0.75, "the killer gets 0.75 a monster");
             CheckEq(Rules.AtShare(game.FindParam("monster", "damage"), -1, game.FindPersona("killer").Risk), 13,
                     "the killer assumes 13 damage");
-            CheckEq(game.FindPersona("hunter").WeightOf("treasure"), 1.0, "the hunter gets 1 a treasure");
+            CheckEq(game.FindPersona("hunter").WeightOf("treasure"), 0.75, "the hunter gets 0.75 a treasure");
             CheckEq(game.FindPersona("hunter").WeightOf("potion"), 0.0, "potions have no weight");
             CheckList(game.ActivePersonas().Select(p => p.Id).ToList(), new[] { "runner", "killer", "hunter" },
                       "the coward and the regular player are switched off, the others are on");
@@ -113,7 +126,7 @@ namespace Playtester.Tests
             // A copy of the definition copies the personas.
             GameDefinition copy = game.Clone();
             copy.FindPersona("hunter").Takes[0].Weight = 5;
-            CheckEq(game.FindPersona("hunter").WeightOf("treasure"), 1.0, "copies are independent");
+            CheckEq(game.FindPersona("hunter").WeightOf("treasure"), 0.75, "copies are independent");
 
             // The validator finds broken personas.
             GameDefinition broken = MiniDungeons.Create();
@@ -122,7 +135,9 @@ namespace Playtester.Tests
             broken.FindPersona("coward").Risk = -1;                       // better than the best case
             broken.FindPersona("killer").Takes[0].Object = "dragon";       // no such object
             broken.FindPersona("hunter").Depth = 0;
-            CheckEq(Def.Validate(broken).Count, 5, "problems in the broken personas");
+            // The hunter that plans 0 ahead also breaks the treasure spectrum,
+            // whose references must plan equally far.
+            CheckEq(Def.Validate(broken).Count, 6, "problems in the broken personas");
         }
 
         static void TestAgentChoices()
@@ -204,14 +219,18 @@ namespace Playtester.Tests
             }
             CheckEq(PlayAs(game, twin, "killer").TakenOf(game, "monster"), 1, "the killer takes the way with the monster");
 
-            // A fight of 14 costs 14 HP, worth 0.042: more than 2 of the
-            // runner's steps (0.04) and less than 4 (0.08). So the runner
-            // walks around a monster when the way around is 2 steps longer,
-            // and walks through it when the way around is 4 steps longer.
+            // The runner assumes 11 damage, worth 0.033 in HP left: less than
+            // 2 of its steps (0.06). So it cuts through a monster when the way
+            // around is 2 steps longer. The regular player assumes 14, worth
+            // 0.042, more than its 2 steps (0.02), so it walks around.
             GameDefinition hard = FixedDamage(14);
-            Playtrace near = PlayAs(hard, LevelFile.Parse(hard, "EmX\n...\n").Level, "runner");
-            CheckEq(near.TakenOf(hard, "monster"), 0, "the runner walks around when it costs 2 steps");
-            CheckEq(near.Steps, 4, "the way around is 4 steps");
+            Level shortcut = LevelFile.Parse(hard, "EmX\n...\n").Level;
+            Playtrace near = Agents.Play(hard, shortcut, 1, hard.FindPersona("runner"));
+            CheckEq(near.TakenOf(hard, "monster"), 1, "the runner cuts through when the way around costs 2 steps");
+            CheckEq(near.Steps, 2, "through the monster is 2 steps");
+            Playtrace round = Agents.Play(hard, shortcut, 1, hard.FindPersona("regular"));
+            CheckEq(round.TakenOf(hard, "monster"), 0, "the regular player walks around");
+            CheckEq(round.Steps, 4, "the way around is 4 steps");
             Playtrace far = PlayAs(hard, LevelFile.Parse(hard, "EmX\n.#.\n...\n").Level, "runner");
             CheckEq(far.TakenOf(hard, "monster"), 1, "the runner fights when the way around costs 4 steps");
             CheckEq(far.Steps, 2, "through the monster is 2 steps");
@@ -319,7 +338,7 @@ namespace Playtester.Tests
 
             // The score is the weights times what happened.
             Playtrace scored = PlayAs(game, side, "hunter");
-            Check(Math.Abs(scored.Score - (1 + 0.5 - 0.01 * 6 + 0.003 * 40)) < 1e-9, "the hunter's score for the game");
+            Check(Math.Abs(scored.Score - (0.75 + 0.5 - 0.01 * 6 + 0.003 * 40)) < 1e-9, "the hunter's score for the game");
             Check(scored.Decisions >= 2, "it chose again after the treasure");
         }
 
