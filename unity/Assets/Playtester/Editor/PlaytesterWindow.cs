@@ -899,16 +899,19 @@ namespace Playtester.Editor
                 Playtrace t = State.AgentGameOf(State.HoverCheck.Substring(ToolState.AgentPathPrefix.Length));
                 if (t != null) marks.Path = t.Path;
             }
-            // An agent of the rule that plays agents: its way, and the
-            // threats it fought outlined.
+            // An agent of a rule that plays agents: its way, and what the rule
+            // is about outlined: the threats it fought for a rule about
+            // threats, else the things it took.
             if (State.HoverCheck.StartsWith(ToolState.RuleAgentPrefix, System.StringComparison.Ordinal))
             {
-                CheckResult rule = State.AgentRule();
-                if (rule != null && int.TryParse(State.HoverCheck.Substring(ToolState.RuleAgentPrefix.Length), out int i) &&
-                    i >= 0 && i < rule.Agents.Count)
+                string[] parts = State.HoverCheck.Substring(ToolState.RuleAgentPrefix.Length).Split(':');
+                CheckResult rule = parts.Length == 2 ? State.AgentRules().Find(x => x.Id == parts[0]) : null;
+                Check ruleCheck = rule != null ? State.Game.Goal.Checks.Find(c => c.Id == rule.Id) : null;
+                if (rule != null && ruleCheck != null && int.TryParse(parts[1], out int i) && i >= 0 && i < rule.Agents.Count)
                 {
-                    marks.Path = rule.Agents[i].Game.Path;
-                    marks.Bad.AddRange(rule.Agents[i].Fights);
+                    AgentResult a = rule.Agents[i];
+                    marks.Path = a.Game.Path;
+                    marks.Bad.AddRange(ruleCheck.TopMeasure == "extra_threats" ? a.Fights : a.Took);
                 }
             }
             // The way of the player on the fight scale.

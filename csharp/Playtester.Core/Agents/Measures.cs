@@ -4,6 +4,7 @@
 //   "steps"          the moves the hero made
 //   "extra_threats"  the threats it took beyond the fewest it must take on
 //                    any way to the goal (in MiniDungeons, extra fights)
+//   "extra_steps"    the steps beyond the shortest way to the goal
 //   "stat_left"      the stat a lose condition watches (HP) at the end, and
 //                    0 when the game was lost
 //   "taken:<id>"     how many of the object <id> it took ("taken:treasure")
@@ -17,7 +18,7 @@ namespace Playtester.Core
 {
     public static class Measures
     {
-        public static readonly string[] Plain = { "steps", "extra_threats", "stat_left" };
+        public static readonly string[] Plain = { "steps", "extra_threats", "extra_steps", "stat_left" };
         public const string TakenPrefix = "taken:";
 
         // True when `name` is a measure this game can read.
@@ -44,6 +45,14 @@ namespace Playtester.Core
                     for (int o = 0; o < game.Objects.Count && o < t.Taken.Length; ++o)
                         if (game.Objects[o].Category == Category.Threat) threats += t.Taken[o];
                     return Math.Max(0, threats - Math.Max(0, fewest));
+                }
+                case "extra_steps":
+                {
+                    int[] dist = Checks.Distances(game, level, Checks.StartCell(game, level));
+                    int shortest = -1;
+                    foreach (int c in Checks.WinCells(game, level))
+                        if (dist[c] >= 0 && (shortest < 0 || dist[c] < shortest)) shortest = dist[c];
+                    return Math.Max(0, t.Steps - Math.Max(0, shortest));
                 }
                 case "stat_left":
                 {

@@ -1304,6 +1304,7 @@ namespace Playtester.Tests
             TestPilots();
             TestPersonasPlayAsIntended();
             TestFightRule();
+            TestTreasureRule();
 
             if (failures == 0)
             {

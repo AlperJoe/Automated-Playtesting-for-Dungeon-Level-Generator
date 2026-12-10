@@ -181,6 +181,8 @@ namespace Playtester.Core
                 if (s == null || s.Points.Count < 2)
                     Problem("check '" + c.Id + "' needs a spectrum with two ends, not '" + c.Spectrum + "'");
                 if (!c.NeedsAgents) Problem("check '" + c.Id + "' plays agents, so it must say NeedsAgents");
+                if (!Measures.Known(game, c.TopMeasure)) Problem("check '" + c.Id + "' needs a known TopMeasure, not '" + c.TopMeasure + "'");
+                if (!Measures.Known(game, c.BottomMeasure)) Problem("check '" + c.Id + "' needs a known BottomMeasure, not '" + c.BottomMeasure + "'");
             }
 
             bool hpWatched = false;

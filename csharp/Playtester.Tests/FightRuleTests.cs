@@ -125,5 +125,71 @@ namespace Playtester.Tests
                 Check(shown.Ran && shown.Agents.Count == 2, "the level shown has both games");
             }
         }
+
+        static void TestTreasureRule()
+        {
+            Console.WriteLine("the treasure rule plays the hunter and the runner, and counts extra steps and treasure");
+            if (!BridgeOrSkip()) return;
+            GameDefinition game = MiniDungeons.Create();
+            Check rule = game.Goal.Checks.Find(c => c.Id == "treasure_detour");
+            Check(rule != null, "the rule exists");
+            if (rule == null) return;
+            CheckEq(rule.Spectrum, "treasure", "it plays the treasure scale");
+            CheckEq(Def.Setting(rule, "enabled", -1), 0, "off by default");
+            CheckEq(Def.Setting(rule, "min", -1), 30, "at least 30 by default");
+            CheckEq(Def.Setting(rule, "max", -1), 60, "at most 60 by default");
+            CheckEq(Def.Setting(rule, "keep", -1), 1, "the runner's way passes at most one treasure by default");
+            Check(rule.BottomAtMost, "the runner's number is a most, not a least");
+            CheckEq(game.CheckSetting("treasure_detour", "max").Min, 25, "at most starts at 25");
+            CheckEq(game.CheckSetting("treasure_detour", "min").Max, 80, "at least goes up to 80");
+
+            using (var source = new GeneratorSource())
+            {
+                Check(source.Load(Path.Combine(ScriptDir, game.Generator.Script)), "load: " + source.Error);
+                GenerationReport made = GenerationLoop.GenerateUntilPass(game, source, 1000);
+                Level level = made.Level;
+                ulong seed = made.Seed;
+                game.CheckSetting("treasure_detour", "min").Value = 0;
+                game.CheckSetting("treasure_detour", "max").Value = 200;
+                game.CheckSetting("treasure_detour", "keep").Value = 7;
+                CheckResult all = Checks.Measure(game, level, rule, seed);
+                CheckEq(all.Agents.Count, 2, "two agents");
+                AgentResult hunter = all.Agents[0], runner = all.Agents[1];
+                CheckEq(hunter.Persona, "hunter", "the hunter first");
+                CheckEq(runner.Persona, "runner", "then the runner");
+                int shortest = Checks.Distances(game, level, Checks.StartCell(game, level))
+                    .Where((d, i) => Checks.WinCells(game, level).Contains(i) && d >= 0).Min();
+                Playtrace h = Agents.Play(game, level, seed, game.FindPersona("hunter"));
+                CheckEq(hunter.Value, h.Steps - shortest, "extra steps are the steps beyond the shortest way");
+                Playtrace r = Agents.Play(game, level, seed, game.FindPersona("runner"));
+                CheckEq(runner.Value, r.TakenOf(game, "treasure"), "the runner's number is its treasures");
+                CheckEq(all.Passed, hunter.Won && runner.Won, "passes when both reach the exit");
+                Check(hunter.Took.Count >= h.TakenOf(game, "treasure"), "the tiles of what it took");
+
+                // The runner's number is a most: one under it fails, with its reason.
+                game.CheckSetting("treasure_detour", "keep").Value = runner.Value - 1;
+                if (runner.Value > 0)
+                {
+                    CheckResult greedy = Checks.Measure(game, level, rule, seed);
+                    Check(!greedy.Passed, "a runner's way with more treasure fails");
+                    Check(greedy.Agents[1].Reason.Contains("(at most " + (runner.Value - 1) + ")"), "says the most: " + greedy.Agents[1].Reason);
+                }
+            }
+
+            // Both rules at their defaults: the loop finds a level that keeps both.
+            GameDefinition both = MiniDungeons.Create();
+            both.CheckSetting("fights", "enabled").Value = 1;
+            both.CheckSetting("treasure_detour", "enabled").Value = 1;
+            using (var source = new GeneratorSource())
+            {
+                Check(source.Load(Path.Combine(ScriptDir, both.Generator.Script)), "load: " + source.Error);
+                GenerationReport a = GenerationLoop.GenerateUntilPass(both, source, 1000);
+                Check(a.Passed, "a level keeps both rules");
+                CheckResult t = a.Results.Find(x => x.Id == "treasure_detour");
+                Check(t.Passed && t.Agents[0].Value >= 30 && t.Agents[0].Value <= 60, "30 to 60 extra steps");
+                Check(t.Agents[1].Value <= 1, "the runner's way passes at most one treasure");
+                Check(a.Results.Find(x => x.Id == "fights").Passed, "and the fight rule too");
+            }
+        }
     }
 }

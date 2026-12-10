@@ -370,6 +370,8 @@ namespace Playtester.Core.Games
                 Hint = "Widen the range of extra fights, or let the coward keep less HP.",
                 Kind = CheckKind.SpectrumEnds,
                 Spectrum = "fight",
+                TopMeasure = "extra_threats", TopUnit = "extra fight|extra fights",
+                BottomMeasure = "stat_left", BottomUnit = "HP|HP",
                 NeedsAgents = true,
                 Settings =
                 {
@@ -380,7 +382,45 @@ namespace Playtester.Core.Games
                 },
             };
 
-            g.Goal.Checks = new List<Check> { connectivity, distance, threats, survival, cases, fights };
+            // The designer's treasure rule (Methodology stage 10): the two ends
+            // of the treasure scale play every new level once. The hunter must
+            // walk that many extra steps for treasure and reach the exit, and
+            // the runner's way must pass at most one treasure, so treasure is
+            // a choice and not something on the way. An extra step is a step
+            // beyond the shortest way to the exit.
+            //
+            // Measured on 300 levels: the hunter's extra steps run from 10 to
+            // 98, and half of the levels give 34 to 60. The runner's way passes
+            // at most one treasure in 206 of them. A treasure count would not
+            // work as a target, because the hunter takes 6 or 7 treasures in 9
+            // of 10 levels.
+            //
+            // The limits are measured like the others (70% of searches of 50
+            // tries, with the runner at one treasure): "at least" goes up to 80
+            // (85%; 85 finds a level in 69%), and "at most" starts at 25 (74%;
+            // 20 finds one in 28%).
+            var detour = new Check
+            {
+                Id = "treasure_detour",
+                Label = "Treasure worth a detour",
+                Help = "The hunter walks this many extra steps for treasure and reaches the exit. The runner's way " +
+                       "passes little treasure, so treasure is a choice. An extra step is a step beyond the shortest way to the exit.",
+                Hint = "Widen the range of extra steps, or let the runner's way pass more treasure.",
+                Kind = CheckKind.SpectrumEnds,
+                Spectrum = "treasure",
+                TopMeasure = "extra_steps", TopUnit = "extra step|extra steps",
+                BottomMeasure = "taken:treasure", BottomUnit = "treasure|treasures", BottomAtMost = true,
+                NeedsAgents = true,
+                Settings =
+                {
+                    Toggle("enabled", "On", false),
+                    Number("min", "At least", 30, 0, 80, "Fewest extra steps the hunter walks for treasure."),
+                    Number("max", "At most", 60, 25, 100, "Most extra steps the hunter walks for treasure."),
+                    Quiet(Number("keep", "Runner's treasures", 1, 0, 7, "Most treasures on the runner's way, so treasure stays a choice.")),
+                },
+            };
+
+            g.Goal.Checks = new List<Check> { connectivity, distance, threats, survival, cases, fights, detour };
 
             // ── Personas ────────────────────────────────────────────────────
             // Every persona starts from one neutral player: it loses 0.01 a

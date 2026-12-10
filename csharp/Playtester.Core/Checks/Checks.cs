@@ -33,9 +33,11 @@ namespace Playtester.Core
         public bool Passed;             // it did what the check asks
         public bool Won;                // it reached the goal
         public bool Died;               // it lost (with Won false and Died false it stopped on the way)
+        public int Value = -1;          // what the check measured for this agent (its TopMeasure or BottomMeasure)
         public int Extra = -1;          // extra threats it took: beyond the fewest needed to reach the goal
         public int StatLeft = -1;       // the stat a lose condition watches (HP) at the end
         public List<int> Fights = new List<int>();   // the tiles of the threats it fought, in order
+        public List<int> Took = new List<int>();     // the tiles of the other things it took, in order
         public string Reason = "";
         public Playtrace Game;          // the whole game: its path, its moves, what it took
     }
@@ -69,6 +71,8 @@ namespace Playtester.Core
                 Check check = game.Goal.Checks[i];
                 results[i] = fast && !othersPassed ? NotRun(check, "Waits for the other rules.")
                                                    : Measure(game, level, check, seed, fast);
+                // A later rule that plays agents waits too once one has failed.
+                if (results[i].Ran && !results[i].Passed) othersPassed = false;
             }
             return new List<CheckResult>(results);
         }
@@ -383,17 +387,17 @@ namespace Playtester.Core
 
         // The two ends of a spectrum play the level once each, with the
         // amounts rolled from the level's seed like the real game (Almanac
-        // 7.3). The end at 100 must take from "min" to "max" extra threats and
-        // reach the goal. An extra threat is one beyond the fewest the hero
-        // must take on any way to the goal (ThreatsOnWay), so "extra" counts
-        // what the agent chose, not what the map forced. The end at 0 must
-        // reach the goal with at least "keep" of the stat a lose condition
-        // watches. In MiniDungeons the killer finds that many extra fights,
-        // and the coward gets out with HP to spare (Almanac 7.1 and 7.2).
+        // 7.3). The end at 100 must reach the goal with its TopMeasure from
+        // "min" to "max". The end at 0 must reach the goal with its
+        // BottomMeasure at least "keep" (or at most, with BottomAtMost). The
+        // measures are named in the definition (Measures), so a new rule is
+        // data. In MiniDungeons the fight rule asks the killer for extra
+        // fights and the coward for HP left, and the treasure rule asks the
+        // hunter for extra steps and the runner for few treasures on its way.
         //
         // The end at 100 plays first. With `fast`, the end at 0 plays only
-        // when the end at 100 passed. Value is the extra threats of the end
-        // at 100 and Cells its way, so pointing at the rule shows that way.
+        // when the end at 100 passed. Value is the measure of the end at 100
+        // and Cells its way, so pointing at the rule shows that way.
         static CheckResult SpectrumEnds(GameDefinition game, Level level, Check check, ulong seed, bool fast)
         {
             Spectrum spectrum = game.FindSpectrum(check.Spectrum);
@@ -412,38 +416,47 @@ namespace Playtester.Core
             }
             int min = Def.Setting(check, "min", 0);
             int max = Def.Setting(check, "max", int.MaxValue);
-            int keep = Def.Setting(check, "keep", int.MinValue);
+            int keep = Def.Setting(check, "keep", check.BottomAtMost ? int.MaxValue : int.MinValue);
             int stat = LoseStat(game);
             string goal = GoalName(game);
-            string statName = stat >= 0 ? game.Stats[stat].Label : "";
 
             AgentResult top = PlayEnd(game, level, seed, high, highEnd.At, spectrum.HighName, fewest, stat);
-            top.Passed = top.Won && top.Extra >= min && top.Extra <= max;
+            top.Value = (int)Math.Round(Measures.Of(game, level, top.Game, check.TopMeasure));
+            top.Passed = top.Won && top.Value >= min && top.Value <= max;
             string asked = max == int.MaxValue ? "at least " + min : min + " to " + max;
             if (top.Won)
-                top.Reason = "The " + top.Name + " found " + Plural(top.Extra, "extra fight", "extra fights") +
+                top.Reason = "The " + top.Name + " had " + Unit(check.TopUnit, top.Value) +
                              (top.Passed ? " and reached " + goal + "." : " (asked " + asked + ").");
             else
                 top.Reason = "The " + top.Name + (top.Died ? " died." : " did not reach " + goal + ".");
             r.Agents.Add(top);
-            r.Value = top.Extra;
+            r.Value = top.Value;
             r.Cells = new List<int>(top.Game.Path);
             r.Passed = top.Passed;
             r.Reason = top.Reason;
             if (fast && !top.Passed) return r;
 
             AgentResult bottom = PlayEnd(game, level, seed, low, lowEnd.At, spectrum.LowName, fewest, stat);
-            bottom.Passed = bottom.Won && (stat < 0 || bottom.StatLeft >= keep);
+            bottom.Value = (int)Math.Round(Measures.Of(game, level, bottom.Game, check.BottomMeasure));
+            bool within = check.BottomAtMost ? bottom.Value <= keep : bottom.Value >= keep;
+            bottom.Passed = bottom.Won && within;
             if (bottom.Won)
-                bottom.Reason = "The " + bottom.Name + " reached " + goal +
-                                (stat < 0 ? "." : " with " + bottom.StatLeft + " " + statName +
-                                                  (bottom.Passed ? "." : " (needs " + keep + ")."));
+                bottom.Reason = "The " + bottom.Name + " reached " + goal + " with " + Unit(check.BottomUnit, bottom.Value) +
+                                (within ? "." : check.BottomAtMost ? " (at most " + keep + ")." : " (needs " + keep + ").");
             else
                 bottom.Reason = "The " + bottom.Name + (bottom.Died ? " died." : " did not reach " + goal + ".");
             r.Agents.Add(bottom);
             r.Passed = top.Passed && bottom.Passed;
             r.Reason = top.Reason + " " + bottom.Reason;
             return r;
+        }
+
+        // "4 extra fights" from "extra fight|extra fights".
+        public static string Unit(string units, int n)
+        {
+            if (string.IsNullOrEmpty(units)) return n.ToString();
+            string[] words = units.Split('|');
+            return n + " " + (n == 1 || words.Length < 2 ? words[0] : words[1]);
         }
 
         // One game of the level by `persona`, with what a check needs to know.
@@ -465,13 +478,16 @@ namespace Playtester.Core
                 if (game.Objects[o].Category == Category.Threat) threats += t.Taken[o];
             a.Extra = Math.Max(0, threats - fewest);
             a.StatLeft = stat >= 0 && stat < t.Stats.Count ? t.Stats[stat] : -1;
-            // The first step onto a tile with a threat is a fight. The threat
-            // is gone afterwards, so a later step onto that tile is not.
+            // The first step onto a tile with a thing takes it. A threat is a
+            // fight. The thing is gone afterwards, so a later step onto that
+            // tile takes nothing.
             var seen = new HashSet<int>();
             for (int i = 1; i < t.Path.Count; ++i)
             {
                 int cell = t.Path[i], thing = level.Thing[cell];
-                if (thing >= 0 && game.Objects[thing].Category == Category.Threat && seen.Add(cell)) a.Fights.Add(cell);
+                if (thing < 0 || !seen.Add(cell) || game.Objects[thing].Blocks) continue;
+                if (game.Objects[thing].Category == Category.Threat) a.Fights.Add(cell);
+                else if (game.Objects[thing].Category == Category.Supplement) a.Took.Add(cell);
             }
             return a;
         }

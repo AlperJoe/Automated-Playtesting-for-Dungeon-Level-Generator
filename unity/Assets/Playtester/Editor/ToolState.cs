@@ -71,8 +71,9 @@ namespace Playtester.Editor
         // HoverCheck for an agent's way: this, then the persona's id.
         public const string AgentPathPrefix = "@agent:";
 
-        // HoverCheck for an agent of the rule that plays agents (Fights for a
-        // fighter): this, then the agent's place in the rule's result.
+        // HoverCheck for an agent of a rule that plays agents: this, then the
+        // rule's id, a colon and the agent's place in the rule's result
+        // ("@rule:fights:0" is the killer).
         public const string RuleAgentPrefix = "@rule:";
 
         // Who the Vanguard tab shows: 0 is the Scout, 1 and on are the
@@ -430,13 +431,14 @@ namespace Playtester.Editor
             return true;
         }
 
-        // The rule that played agents on the level on the map, or null when
-        // it is off or did not get to play.
-        public CheckResult AgentRule()
+        // The rules that played agents on the level on the map, in the game's
+        // order. A rule that is off or did not get to play is not here.
+        public List<CheckResult> AgentRules()
         {
+            var rules = new List<CheckResult>();
             foreach (CheckResult r in Report.Results)
-                if (r.Ran && r.Agents.Count > 0) return r;
-            return null;
+                if (r.Ran && r.Agents.Count > 0) rules.Add(r);
+            return rules;
         }
 
         public CheckResult ResultOf(string checkId)

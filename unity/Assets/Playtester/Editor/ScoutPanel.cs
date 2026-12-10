@@ -245,8 +245,12 @@ namespace Playtester.Editor
 
             // The rule that played agents, first: did the level keep it, and
             // how did each agent do.
-            VisualElement rule = ready ? RuleResult(window) : null;
-            if (rule != null) report.Add(rule);
+            if (ready)
+                foreach (CheckResult rule in state.AgentRules())
+                {
+                    VisualElement block = RuleResult(window, rule);
+                    if (block != null) report.Add(block);
+                }
             report.Add(Roster(window, members, index, ready));
             Outcome outcome = ready ? OutcomeOf(state, who) : new Outcome();
             report.Add(Top(state, who, outcome, ready));
@@ -277,17 +281,16 @@ namespace Playtester.Editor
 
         // ── The rule that plays agents ──────────────────────────────────────
 
-        // The designer's rule that plays agents (Fights for a fighter) on the
-        // level on the map: whether the level kept it, and each agent's game,
-        // with a green or red mark for each thing the rule asked. These are
-        // the rule's own games, with damage rolled like the game, so they can
-        // differ from the reports below when the Scout counts damage another
-        // way. Pointing at an agent shows its way and its fights on the map.
-        static VisualElement RuleResult(PlaytesterWindow window)
+        // A designer's rule that plays agents (Fights for a fighter, Treasure
+        // worth a detour) on the level on the map: whether the level kept it,
+        // and each agent's game, with a green or red mark for each thing the
+        // rule asked. These are the rule's own games, with damage rolled like
+        // the game, so they can differ from the reports below when the Scout
+        // counts damage another way. Pointing at an agent shows its way on the
+        // map and what it went for.
+        static VisualElement RuleResult(PlaytesterWindow window, CheckResult r)
         {
             ToolState state = window.State;
-            CheckResult r = state.AgentRule();
-            if (r == null) return null;
             Check check = state.Game.Goal.Checks.Find(c => c.Id == r.Id);
             if (check == null) return null;
             int min = Def.Setting(check, "min", 0), max = Def.Setting(check, "max", int.MaxValue);
@@ -319,24 +322,27 @@ namespace Playtester.Editor
                 if (i == 0)
                 {
                     string asked = max == int.MaxValue ? "at least " + min : min + " to " + max;
-                    lines.Add(RuleLine(a.Extra >= min && a.Extra <= max,
-                                       a.Extra + (a.Extra == 1 ? " extra fight" : " extra fights") + " (" + asked + ")"));
+                    lines.Add(RuleLine(a.Value >= min && a.Value <= max, Checks.Unit(check.TopUnit, a.Value) + " (" + asked + ")"));
                     lines.Add(RuleLine(a.Won, a.Won && stat >= 0 ? end + " with " + a.StatLeft + " " + statName : end));
                 }
                 else
                 {
                     lines.Add(RuleLine(a.Won, end));
-                    if (a.Won && stat >= 0)
-                        lines.Add(RuleLine(a.StatLeft >= keep, a.StatLeft + " " + statName + " left, " + keep + " needed"));
+                    if (a.Won)
+                    {
+                        bool within = check.BottomAtMost ? a.Value <= keep : a.Value >= keep;
+                        lines.Add(RuleLine(within, Checks.Unit(check.BottomUnit, a.Value) +
+                                                   (check.BottomAtMost ? ", at most " + keep : ", " + keep + " needed")));
+                    }
                 }
                 row.Add(lines);
                 row.tooltip = a.Reason;
-                string hover = ToolState.RuleAgentPrefix + i;
+                string hover = ToolState.RuleAgentPrefix + r.Id + ":" + i;
                 row.RegisterCallback<PointerEnterEvent>(e => window.SetHoverCheck(hover));
                 row.RegisterCallback<PointerLeaveEvent>(e => window.SetHoverCheck(""));
                 block.Add(row);
             }
-            block.Add(Theme.Text("Point at a hero to see where it walked and whom it fought.", "vg-body",
+            block.Add(Theme.Text("Point at a hero to see where it walked and what it went for.", "vg-body",
                                  "vg-rule-result__hint"));
             return block;
         }
