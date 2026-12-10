@@ -556,7 +556,9 @@ namespace Playtester.Core.Games
                     Id = "treasure", Name = "Treasure", LowName = "Shortcut Runner", HighName = "Treasure Hunter",
                     Description = "How far a player goes out of its way: not at all and in a hurry, not at all, or for every treasure.",
                     LowMeasure = "steps", HighMeasure = "taken:treasure",
-                    LowColor = 0x5B8FD6, HighColor = 0xE2B33C,   // cool blue for hurry, gold for treasure
+                    // The low ends of both scales share one colour (the coward's
+                    // and the runner's), so the low end reads the same on both.
+                    LowColor = 0x3FA592, HighColor = 0xE2B33C,   // the low ends' green-blue, gold for treasure
                     // Measured the same way. Straight, 97% of the change in
                     // treasure came by 70. The play changes in jumps that no
                     // bend can split: a treasure becomes worth a detour of 2

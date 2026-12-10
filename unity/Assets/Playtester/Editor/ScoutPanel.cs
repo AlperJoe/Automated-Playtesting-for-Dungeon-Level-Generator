@@ -164,7 +164,7 @@ namespace Playtester.Editor
         // The word on a mini button: the last word of the persona's name
         // ("Monster Killer" gives KILLER), or the first when the last is
         // "Player", which says nothing ("Regular Player" gives REGULAR).
-        static string ShortName(Persona p)
+        internal static string ShortName(Persona p)
         {
             string[] words = p.Name.Split(' ');
             string last = words[words.Length - 1];
@@ -173,7 +173,7 @@ namespace Playtester.Editor
         }
 
         // "Bruno the monster killer", or "The coward" without a nickname.
-        static string Called(Persona p)
+        internal static string Called(Persona p)
         {
             return string.IsNullOrEmpty(p.Nickname)
                 ? "The " + p.Name.ToLowerInvariant()
@@ -181,7 +181,7 @@ namespace Playtester.Editor
         }
 
         // A persona's picture in Editor/Art, or the Scout's when it has none.
-        static string PortraitOf(string personaId)
+        internal static string PortraitOf(string personaId)
         {
             string portrait = "agent-" + personaId;
             return Theme.Art(portrait) != null ? portrait : "scout";
@@ -262,7 +262,8 @@ namespace Playtester.Editor
             // A player on a scale has an "i" beside its name, with a card
             // about the scale behind it, while the scale is shown.
             VisualElement info = ready && who.Scale != null ? ScaleInfo(state.Game, who.Scale, report) : null;
-            report.Add(Top(state, who, outcome, ready, info));
+            var plate = new PlateView();
+            report.Add(Top(state, who, outcome, ready, info, plate));
             if (!state.HasLevel)
             {
                 report.Add(Theme.Text("Choose an expedition on the right.", "vg-body", "vg-scout__waiting"));
@@ -275,7 +276,7 @@ namespace Playtester.Editor
             }
             // The answer first, right under the stamp; then what it took and
             // the way to watch it; then how damage was counted.
-            if (who.Scale != null) report.Add(ScaleBlock(window, who));
+            if (who.Scale != null) report.Add(ScaleBlock(window, who, plate));
             report.Add(Numbers(window, who, outcome, index));
             VisualElement took = Took(state, outcome);
             if (took != null) report.Add(took);
@@ -439,7 +440,7 @@ namespace Playtester.Editor
                 cell.AddToClassList("vg-roster__member");
                 if (i == selected) cell.AddToClassList("vg-roster__member--on");
                 if (o.Known) cell.AddToClassList(o.Alive ? "vg-roster__member--won" : "vg-roster__member--died");
-                var face = Theme.Picture(m.Portrait, 50, 60, "vg-roster__face");
+                VisualElement face = Face(m, 50, 60, "vg-roster__face", 2f);
                 face.Add(Theme.Halftone("halftone-portrait", 4));
                 cell.Add(face);
                 cell.Add(ScaleStrip(m));
@@ -480,7 +481,16 @@ namespace Playtester.Editor
 
         // ── The portrait, the name plate and the stamp ──────────────────────
 
-        static VisualElement Top(ToolState state, Member who, Outcome o, bool ready, VisualElement info)
+        // The parts of the portrait and the name plate that a scale's handle
+        // changes while it is dragged (ScaleBlock), before the report is
+        // built again.
+        class PlateView
+        {
+            public VisualElement Frame;
+            public Label Rank, Name, Motto;
+        }
+
+        static VisualElement Top(ToolState state, Member who, Outcome o, bool ready, VisualElement info, PlateView view)
         {
             var top = Widgets.Row("vg-scout__top");
 
@@ -489,11 +499,11 @@ namespace Playtester.Editor
             // the name plate beside it stays clear.
             var portrait = new VisualElement { pickingMode = PickingMode.Ignore };
             portrait.AddToClassList("vg-portrait");
-            bool split = who.Scale != null && who.Share > 0f && who.Share < 1f;
-            var frame = Theme.Picture(split ? who.PortraitLo : who.Portrait, 104, 124, "vg-portrait__frame");
-            if (split) AddUpperPortrait(frame, who, 104, 124);
-            frame.Add(Theme.Halftone("halftone-portrait", 5));
+            var frame = new VisualElement { pickingMode = PickingMode.Ignore };
+            frame.AddToClassList("vg-portrait__frame");
+            ShowPortrait(frame, who);
             portrait.Add(frame);
+            view.Frame = frame;
             top.Add(portrait);
 
             // A name plate like a poster's: the rank on a red strip, the name
@@ -502,15 +512,22 @@ namespace Playtester.Editor
             texts.AddToClassList("vg-scout__texts");
             var plate = new VisualElement();
             plate.AddToClassList("vg-scout__plate");
-            plate.Add(Theme.Text(who.Rank, "vg-heavy", "vg-scout__rank"));
+            view.Rank = Theme.Text(who.Rank, "vg-heavy", "vg-scout__rank");
+            plate.Add(view.Rank);
             var nameRow = Widgets.Row("vg-scout__name-row");
-            nameRow.Add(Theme.Text(who.Name, "vg-stencil", "vg-scout__name"));
+            Label name = Theme.Text(who.Name, "vg-stencil", "vg-scout__name");
+            view.Name = name;
+            nameRow.Add(name);
             if (info != null) nameRow.Add(info);
             plate.Add(nameRow);
+            // A long name ("TREASURE 85") gets smaller, so the "i" still fits.
+            name.RegisterCallback<GeometryChangedEvent>(e => FitName(name, plate, info));
+            plate.RegisterCallback<GeometryChangedEvent>(e => FitName(name, plate, info));
             var rule = new VisualElement { pickingMode = PickingMode.Ignore };
             rule.AddToClassList("vg-scout__rule");
             plate.Add(rule);
-            plate.Add(Theme.Text(who.Motto, "vg-body", "vg-scout__motto"));
+            view.Motto = Theme.Text(who.Motto, "vg-body", "vg-scout__motto");
+            plate.Add(view.Motto);
             texts.Add(plate);
 
             string word = !ready || !o.Known ? "" : o.Alive ? "SURVIVED" : o.Stuck ? "STUCK" : "DIED";
@@ -539,13 +556,57 @@ namespace Playtester.Editor
             return top;
         }
 
-        // The upper reference player over the right part of the portrait, as
-        // wide as the player is far along from the lower one, with a brass
-        // seam where the two meet. `width` and `height` are the frame's, with
-        // its 3 px ink border.
-        static void AddUpperPortrait(VisualElement frame, Member who, float width, float height)
+        const float NameSize = 44f, NameSizeLeast = 26f;   // vg-scout__name's size, and the smallest it may get
+
+        // The name as big as the plate allows beside the "i": its own size
+        // when it fits, else smaller, down to NameSizeLeast. It is measured at
+        // its present size, so a shorter name grows back.
+        static void FitName(Label name, VisualElement plate, VisualElement info)
         {
-            float inner = width - 6f, innerHeight = height - 6f;
+            float room = plate.layout.width;
+            if (info != null) room -= info.layout.width + info.resolvedStyle.marginLeft;
+            float now = name.resolvedStyle.fontSize;
+            if (float.IsNaN(room) || room <= 0f || float.IsNaN(now) || now <= 0f) return;
+            Vector2 need = name.MeasureTextSize(name.text, 0f, VisualElement.MeasureMode.Undefined,
+                                                0f, VisualElement.MeasureMode.Undefined);
+            if (need.x <= 0f) return;
+            float atFull = need.x * NameSize / now;
+            float size = atFull <= room ? NameSize : Mathf.Max(NameSizeLeast, Mathf.Floor(NameSize * room / atFull * 0.97f));
+            if (Mathf.Abs(size - now) > 0.5f) name.style.fontSize = size;
+        }
+
+        // The portrait in its frame: the member's picture, or for a player
+        // between two reference players both of them, split where it stands,
+        // with halftone dots over it. Called again while a scale's handle is
+        // dragged.
+        static void ShowPortrait(VisualElement frame, Member who)
+        {
+            frame.Clear();
+            bool split = who.Scale != null && who.Share > 0f && who.Share < 1f;
+            Texture2D t = Theme.Art(split ? who.PortraitLo : who.Portrait);
+            frame.style.backgroundImage = t != null ? new StyleBackground(t) : new StyleBackground(StyleKeyword.None);
+            if (split) AddUpperPortrait(frame, who, 104, 124, 3f);
+            frame.Add(Theme.Halftone("halftone-portrait", 5));
+        }
+
+        // A member's face at any size, split like the portrait when the member
+        // stands between two reference players on a scale (the mini buttons,
+        // the tab). `border` is the width of the element's own border.
+        internal static VisualElement Face(Member m, float width, float height, string className, float border)
+        {
+            bool split = m.Scale != null && m.Share > 0f && m.Share < 1f;
+            VisualElement face = Theme.Picture(split ? m.PortraitLo : m.Portrait, width, height, className);
+            if (split) AddUpperPortrait(face, m, width, height, border);
+            return face;
+        }
+
+        // The upper reference player over the right part of a picture, as
+        // wide as the player is far along from the lower one, with a brass
+        // seam where the two meet. `width` and `height` are the picture's,
+        // with a border of `border` on each side.
+        static void AddUpperPortrait(VisualElement frame, Member who, float width, float height, float border)
+        {
+            float inner = width - 2f * border, innerHeight = height - 2f * border;
             float cut = Mathf.Round(inner * (1f - who.Share));
             var clip = new VisualElement { pickingMode = PickingMode.Ignore };
             clip.AddToClassList("vg-portrait__clip");
@@ -562,35 +623,33 @@ namespace Playtester.Editor
 
         // ── The scale ───────────────────────────────────────────────────────
 
-        // The scale: the coloured track and the reference players' names
-        // under it in their colours (a name jumps to its point). There is no
-        // title: the name plate above already says which scale this is, and
-        // its "i" explains it (ScaleInfo).
-        static VisualElement ScaleBlock(PlaytesterWindow window, Member who)
+        // The scale on its plate: dark with faint dots, edged on the left in
+        // the scale's low colour and on the right in its high colour, so it
+        // stands out from the report. There is no title: the name plate above
+        // already says which scale this is, and its "i" explains it
+        // (ScaleInfo). While the handle is dragged, the portrait and the name
+        // plate follow it (PlateView); letting go plays the level again.
+        static VisualElement ScaleBlock(PlaytesterWindow window, Member who, PlateView view)
         {
             GameDefinition game = window.State.Game;
             Spectrum scale = who.Scale;
             string scaleId = scale.Id;
-            var block = Widgets.Row("vg-scale");
-            var column = new VisualElement();
-            column.AddToClassList("vg-scale__column");
-            column.Add(new ScaleTrack(who.Point, scale, point => window.SetScalePoint(scaleId, point)));
-
-            var names = Widgets.Row("vg-scale__names");
-            foreach (SpectrumPoint p in scale.Points)
+            var block = new VisualElement();
+            block.AddToClassList("vg-scale");
+            block.style.borderLeftColor = ScaleGradient.Low(scale);
+            block.style.borderRightColor = ScaleGradient.High(scale);
+            block.Add(Theme.Halftone("halftone-bone", 6));
+            var track = new ScaleTrack(game, scale, who.Point, point => window.SetScalePoint(scaleId, point));
+            track.Moved += point =>
             {
-                Persona reference = game.FindPersona(p.Persona);
-                if (reference == null) continue;
-                int at = (int)System.Math.Round(p.At);
-                var name = Theme.Text(ShortName(reference), "vg-stencil-bold", "vg-scale__name");
-                name.style.color = ScaleGradient.At(scale, p.At);
-                if (at == who.Point) name.AddToClassList("vg-scale__name--on");
-                name.tooltip = Called(reference) + ", at " + at + ".";
-                name.RegisterCallback<ClickEvent>(e => window.SetScalePoint(scaleId, at));
-                names.Add(name);
-            }
-            column.Add(names);
-            block.Add(column);
+                Member m = ScaleMember(game, scale, point);
+                if (m == null || view.Frame == null) return;
+                ShowPortrait(view.Frame, m);
+                view.Rank.text = m.Rank;
+                view.Name.text = m.Name;
+                view.Motto.text = m.Motto;
+            };
+            block.Add(track);
             return block;
         }
 

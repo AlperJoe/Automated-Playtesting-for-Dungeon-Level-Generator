@@ -1123,10 +1123,12 @@
 }
 
 .vg-scout__name {
+    flex-shrink: 0;
     font-size: 44px;
     color: var(--bone);
     margin: -2px 0 -6px;
     letter-spacing: 1px;
+    white-space: nowrap;
 }
 
 .vg-scout__rule {
@@ -1289,18 +1291,6 @@
     color: var(--bone);
 }
 
-/* A scale on its top player's report: no title (the name plate says which
-   scale it is), a bar in the scale's colours from the low end to the high
-   end (ScaleGradient) with a notch at each reference player, a bone handle
-   and a brass tag with the number. The names under it, in their colours,
-   jump to their points. The "i" beside the player's name (vg-info) opens a
-   card with the reference players. Between two reference players the portrait shows both,
-   split where the player stands, with a brass seam. */
-.vg-scale {
-    align-items: flex-start;
-    margin-bottom: 14px;
-}
-
 /* The "i" beside a scale player's name: a brass disc with an ink "i" and a
    red copy a little to the side, like two print plates that do not quite
    line up. Pointing at it presses the disc onto the red one. */
@@ -1355,14 +1345,30 @@
     -unity-text-align: middle-center;
 }
 
-.vg-scale__column {
-    flex-grow: 1;
-    flex-shrink: 1;
+/* A scale on its top player's report, drawn like an instrument on a
+   poster (ScaleTrack). It sits on its own plate: soot with faint bone dots,
+   an ink frame, and side edges in the scale's two end colours (set in
+   code). No title: the name plate above says which scale it is, and its "i"
+   explains it. The bar is 20 segments, one for each step of 5, lit from the
+   middle reference player to the handle. A pin crosses the bar at each
+   reference player. The handle is the player's round face, split between
+   the two nearest reference players like the portrait, with a brass tag
+   above it. The names under the bar stand at their points in their colours
+   (set in code); the two the point mixes are bright, the one the handle
+   stands on is underlined. Between two reference players the portrait also
+   shows both, split where the player stands, with a brass seam. */
+.vg-scale {
+    margin-bottom: 14px;
+    padding: 6px 22px 4px;
+    background-color: var(--soot);
+    border-width: 2px;
+    border-color: var(--ink-deep);
+    border-left-width: 5px;
+    border-right-width: 5px;
 }
 
-.vg-scale__track {
-    height: 54px;
-    margin: 0 6px;
+.vg-scale__area {
+    height: 62px;
     cursor: resize-horizontal;
 }
 
@@ -1370,34 +1376,44 @@
     position: absolute;
     left: 0;
     right: 0;
-    top: 31px;
-    height: 10px;
-    border-width: 1px;
+    top: 33px;
+    height: 20px;
+    background-color: var(--ink-deep);
+    border-width: 2px;
     border-color: var(--ink-deep);
 }
 
-.vg-scale__notch {
+.vg-scale__pin {
     position: absolute;
-    top: 43px;
-    width: 2px;
-    height: 7px;
+    top: 28px;
+    width: 3px;
+    height: 30px;
     margin-left: -1px;
-    background-color: var(--line);
+    background-color: var(--ink-deep);
 }
 
-.vg-scale__handle {
+.vg-scale__pin-cap {
     position: absolute;
-    top: 26px;
-    width: 14px;
-    height: 20px;
+    left: -2px;
+    top: -2px;
+    width: 7px;
+    height: 4px;
     background-color: var(--bone);
-    border-width: 2px;
-    border-color: var(--ink);
+}
+
+/* Where a click would land, while the pointer is over the bar. */
+.vg-scale__ghost {
+    position: absolute;
+    top: 30px;
+    width: 2px;
+    height: 26px;
+    background-color: var(--bone);
+    opacity: 0.55;
 }
 
 .vg-scale__pointer {
     position: absolute;
-    top: 19px;
+    top: 15px;
     width: 10px;
     height: 10px;
     background-color: var(--brass);
@@ -1408,7 +1424,7 @@
     position: absolute;
     top: 0;
     width: 40px;
-    height: 24px;
+    height: 22px;
     align-items: center;
     justify-content: center;
     background-color: var(--brass);
@@ -1417,26 +1433,92 @@
 .vg-scale__number {
     margin: 0;
     padding: 0;
-    font-size: 20px;
+    font-size: 19px;
     color: var(--ink);
     -unity-text-align: middle-center;
 }
 
-.vg-scale__track:focus .vg-scale__handle {
+/* The handle: a dark disc a little to the side, and the face over it in a
+   bone ring. It grows a little while it is dragged, and its ring turns
+   brass when the scale has the keyboard. */
+.vg-scale__medal {
+    position: absolute;
+    top: 27px;
+    width: 32px;
+    height: 32px;
+    transition-property: scale;
+    transition-duration: 0.08s;
+}
+
+.vg-scale__area--drag .vg-scale__medal {
+    scale: 1.12 1.12;
+}
+
+.vg-scale__medal-shadow {
+    position: absolute;
+    left: 3px;
+    top: 3px;
+    width: 32px;
+    height: 32px;
+    border-radius: 16px;
+    background-color: var(--ink-deep);
+}
+
+.vg-scale__face {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 32px;
+    height: 32px;
+    border-radius: 16px;
+    border-width: 2px;
+    border-color: var(--bone);
+    overflow: hidden;
+    background-color: var(--raised);
+    -unity-background-scale-mode: scale-and-crop;
+}
+
+.vg-scale__area:focus .vg-scale__face {
     border-color: var(--brass);
 }
 
-.vg-scale__names {
-    justify-content: space-between;
-    margin: 2px 6px 0;
+.vg-scale__face-clip {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    overflow: hidden;
 }
 
-/* The colour of each name is set in code, from the scale. */
+.vg-scale__face-upper {
+    position: absolute;
+    top: 0;
+    width: 28px;
+    height: 28px;
+    -unity-background-scale-mode: scale-and-crop;
+}
+
+.vg-scale__face-seam {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background-color: var(--brass);
+}
+
+.vg-scale__names {
+    height: 21px;
+    margin-top: 1px;
+}
+
 .vg-scale__name {
-    padding-bottom: 1px;
-    font-size: 13px;
-    letter-spacing: 1px;
-    opacity: 0.75;
+    position: absolute;
+    top: 0;
+    margin: 0;
+    padding: 0 0 1px;
+    font-size: 15px;
+    letter-spacing: 1.2px;
+    white-space: nowrap;
     border-bottom-width: 2px;
     border-bottom-color: rgba(0, 0, 0, 0);
     cursor: link;
@@ -1444,13 +1526,15 @@
     transition-duration: 0.1s;
 }
 
+.vg-scale__name--far {
+    opacity: 0.35;
+}
+
 .vg-scale__name:hover {
     opacity: 1;
 }
 
-.vg-scale__name--on,
-.vg-scale__name--on:hover {
-    opacity: 1;
+.vg-scale__name--on {
     border-bottom-color: var(--bone);
 }
 
