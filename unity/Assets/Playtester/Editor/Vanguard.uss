@@ -1350,8 +1350,8 @@
    of the scale's colours, a thin ink frame with slightly round corners, and
    side edges in the scale's two end colours (set in code). No title: the name plate above says which scale it is, and its "i"
    explains it. The bar is 20 segments, one for each step of 5, lit from the
-   middle reference player to the handle. A pin crosses the bar at each
-   reference player. The handle is the player's round face, split between
+   middle reference player to the handle. A short line in each reference
+   player's colour leads from the bar down to its name. The handle is the player's round face, split between
    the two nearest reference players like the portrait, with a brass tag
    above it. The names under the bar stand at their points in their colours
    (set in code); the two the point mixes are bright, the one the handle
@@ -1386,22 +1386,13 @@
     border-radius: 2px;
 }
 
-.vg-scale__pin {
+/* A short line under the bar at each reference player, in its colour (set
+   in code), leading down to its name. */
+.vg-scale__tick {
     position: absolute;
-    top: 30px;
+    top: 51px;
     width: 2px;
-    height: 24px;
-    margin-left: -1px;
-    background-color: rgba(10, 9, 12, 0.85);
-}
-
-.vg-scale__pin-cap {
-    position: absolute;
-    left: -2px;
-    top: -1px;
-    width: 6px;
-    height: 2px;
-    background-color: var(--bone);
+    height: 9px;
 }
 
 /* A faint wash of the scale's own colours over the plate's soot. */
@@ -3912,6 +3903,41 @@
     font-size: 13px;
     color: var(--muted);
     white-space: normal;
+}
+
+/* The low-end player's stat left, from 0 to its start value, with a bone
+   notch at the limit (the coward's HP and the 30 it must keep). */
+.vg-rule-result__bar {
+    width: 140px;
+    height: 6px;
+    margin: 4px 0 2px 14px;
+    background-color: var(--ink-deep);
+    border-radius: 3px;
+}
+
+.vg-rule-result__bar-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    border-radius: 3px;
+}
+
+.vg-rule-result__bar-fill--ok {
+    background-color: var(--alive);
+}
+
+.vg-rule-result__bar-fill--no {
+    background-color: var(--blood);
+}
+
+.vg-rule-result__bar-notch {
+    position: absolute;
+    top: -3px;
+    width: 2px;
+    height: 12px;
+    margin-left: -1px;
+    background-color: var(--bone);
 }
 
 .vg-rule-result__hint {

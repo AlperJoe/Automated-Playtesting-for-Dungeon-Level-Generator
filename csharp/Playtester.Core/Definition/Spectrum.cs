@@ -35,13 +35,20 @@ namespace Playtester.Core
     {
         public double At;            // its place, from 0 to 100
         public string Persona = "";  // the persona's id
+        // The player's name at this point of this spectrum, when it is not
+        // the persona's own nickname. One persona can stand on two spectra
+        // (the regular player is Brad on the fight scale and Chad on the
+        // treasure scale), and each point keeps its own name so the two
+        // scales do not mix. Empty uses the persona's nickname.
+        public string Nickname = "";
 
         public SpectrumPoint() { }
 
-        public SpectrumPoint(double at, string persona)
+        public SpectrumPoint(double at, string persona, string nickname = "")
         {
             At = at;
             Persona = persona;
+            Nickname = nickname ?? "";
         }
 
         public SpectrumPoint Clone() => (SpectrumPoint)MemberwiseClone();

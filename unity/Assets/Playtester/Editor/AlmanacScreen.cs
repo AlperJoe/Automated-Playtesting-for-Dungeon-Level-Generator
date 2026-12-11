@@ -302,7 +302,7 @@ namespace Playtester.Editor
                         "[chart-eval-apart]"),
                     new Decision("11.6",
                         "On the level the tool shows, each rule that plays agents is checked once more with 10 other damage rolls, and its result says on how many of them it holds.",
-                        "Requiring the rule on most rolls during the search would make each search about ten times slower, because every try would play ten times. Counting it once for the level that is shown costs about 0.1 s for each rule. The designer then sees how much the level rests on luck, and can ask for another level when the count is low."),
+                        "Requiring the rule on most rolls during the search would make each search about ten times slower, because every try would play ten times. Counting it once for the level that is shown costs about 0.1 s for each rule. The designer then sees how much the level rests on luck, and can ask for another level when the count is low. The tool claims to find a level whose play meets the target with the level's own roll. A search that also needed most other rolls would serve a claim the tool does not make, so it would be slower for nothing."),
                 },
             },
         };
@@ -674,7 +674,7 @@ namespace Playtester.Editor
             block.AddToClassList("vg-alm__axes");
             block.Add(Axis("FIGHT SCALE", "Who plays the level?", "FROM FEAR TO DESIRE",
                            Stop.Faces("Otto, the coward", "0", "agent-coward"),
-                           Stop.Faces("The regular player", "50", "agent-regular"),
+                           Stop.Faces("Brad, the regular player", "50", "agent-regular"),
                            Stop.Faces("Bruno, the killer", "100", "agent-killer")));
             return block;
         }

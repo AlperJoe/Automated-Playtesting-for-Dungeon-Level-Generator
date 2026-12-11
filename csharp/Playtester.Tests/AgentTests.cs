@@ -87,6 +87,10 @@ namespace Playtester.Tests
                 Check(s.LowColor != 0 && s.HighColor != 0 && s.LowColor != s.HighColor, s.Id + ": its two ends have their own colours");
             Check(game.Clone().FindSpectrum("treasure").HighColor == treasure.HighColor, "a copy keeps the colours");
             Check(treasure.LowColor == game.FindSpectrum("fight").LowColor, "the runner's end has the coward's colour");
+            CheckEq(game.FindSpectrum("fight").Points[1].Nickname, "Brad", "the regular player is Brad on the fight scale");
+            CheckEq(treasure.Points[1].Nickname, "Chad", "and Chad on the treasure scale");
+            CheckEq(game.Clone().FindSpectrum("treasure").Points[1].Nickname, "Chad", "a copy keeps the names");
+            CheckEq(game.FindSpectrum("fight").Points[0].Nickname, "", "the coward keeps its own nickname");
 
             // The bend: the handle's references stay where they are, the bend
             // never goes down, and a straight scale is its own handle.

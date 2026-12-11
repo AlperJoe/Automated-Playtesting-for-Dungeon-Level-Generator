@@ -604,7 +604,7 @@ table.small .no { color: var(--ink-soft); }
           <div class="track">
             <div class="track__line"></div>
             <div class="stop stop--l"><div class="faces"><img class="face" src="data:image/webp;base64,{{IMG_AGENT_COWARD}}" alt=""></div><b>Otto, the coward</b><span>0</span></div>
-            <div class="stop stop--m"><div class="faces"><img class="face" src="data:image/webp;base64,{{IMG_AGENT_REGULAR}}" alt=""></div><b>The regular player</b><span>50</span></div>
+            <div class="stop stop--m"><div class="faces"><img class="face" src="data:image/webp;base64,{{IMG_AGENT_REGULAR}}" alt=""></div><b>Brad, the regular player</b><span>50</span></div>
             <div class="stop stop--r"><div class="faces"><img class="face" src="data:image/webp;base64,{{IMG_AGENT_KILLER}}" alt=""></div><b>Bruno, the killer</b><span>100</span></div>
           </div>
         </div>
@@ -975,7 +975,7 @@ table.small .no { color: var(--ink-soft); }
         <span class="label">Decision</span>
         <p class="dec__text">On the level the tool shows, each rule that plays agents is checked once more with 10 other damage rolls, and its result says on how many of them it holds.</p>
         <span class="label why">Why</span>
-        <p>Requiring the rule on most rolls during the search would make each search about ten times slower, because every try would play ten times. Counting it once for the level that is shown costs about 0.1 s for each rule. The designer then sees how much the level rests on luck, and can ask for another level when the count is low.</p>
+        <p>Requiring the rule on most rolls during the search would make each search about ten times slower, because every try would play ten times. Counting it once for the level that is shown costs about 0.1 s for each rule. The designer then sees how much the level rests on luck, and can ask for another level when the count is low. The tool claims to find a level whose play meets the target with the level's own roll. A search that also needed most other rolls would serve a claim the tool does not make, so it would be slower for nothing.</p>
       </div>
     </article>
   </section>

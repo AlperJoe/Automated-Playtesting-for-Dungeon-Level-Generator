@@ -547,7 +547,7 @@ namespace Playtester.Core.Games
                     Points =
                     {
                         new SpectrumPoint(0, "coward"),
-                        new SpectrumPoint(50, "regular"),
+                        new SpectrumPoint(50, "regular", "Brad"),
                         new SpectrumPoint(100, "killer"),
                     },
                 },
@@ -570,7 +570,7 @@ namespace Playtester.Core.Games
                     Points =
                     {
                         new SpectrumPoint(0, "runner"),
-                        new SpectrumPoint(50, "regular"),
+                        new SpectrumPoint(50, "regular", "Chad"),
                         new SpectrumPoint(100, "hunter"),
                     },
                 },
