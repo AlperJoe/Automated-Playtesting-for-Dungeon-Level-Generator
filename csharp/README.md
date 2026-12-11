@@ -60,14 +60,22 @@ Modeling": it loses 0.01 a step and gets 0.5 for the exit. Dying costs 10,
 more than anything a level can give, so no persona trades its life for
 points (Holmgård et al. 2018 give every persona a death penalty too). Each
 HP left at the exit is worth 0.003, so HP is worth keeping; this weight is
-not in the papers. Each persona then moves one weight to one end of an axis:
+not in the papers. Each persona then moves its weights to one end of a
+scale (see "The spectra" below). The damage assumed is the damage the
+persona expects from a monster it has not fought (`Persona.Risk`):
 
-| Persona | Axis | Step | Monster | Treasure | Death | Exit | HP left |
-|---|---|---|---|---|---|---|---|
-| Shortcut Runner | hurry | −0.02 | | | −10 | 0.5 | 0.003 |
-| Coward | fight, avoiding end | −0.01 | −0.1 | | −10 | 0.5 | 0.003 |
-| Monster Killer | fight, seeking end | −0.01 | 1 | | −10 | 0.5 | 0.003 |
-| Treasure Hunter | treasure | −0.01 | | 1 | −10 | 0.5 | 0.003 |
+| Persona | Scale and end | Step | Monster | Treasure | Death | Exit | HP left | Keep-away | Damage assumed |
+|---|---|---|---|---|---|---|---|---|---|
+| Coward (Otto) | fight, 0 | −0.01 | −0.1 | | −10 | 0.5 | 0.05 | −0.3 | 14 |
+| Regular Player | both, 50 | −0.01 | | | −10 | 0.5 | 0.003 | | 14 |
+| Monster Killer (Bruno) | fight, 100 | −0.01 | 0.75 | | −10 | 0.5 | 0.003 | | 13 |
+| Shortcut Runner (Rosa) | treasure, 0 | −0.03 | | | −10 | 0.5 | 0.003 | | 11 |
+| Treasure Hunter (Greta) | treasure, 100 | −0.01 | | 0.75 | −10 | 0.5 | 0.003 | | 14 |
+
+Each end sits where turning its want up changes nothing more: 0.75 a kill,
+1 and 2 gave the same games, and so did 0.75 to 4 a treasure and −0.03 to
+−0.3 a step. Keep-away (`Persona.NearThreat`) is paid for each step beside a
+monster.
 
 On its own, the hurry axis changes almost nothing, because a player who
 wants nothing else already takes the shortest way; the death weight alone
@@ -75,9 +83,10 @@ changes nothing either. They change how much a persona pays for what it
 wants. Potions have no weight: they only help the other goals. With the
 weight on HP left, a potion's 10 HP are worth 0.03. That is more than a
 detour of one tile (2 steps) costs the base (0.02) and less than it costs
-the runner (0.04), so a hurt persona drinks a potion next to its way and
-the runner keeps its hurry. A fight (14 HP assumed) costs the runner as
-much as 2 steps, and the others as much as 4.
+the runner (0.06), so a hurt persona drinks a potion next to its way and
+the runner keeps its hurry. A fight costs the HP it is expected to take, as
+much as about 4 steps for the base and about one step for the runner, which
+hurries and expects 11.
 
 All personas use the same agent (`Agents/Agent.cs`). It sees the whole map
 and the hero's stats, but not the damage rolled for a monster. It picks a
@@ -91,8 +100,9 @@ share of the way from the best case to the worst case (`Rules.AtShare`): 0
 is the best case (5), 0.5 the middle (9), 1 the worst case (14), and more
 than 1 assumes more than the worst. When two plans score the same, it
 takes the one where the hero loses less HP (a potion drunk later does not
-undo the damage), and then the one that leaves more HP. The MiniDungeons
-personas assume the worst case (Risk 1), so they keep a margin of HP. When
+undo the damage), and then the one that leaves more HP. Most MiniDungeons
+personas assume the worst case (Risk 1), so they keep a margin of HP; the
+killer assumes 13 and the runner 11. When
 every plan ends in death with that damage, the hero is cornered. It then
 asks the solver for a way from where it stands to the exit that it survives
 with the same damage (`Solver.SolveFrom`), and walks that way to the next
@@ -115,32 +125,96 @@ default). `Agents.Replay` plays a given way instead, for example the Scout's
 way, so the tool can say what he takes and show his way as a game; a
 `PathPilot` walks it. An agent and a path pilot are both an `IPilot`, so the
 tool's game screen can be driven by either. A persona with `Active = false`
-stays in the definition but the tool does not show or play it; the MiniDungeons
-coward is switched off this way.
+stays in the definition but the tool does not show or play it on its own; the
+MiniDungeons coward, regular player and runner are switched off this way, and
+the tool reaches them through the scales.
 
-## The fight spectrum
+## The spectra
 
 A spectrum is one way in which players differ, set with one number from 0
-to 100 (`Spectrum.cs`). MiniDungeons has one, `fight`: how a player feels
-about monsters. Three reference personas stand on it. At 0 the coward fears
-monsters: it avoids every fight it can, keeps away from monsters
-(`Persona.NearThreat`) and goes to heal when hurt. At 50 the regular player
-has no wish about monsters; it is the base every persona starts from. At
-100 the killer seeks monsters and assumes they hit a little less hard (13).
-`Spectrum.At` makes the persona at any other point by moving every weight in
-a straight line between the two references beside it. The coward and the
-regular player are switched off as personas of their own.
+to 100 (`Definition/Spectrum.cs`). MiniDungeons has two, and the tool shows
+each as a scale. Three reference personas stand on each.
 
-On 300 generated levels the persona's optional fights never drop as the
-point rises, and HP at the exit never rises. Between 0 and 50 the fights
-hardly change, because only about one monster in nine levels can be avoided
-on the shortest way; that half changes how much the player heals and how far
-it walks (potions per game 1.93 at 0 and 1.27 at 50, steps 29.3 and 22.1).
-The coward walks beside a monster about as often as the regular player
-(3.30 and 3.39 times per game), although it walks further. Between 50 and
-100 most of the change in fights comes between 50 and
-70. The killer's lower risk takes effect from 75, where deaths go from 2 to
-7 in 300 games.
+- `fight`, how a player feels about monsters: the coward at 0 fears them
+  (it avoids every fight it can, keeps away from monsters and goes to heal
+  when hurt), the regular player at 50 has no wish about them, and the
+  killer at 100 seeks them.
+- `treasure`, how far a player goes out of its way: the runner at 0 hurries,
+  the regular player at 50 has no wish, and the hunter at 100 goes for every
+  treasure.
+
+`Spectrum.At` makes the persona at any point by moving every weight in a
+straight line between the two references beside it. The play does not
+change evenly along that line: most of the change in fights comes between 50
+and 70, and most of the change in treasure between 50 and 60. So each
+spectrum has a `Bend`, 21 points for the handle at 0, 5, ..., 100, and
+`Spectrum.AtHandle` plays the persona at the bent point. With the bend, each
+step of 5 of the handle changes the play about as much. The bend is measured
+on the spectrum's two named measures (`LowMeasure` for the half below 50,
+`HighMeasure` above; HP at the exit and extra fights for `fight`, steps and
+treasures for `treasure`).
+
+A spectrum also names the colours of its two ends (`LowColor`, `HighColor`),
+which the tool draws its scale with, and a point can give its player a name of
+its own (`SpectrumPoint.Nickname`): the regular player is Brad on the fight
+scale and Chad on the treasure scale.
+
+## Measuring the scales
+
+    LS_BRIDGE_DIR=build dotnet run --project csharp/Playtester.Tests -- --scales [levels]
+
+It plays the player at every point from 0 to 100 on the levels (300 by
+default, from 1000, 1097, 1194 and so on) and reads each scale's two
+measures. In each half, the handle gets the point that has made the same
+share of the half's change as the handle has of the half. A point can jump
+inside one whole point, because many levels change their way at the same
+weight, so it is found by halving the gap between two whole points six
+times. It prints the measures at every point, the bend to copy into the
+game definition by hand, and the measures at each handle with that bend.
+Run it again after a change to the generator or to a persona.
+
+## Rules that play agents
+
+A designer rule can play agents (`CheckKind.SpectrumEnds`). The two ends of
+a spectrum play the level once, with the damage rolled from the level's own
+number. The rule names its measures in the definition (`TopMeasure` and
+`TopUnit` for the high end, `BottomMeasure`, `BottomUnit` and
+`BottomAtMost` for the low end), and `Agents/Measures.cs` reads them from a
+game: `steps`, `extra_steps` (steps beyond the shortest way to the exit),
+`extra_threats` (fights beyond the fewest needed), `stat_left` (the main
+stat at the end, 0 when lost) and `taken:<object>`. MiniDungeons has two
+such rules:
+
+- `fights`, "Monsters for a monster killer": the killer's `extra_threats`
+  from 3 to 5 and the exit reached, and the coward's `stat_left` at least 30
+  (a quiet setting).
+- `treasure_detour`, "Treasure worth a detour": the hunter's `extra_steps`
+  from 30 to 60 and the exit reached, and the runner's `taken:treasure` at
+  most 1 (a quiet setting).
+
+In the generation loop (`Checks/GenerationLoop.cs`) the agents play last:
+only on a level that kept every rule without agents, the low end only when
+the high end passed, and a later agent rule waits once an earlier one
+failed. The level that is shown is checked in full, and
+`GenerationLoop.AddRolls` checks each agent rule on it again with 10 other
+damage rolls (`CheckResult.RollsHeld`), which takes about 0.1 s a rule.
+
+`--calibrate` skips the rules that play agents. Their limits were measured
+with the same method (a value is offered when 50 tries find a level for at
+least 70% of the numbers) by a separate program, and the numbers are in the
+comments of the two rules in `Games/MiniDungeons.cs`.
+
+## Evaluating the rules
+
+    LS_BRIDGE_DIR=build dotnet run --project csharp/Playtester.Tests -- --evaluate [searches] [file]
+
+For 8 settings (the generator alone, three fight ranges, three treasure
+ranges and both rules), it searches from new level numbers (200000, 200097
+and so on; 100 searches by default) and measures every level it delivers
+four ways: without agents (where the monsters and the treasures lie), by
+the players at 25, 50 and 75 on each scale, on 10 other damage rolls, and by
+the other scale's testers. It writes one JSON line per level to the file, or
+to the screen. The methodology's stage 11 is made from its output.
 
 ## Measuring the personas
 
