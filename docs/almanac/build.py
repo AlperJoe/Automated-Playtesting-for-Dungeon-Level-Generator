@@ -1,6 +1,7 @@
-# Builds the almanac page (index.html) from template.html: the fonts and the
-# pictures of the tool are put inside the page, so the one file opens in any
-# browser without the rest of the repository. Run it after changing the
+# Builds the Methodology page (index.html) from template.html, and the build
+# log (log.html) from log-template.html: the fonts and the pictures of the
+# tool are put inside each page, so one file opens in any browser without
+# the rest of the repository. Run it after changing the
 # template or a picture:
 #
 #     python3 docs/almanac/build.py [a path for the page without the html wrapper]
@@ -43,18 +44,24 @@ for name in ["chart-fight-scale", "chart-treasure-scale", "chart-coward-limit", 
 for name in ["hero", "monster", "treasure", "potion", "exit"]:
     subs["ICON_" + name.upper()] = picture(icons / (name + ".png"), (96, 96), "PNG")
 
-page = (here / "template.html").read_text()
-for key, value in subs.items():
-    page = page.replace("{{" + key + "}}", value)
-left = re.findall(r"\{\{[A-Z_]+\}\}", page)
-assert not left, left
-# The page as a whole document, for the browser. (A copy without this
-# wrapper can be written with an output path, for a host that adds its own.)
+def build(template, output, extra=None):
+    page = (here / template).read_text()
+    for key, value in subs.items():
+        page = page.replace("{{" + key + "}}", value)
+    left = re.findall(r"\{\{[A-Z_]+\}\}", page)
+    assert not left, left
+    # The page as a whole document, for the browser. (A copy without this
+    # wrapper can be written with an output path, for a host that adds its own.)
+    if extra:
+        pathlib.Path(extra).write_text(page)
+    doc = ('<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
+           '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n'
+           '</head>\n<body>\n' + page + '\n</body>\n</html>\n')
+    (here / output).write_text(doc)
+    print(output, len(doc) // 1024, "KB")
+
 import sys
-if len(sys.argv) > 1:
-    pathlib.Path(sys.argv[1]).write_text(page)
-doc = ('<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
-       '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n'
-       '</head>\n<body>\n' + page + '\n</body>\n</html>\n')
-(here / "index.html").write_text(doc)
-print("index.html", len(doc) // 1024, "KB")
+# The Methodology (template.html), and the build log (log-template.html): the
+# decisions in the order the tool was built, linked from the Methodology.
+build("template.html", "index.html", sys.argv[1] if len(sys.argv) > 1 else None)
+build("log-template.html", "log.html")
