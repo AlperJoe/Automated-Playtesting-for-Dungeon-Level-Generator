@@ -191,6 +191,8 @@ table.small th, table.small td { padding: 8px 10px; border-bottom: 1px solid var
 table.small thead th { font-family: var(--f-head); font-weight: 700; font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-soft); border-bottom: 2px solid var(--ink); }
 table.small .mid { text-align: center; }
 table.small .num { text-align: right; }
+table.small.wide { max-width: none; font-size: 0.92rem; }
+table.small.wide td { white-space: nowrap; }
 table.small .yes { color: var(--brass-text); font-weight: 700; }
 table.small .no { color: var(--ink-soft); }
 
@@ -233,7 +235,12 @@ table.small .no { color: var(--ink-soft); }
 @media print {
   .hero__nav, .pending { display: none; }
   .hero, .rules, .math { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .dec, .axis, .member { break-inside: avoid; }
+  .axis, .member { break-inside: avoid; }
+  .dec__text, .dec__body .label { break-after: avoid; }
+  .dec__id { break-after: avoid; }
+  .stage { break-before: page; padding-block: 24px 0; }
+  .stage__head { break-inside: avoid; break-after: avoid-page; }
+  .table-wrap, .math, .chart, .rules { break-inside: avoid; }
 }
 </style>
 
@@ -455,7 +462,153 @@ table.small .no { color: var(--ink-soft); }
         <div class="stage__why"><span class="label">Aim</span><p>Build one agent that plays a level the way a kind of player would, fast enough to test many levels.</p></div>
       </div>
     </header>
-    <p class="pending">This section is being rewritten. Until then, its content is in the build log, stages 02, 04 and 05.</p>
+    <article class="dec" id="d3-3-1">
+      <div class="dec__id">3.3.1</div>
+      <div class="dec__body">
+        <p class="dec__text">A persona is a list of weights, and one agent plays every persona.</p>
+        <span class="label">Aim</span>
+        <p>Let one agent play as different kinds of players, and let their preferences be combined (SQ1).</p>
+        <span class="label method">Method</span>
+        <p>A persona is a list of weights, one for each event in a game: a step, killing a monster, taking a treasure, dying, reaching the exit, and each HP left at the exit. The score of a game is the sum of each event’s count times its weight. This follows Holmgård et al. (2014).</p>
+        <div class="math">
+          <math display="block" aria-label="U equals the sum over i of w i times n i"><mi>U</mi><mo>=</mo><munder><mo>∑</mo><mi>i</mi></munder><msub><mi>w</mi><mi>i</mi></msub><mspace width="0.12em"></mspace><msub><mi>n</mi><mi>i</mi></msub></math>
+          <p>The score of a game. Each event’s count <i>n</i><sub>i</sub> is multiplied by its weight <i>w</i><sub>i</sub>, and the results are added up.</p>
+        </div>
+        <p>One agent plays every persona, and only the weights differ. Because a persona’s preferences are numbers in one list, two personas can be combined by mixing their weights (3.4.4).</p>
+        <span class="label rejected">Rejected</span>
+        <p>One agent with its own rules for each persona. A player between two personas could then not be built, because two sets of rules cannot be mixed.</p>
+      </div>
+    </article>
+    <article class="dec" id="d3-3-2">
+      <div class="dec__id">3.3.2</div>
+      <div class="dec__body">
+        <p class="dec__text">The agent sees the whole map, but not the monsters’ damage.</p>
+        <span class="label">Aim</span>
+        <p>Give the agent the information a player has.</p>
+        <span class="label method">Method</span>
+        <p>The agent sees the whole map and the hero’s HP. It does not see the damage rolled for a monster, and learns it only in the fight, as the player does. Liapis et al. (2015) give their personas the same view.</p>
+      </div>
+    </article>
+    <article class="dec" id="d3-3-3">
+      <div class="dec__id">3.3.3</div>
+      <div class="dec__body">
+        <p class="dec__text">The agent chooses by trying seven strategies on a copy of the game.</p>
+        <span class="label">Aim</span>
+        <p>Turn the weights into moves without training, fast enough to play many levels inside the generation loop (3.6).</p>
+        <span class="label method">Method</span>
+        <p>At each choice the agent considers four targets: the nearest monster, the nearest treasure, the nearest potion and the exit. A target can be reached by more than one way. The shortest way to a treasure may pass a monster, while a longer way may avoid it. So the agent uses seven strategies, from Holmgård et al. (2014):</p>
+        <div class="table-wrap"><table class="small">
+          <thead><tr><th scope="col">Target</th><th scope="col" class="mid">Shortest path</th><th scope="col" class="mid">Path with the fewest monsters</th></tr></thead>
+          <tbody>
+            <tr><td>Nearest monster</td><td class="mid yes">✓</td><td class="mid no">—</td></tr>
+            <tr><td>Nearest treasure</td><td class="mid yes">✓</td><td class="mid yes">✓</td></tr>
+            <tr><td>Nearest potion</td><td class="mid yes">✓</td><td class="mid yes">✓</td></tr>
+            <tr><td>Exit</td><td class="mid yes">✓</td><td class="mid yes">✓</td></tr>
+          </tbody>
+        </table></div>
+        <p>It plays each strategy on a copy of the game, continues to the exit, and scores the result with its persona’s weights. It then follows the best strategy until it reaches the target or takes anything on the way, and chooses again. A copy counts a monster’s damage as the persona expects it (3.3.7), never with the rolled number. The agent has no randomness of its own, so the same level and the same number always give the same game.</p>
+        <span class="label check">Check</span>
+        <p>A game takes about 9 ms on average (3.3.4).</p>
+        <span class="label rejected">Rejected</span>
+        <p>Training an agent for each persona, as with the Q-learning and evolved controllers of Holmgård et al. (2014). Every persona variant (3.4) would then need its own training.</p>
+      </div>
+    </article>
+    <article class="dec" id="d3-3-4">
+      <div class="dec__id">3.3.4</div>
+      <div class="dec__body">
+        <p class="dec__text">The agent plans two targets ahead.</p>
+        <span class="label">Aim</span>
+        <p>Let the agent see that one target can make the next one possible. For example, a killer with 10 HP can take a potion first, so that it survives the next fight.</p>
+        <span class="label method">Method</span>
+        <p>The agent scores sequences of two targets before the exit, not each target alone (planning depth 2).</p>
+        <span class="label check">Check</span>
+        <div class="table-wrap"><table class="small">
+          <thead><tr><th scope="col"></th><th scope="col" class="num">One target ahead</th><th scope="col" class="num">Two targets ahead</th></tr></thead>
+          <tbody>
+            <tr><td>Monsters killed by the killer (of 8)</td><td class="num">5.3</td><td class="num">6.9</td></tr>
+            <tr><td>Potions taken by the killer (of 4)</td><td class="num">2.2</td><td class="num">3.7</td></tr>
+          </tbody>
+        </table></div>
+        <span class="label rejected">Rejected</span>
+        <p>Three targets ahead everywhere. It cut the killer’s deaths from 5 to 3 in 300 games, but each game took three times as long, 27.6 ms against 8.6 ms.</p>
+      </div>
+    </article>
+    <article class="dec" id="d3-3-5">
+      <div class="dec__id">3.3.5</div>
+      <div class="dec__body">
+        <p class="dec__text">Dying costs every persona 10.</p>
+        <span class="label">Aim</span>
+        <p>No persona should trade its life for points.</p>
+        <span class="label method">Method</span>
+        <p>Dying costs 10, more than anything a level can give. Holmgård et al. (2019) also give every persona a penalty for dying.</p>
+        <span class="label check">Check</span>
+        <p>On the generated levels, −10 and −1 gave the same games. −10 also covers a level where a persona could gain more than 1 before it dies.</p>
+      </div>
+    </article>
+    <article class="dec" id="d3-3-6">
+      <div class="dec__id">3.3.6</div>
+      <div class="dec__body">
+        <p class="dec__text">Each HP left at the exit is worth 0.003.</p>
+        <span class="label">Aim</span>
+        <p>Make HP worth keeping, so that a hurt agent heals, as a careful player keeps HP as a margin for later.</p>
+        <span class="label method">Method</span>
+        <p>Every persona gets 0.003 for each HP left at the exit. The coward gets 0.05, because it heals when it is hurt (3.4.6). A potion’s 10 HP are then worth 0.03. That is more than a detour of one tile (2 steps) costs the neutral player (0.02) and less than it costs the runner (0.06), so the runner keeps its hurry. This weight is not in earlier work.</p>
+        <span class="label check">Check</span>
+        <p>Without it, the treasure hunter walked past a potion while hurt in 84 of 300 games. With it, in 36. No other measured result got worse.</p>
+      </div>
+    </article>
+    <article class="dec" id="d3-3-7">
+      <div class="dec__id">3.3.7</div>
+      <div class="dec__body">
+        <p class="dec__text">Each persona expects one amount of damage from a monster it has not fought.</p>
+        <span class="label">Aim</span>
+        <p>Plan with a damage the agent cannot see, and keep a margin of HP like a careful player.</p>
+        <span class="label method">Method</span>
+        <p>The damage a persona expects is set by a number called Risk. Risk 0 is the best case (5) and Risk 1 is the worst case (14), the cases of 3.2.4. Damage is a whole number, so Risk changes the agent only at whole steps of damage. Most personas expect the worst case. The killer expects 13 and the runner 11 (3.4.6).</p>
+        <span class="label check">Check</span>
+        <p>With the average damage, 9, the killer died in 118 of 300 levels, each time from a monster that hit harder than 9.</p>
+      </div>
+    </article>
+    <article class="dec" id="d3-3-8">
+      <div class="dec__id">3.3.8</div>
+      <div class="dec__body">
+        <p class="dec__text">A cornered agent asks the solver for a way out.</p>
+        <span class="label">Aim</span>
+        <p>Avoid deaths that come from a dead end in the agent’s plans, when the level could still be survived.</p>
+        <span class="label method">Method</span>
+        <p>When every plan ends in death with the agent’s own damage guess, the agent is cornered. It then asks the solver (3.2.3) for a way to the exit that it survives with the same guess. It walks that way to the next thing on it, and then chooses again. Only when no such way exists does it count the damage one step more hopefully.</p>
+        <span class="label check">Check</span>
+        <p>All 5 deaths of the killer in 300 games, when it still expected 14, came after such a dead end, and in 4 of them the solver could survive the level even when every monster hit 14. With this rule the killer died in 2 of 300 games, both in levels that no way survives at 14. Cornered choices are 3 to 6 of every 100 choices, and the time per game did not change.</p>
+        <span class="label rejected">Rejected</span>
+        <p>Three targets ahead everywhere (3.3.4). Looking one target further only when cornered also cut the deaths to 2, but the agent would then plan at two different depths.</p>
+      </div>
+    </article>
+    <article class="dec" id="d3-3-9">
+      <div class="dec__id">3.3.9</div>
+      <div class="dec__body">
+        <p class="dec__text">When two plans score the same, the agent takes the one that loses less HP.</p>
+        <span class="label">Aim</span>
+        <p>Make the agent take the way a player would take when its weights do not decide.</p>
+        <span class="label method">Method</span>
+        <p>When two plans score the same, the agent takes the one where the hero loses less HP, and then the one that leaves more HP. A potion drunk later does not undo the damage, so losing less comes first.</p>
+        <span class="label check">Check</span>
+        <p>Without this rule, the runner and the hunter sometimes walked past a monster when a way of the same length had none.</p>
+      </div>
+    </article>
+    <article class="dec" id="d3-3-10">
+      <div class="dec__id">3.3.10</div>
+      <div class="dec__body">
+        <p class="dec__text">A thing that would change nothing now is no target.</p>
+        <span class="label">Aim</span>
+        <p>Stop the agent from taking things that do nothing for it, such as a potion at full HP.</p>
+        <span class="label method">Method</span>
+        <p>A thing that would change nothing now is not a target, and the agent’s ways go around it when there is a way around. A potion at full HP is such a thing. When it lies on every way, the agent walks over it.</p>
+        <span class="label check">Check</span>
+        <p>In 3 of those 5 deaths of the killer (3.3.8), it had drunk a potion at 40 HP earlier. With the rule, potions drunk at full HP per game fell for every persona: the runner from 0.43 to 0.36, the coward from 0.48 to 0.40, the killer from 0.20 to 0.14 and the hunter from 0.55 to 0.36. Most of the rest lie on every way to the exit.</p>
+        <span class="label rejected">Rejected</span>
+        <p>A reward for each potion, because it pays for drinking at full HP: with 0.05 a potion, the coward’s potions at full HP doubled, from 0.48 to 0.99 per game. A potion reward that grows with missing HP, because it pays the agent to get hurt and then drink: a neutral agent’s extra fights rose from 0.07 to 1.55 per game.</p>
+      </div>
+    </article>
   </section>
 
   <!-- ── 3.4 ─────────────────────────────────────────── -->
@@ -467,7 +620,187 @@ table.small .no { color: var(--ink-soft); }
         <div class="stage__why"><span class="label">Aim</span><p>Build agents with different combinations of play preferences, and check that their play changes as intended.</p></div>
       </div>
     </header>
-    <p class="pending">This section is being rewritten. Until then, its content is in the build log, stages 03, 06, 08 and 09.</p>
+    <article class="dec" id="d3-4-1">
+      <div class="dec__id">3.4.1</div>
+      <div class="dec__body">
+        <p class="dec__text">Fight and treasure become two scales of play preferences.</p>
+        <span class="label">Aim</span>
+        <p>Choose the preferences that persona variants combine. Each one must change how an agent plays a level on its own, so that a change in the results points to one property of the level.</p>
+        <span class="label method">Method</span>
+        <p>Every persona starts from one neutral player, the Exit persona of Holmgård et al. (2014): it loses 0.01 for each step and gets 0.5 for the exit. Dying costs it 10 (3.3.5), and each HP left at the exit gives 0.003 (3.3.6). The game has four wants a persona can move: fight (the weight of a monster), treasure (the weight of a treasure), hurry (the weight of a step) and care (the weights of dying and of HP left). Each want with an effect of its own becomes a scale, with opposite players at its two ends.</p>
+        <span class="label check">Check</span>
+        <p>On the generated levels, only the fight and the treasure weights change where an agent goes on their own. The step and the death weights change almost nothing, because the neutral player already takes the shortest way. They change how much an agent pays for what it wants. So the tool has two scales: fight, from fear of monsters to desire for them, and treasure, from hurry to desire for treasure.</p>
+      </div>
+    </article>
+    <div class="axes" id="axes">
+      <h3 class="axes__title">Where each persona stands</h3>
+      <p class="axes__lead">Every persona starts as the same neutral player, who only wants to reach the exit. Each row below is one want and the weight behind it. The neutral player sits on the left or in the middle, and the persona sits where its weight is. The question under the want’s name is what that persona tests in a level.</p>
+      <div class="axes__list">
+        <div class="axis">
+          <div class="axis__name"><b>Fight</b><span>How many fights does the level offer?</span><em class="label">Points for each monster</em></div>
+          <div class="track">
+            <div class="track__line"></div>
+            <div class="stop stop--l"><div class="faces"><img class="face" src="data:image/webp;base64,{{IMG_AGENT_COWARD}}" alt=""></div><b>Otto, the coward</b><span>−0.1 a fight</span></div>
+            <div class="stop stop--m"><div class="dot"></div><b>Neutral</b><span>0</span></div>
+            <div class="stop stop--r"><div class="faces"><img class="face" src="data:image/webp;base64,{{IMG_AGENT_KILLER}}" alt=""></div><b>Bruno, the killer</b><span>+0.75 a kill</span></div>
+          </div>
+        </div>
+        <div class="axis">
+          <div class="axis__name"><b>Treasure</b><span>How much treasure can be reached?</span><em class="label">Points for each treasure</em></div>
+          <div class="track">
+            <div class="track__line"></div>
+            <div class="stop stop--l"><div class="dot"></div><b>Neutral</b><span>0</span></div>
+            <div class="stop stop--r"><div class="faces"><img class="face" src="data:image/webp;base64,{{IMG_AGENT_HUNTER}}" alt=""></div><b>Greta, the hunter</b><span>+0.75 a treasure</span></div>
+          </div>
+        </div>
+        <div class="axis">
+          <div class="axis__name"><b>Hurry</b><span>How fast can the exit be reached?</span><em class="label">Points for each step</em></div>
+          <div class="track">
+            <div class="track__line"></div>
+            <div class="stop stop--l"><div class="dot"></div><b>Neutral</b><span>−0.01 a step</span></div>
+            <div class="stop stop--r"><div class="faces"><img class="face" src="data:image/webp;base64,{{IMG_AGENT_RUNNER}}" alt=""></div><b>Rosa, the runner</b><span>−0.03 a step</span></div>
+          </div>
+        </div>
+        <div class="axis">
+          <div class="axis__name"><b>Care</b><span>Can it be done alive?</span><em class="label">Points for dying and for HP left</em></div>
+          <div class="track">
+            <div class="track__line"></div>
+            <div class="stop stop--l"><div class="dot"></div><b>Reckless</b><span>dying costs 0</span></div>
+            <div class="stop stop--r"><div class="faces faces--three"><img class="face" src="data:image/webp;base64,{{IMG_AGENT_RUNNER}}" alt=""><img class="face" src="data:image/webp;base64,{{IMG_AGENT_KILLER}}" alt=""><img class="face" src="data:image/webp;base64,{{IMG_AGENT_HUNTER}}" alt=""></div><b>Careful, every persona</b><span>dying costs 10, +0.003 a HP</span></div>
+          </div>
+        </div>
+      </div>
+      <p class="axes__note">Fight and treasure change where a persona goes. Hurry and care change how much it pays for what it wants, so on their own they change almost nothing (3.4.1).</p>
+    </div>
+
+    <article class="dec" id="d3-4-2">
+      <div class="dec__id">3.4.2</div>
+      <div class="dec__body">
+        <p class="dec__text">Each reference player cares only about its own scale and about staying alive.</p>
+        <span class="label">Aim</span>
+        <p>Keep the results of a reference player about one property of the level.</p>
+        <span class="label method">Method</span>
+        <p>A reference player moves only the weights of its own want. Everything else costs it nothing, except dying and HP lost, which every persona cares about. A player that cares about two things is built as a mix (3.4.4).</p>
+        <p>The starting personas are the three of Holmgård et al. (2014), the shortcut runner, the monster killer and the treasure hunter, with their weights. Their values changed when they became the ends of the scales (3.4.6).</p>
+        <span class="label rejected">Rejected</span>
+        <p>A runner that also avoids fights. Its results would mix speed and fights, so a change could not be traced to one of them.</p>
+      </div>
+    </article>
+    <article class="dec" id="d3-4-3">
+      <div class="dec__id">3.4.3</div>
+      <div class="dec__body">
+        <p class="dec__text">Each reference player is defined by behaviour a person can recognise.</p>
+        <span class="label">Aim</span>
+        <p>Make the reference players differ in ways that can be described and checked.</p>
+        <span class="label method">Method</span>
+        <p>Each reference player is built from its purpose, as a kind of player: a coward fears monsters, a killer seeks them. A weight changes along a scale only when it adds behaviour of that kind. Counts such as “half of the fights” are not used, because they say what an agent does and not what kind of player it is.</p>
+        <p>The step (−0.01), the exit (0.5), treasure on the fight scale (0), dying (−10) and the planning depth (2) stay the same along the scales. So a scale changes how a player plays, and keeps how well it plans. Zhao et al. (2020) call these two sides of an agent its style and its skill.</p>
+        <p>An end of a scale sits where turning its want up changes nothing more. When turning it up starts a sudden jump against the player’s character, the end stops just before the jump.</p>
+        <span class="label check">Check</span>
+        <p>The killer stops at 0.75 a kill, because 0.75, 1 and 2 gave the same games. The hunter stops at 0.75 a treasure (0.75 to 4 gave the same games), and the runner at −0.03 a step (−0.03 to −0.3 gave the same games). The coward’s keep-away weight stops at −0.3: up to there its extra fights rose slowly, to 13 in 300 games, and at −0.5 they jumped to 31, because the coward began to fight monsters to clear its way.</p>
+      </div>
+    </article>
+    <article class="dec" id="d3-4-4">
+      <div class="dec__id">3.4.4</div>
+      <div class="dec__body">
+        <p class="dec__text">A scale runs from 0 to 100 through three reference players, and the weights between them are mixed in a straight line.</p>
+        <span class="label">Aim</span>
+        <p>Build agents with every combination of preferences between the two ends of a scale. These are the persona variants.</p>
+        <span class="label method">Method</span>
+        <p>Each scale has three reference players: the low end at 0, the regular player at 50 and the high end at 100. The fight scale runs from the coward through the regular player to the killer. The treasure scale runs from the runner through the regular player to the hunter. A player at a point between two reference players gets every weight on a straight line between theirs.</p>
+        <div class="math">
+          <math display="block" aria-label="w of p equals w a plus p minus a over b minus a times w b minus w a"><msub><mi>w</mi><mi>p</mi></msub><mo>=</mo><msub><mi>w</mi><mi>a</mi></msub><mo>+</mo><mfrac><mrow><mi>p</mi><mo>−</mo><mi>a</mi></mrow><mrow><mi>b</mi><mo>−</mo><mi>a</mi></mrow></mfrac><mspace width="0.12em"></mspace><mo>(</mo><msub><mi>w</mi><mi>b</mi></msub><mo>−</mo><msub><mi>w</mi><mi>a</mi></msub><mo>)</mo></math>
+          <p>A weight at point <i>p</i>, between the reference players at points <i>a</i> and <i>b</i> with weights <i>w</i><sub>a</sub> and <i>w</i><sub>b</sub>. Every weight of the persona is mixed this way.</p>
+        </div>
+        <p>So the player at 25 on the fight scale has every weight halfway between the coward’s and the regular player’s. Three reference players give the middle of each scale a player of its own, and each half mixes only two neighbours.</p>
+        <span class="label check">Check</span>
+        <p>The table shows the players at points of each scale with the straight mix, before the bend of 3.4.7, on the 300 levels. An extra fight is a fight beyond the fewest needed to reach the exit.</p>
+        <div class="table-wrap"><table class="small">
+          <thead><tr><th scope="col">Fight scale, point</th><th scope="col" class="num">0</th><th scope="col" class="num">50</th><th scope="col" class="num">60</th><th scope="col" class="num">70</th><th scope="col" class="num">75</th><th scope="col" class="num">100</th></tr></thead>
+          <tbody>
+            <tr><td>Extra fights per game</td><td class="num">0.04</td><td class="num">0.08</td><td class="num">2.87</td><td class="num">4.30</td><td class="num">4.76</td><td class="num">5.08</td></tr>
+            <tr><td>Potions per game</td><td class="num">1.93</td><td class="num">1.27</td><td class="num">2.25</td><td class="num">3.20</td><td class="num">3.48</td><td class="num">3.69</td></tr>
+            <tr><td>HP at the exit</td><td class="num">34.6</td><td class="num">29.4</td><td class="num">15.4</td><td class="num">11.3</td><td class="num">9.3</td><td class="num">8.2</td></tr>
+            <tr><td>Deaths (of 300)</td><td class="num">0</td><td class="num">0</td><td class="num">2</td><td class="num">2</td><td class="num">7</td><td class="num">8</td></tr>
+          </tbody>
+        </table></div>
+        <div class="table-wrap"><table class="small">
+          <thead><tr><th scope="col">Treasure scale, point</th><th scope="col" class="num">0</th><th scope="col" class="num">50</th><th scope="col" class="num">55</th><th scope="col" class="num">60</th><th scope="col" class="num">65</th><th scope="col" class="num">75</th><th scope="col" class="num">100</th></tr></thead>
+          <tbody>
+            <tr><td>Treasures per game</td><td class="num">1.08</td><td class="num">1.10</td><td class="num">4.12</td><td class="num">5.78</td><td class="num">6.35</td><td class="num">6.75</td><td class="num">6.85</td></tr>
+            <tr><td>Steps per game</td><td class="num">20.9</td><td class="num">22.1</td><td class="num">33.2</td><td class="num">48.3</td><td class="num">56.4</td><td class="num">64.8</td><td class="num">68.9</td></tr>
+            <tr><td>HP at the exit</td><td class="num">26.6</td><td class="num">29.4</td><td class="num">29.4</td><td class="num">27.9</td><td class="num">26.6</td><td class="num">25.9</td><td class="num">25.6</td></tr>
+            <tr><td>Deaths (of 300)</td><td class="num">1</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr>
+          </tbody>
+        </table></div>
+        <p>On the fight scale, the extra fights never drop and the HP at the exit never rises as the point goes up. The two halves change different things. Few monsters can be avoided on these levels, so between 0 and 50 the fights hardly change, and that half changes how much the player heals and how far it walks. On both scales most of the change above 50 comes between 50 and 70.</p>
+      </div>
+    </article>
+    <article class="dec" id="d3-4-5">
+      <div class="dec__id">3.4.5</div>
+      <div class="dec__body">
+        <p class="dec__text">The persona variants are built by mixing weights, not by training.</p>
+        <span class="label">Aim</span>
+        <p>Make any point of a scale available at once, so the designer can try a player and see its game.</p>
+        <span class="label method">Method</span>
+        <p>A persona variant is computed from the reference players’ weights with the formula of 3.4.4 and played by the agent of 3.3. Nothing is trained, so a new point costs only one game (about 9 ms).</p>
+        <span class="label rejected">Rejected</span>
+        <p>A configurable agent trained with reward weights as input, as in the CARI agent of Le Pelletier de Woillemont et al. (2021). It also gives a range of play styles from weights, but it needs training for each game.</p>
+      </div>
+    </article>
+    <article class="dec" id="d3-4-6">
+      <div class="dec__id">3.4.6</div>
+      <div class="dec__body">
+        <p class="dec__text">The five reference players.</p>
+        <span class="label">Aim</span>
+        <p>Fix the weights of the reference players at the ends and the middle of the two scales.</p>
+        <span class="label method">Method</span>
+        <div class="table-wrap"><table class="small wide">
+          <thead><tr><th scope="col">Reference player</th><th scope="col" class="num">Step</th><th scope="col" class="num">Monster</th><th scope="col" class="num">Treasure</th><th scope="col" class="num">HP left</th><th scope="col" class="num">Keep-away</th><th scope="col" class="num">Expects</th></tr></thead>
+          <tbody>
+            <tr><td>Coward, fight 0</td><td class="num">−0.01</td><td class="num">−0.1</td><td class="num">0</td><td class="num">0.05</td><td class="num">−0.3</td><td class="num">14</td></tr>
+            <tr><td>Regular, both 50</td><td class="num">−0.01</td><td class="num">0</td><td class="num">0</td><td class="num">0.003</td><td class="num">0</td><td class="num">14</td></tr>
+            <tr><td>Killer, fight 100</td><td class="num">−0.01</td><td class="num">0.75</td><td class="num">0</td><td class="num">0.003</td><td class="num">0</td><td class="num">13</td></tr>
+            <tr><td>Runner, treasure 0</td><td class="num">−0.03</td><td class="num">0</td><td class="num">0</td><td class="num">0.003</td><td class="num">0</td><td class="num">11</td></tr>
+            <tr><td>Hunter, treasure 100</td><td class="num">−0.01</td><td class="num">0</td><td class="num">0.75</td><td class="num">0.003</td><td class="num">0</td><td class="num">14</td></tr>
+          </tbody>
+        </table></div>
+        <p>Every reference player also loses 10 for dying, gets 0.5 for the exit and plans two targets ahead. Keep-away is paid for each step beside a monster. “Expects” is the damage it expects from a monster it has not fought (3.3.7).</p>
+        <span class="label check">Check</span>
+        <p><b>Coward.</b> Fear of monsters can show in four ways: fighting less, keeping away, healing, or expecting harder hits. On these levels only about 33 monsters in 300 levels can be avoided, but a player who takes the shortest way walks right beside a monster in 240 of 300 levels, and every level has 4 potions. So keeping away and healing show the most. Its weight on HP left stops at 0.05, where its HP at the exit stops rising (36.0 at 0.03, 37.0 at 0.05, 37.2 at 0.1). Expecting harder hits changed nothing once it healed, so it expects 14. It walks beside a monster 3.30 times per game, against 3.39 for the regular player, although it walks further.</p>
+        <p><b>Regular player.</b> It has no wish about monsters or treasure, and each want is at 0. It fights what is on its way when a way around costs more than the fight. It has 0.08 extra fights per game.</p>
+        <p><b>Killer.</b> It keeps 0.003 for HP left. Without it, the killer drank fewer potions and fought less (5.05 to 4.97 extra fights per game), because a potion is worth something only through HP left. Expecting 13 halves the games where it is cornered, from 42 to 21, and it dies in 8 of 300 games. Expecting 12 would make it die in 27.</p>
+        <p><b>Runner.</b> Hurry alone changes little, because the regular player already takes the shortest way. At −0.03 a step the runner skips the potion detours the regular player takes. Expecting less damage makes it cut through monsters it expects to survive, and 11 and 9 gave the same games. It walks another way than the regular player in 76 of 300 levels, with 20.9 steps per game against 22.1.</p>
+        <p><b>Hunter.</b> It takes all 7 treasures in 267 of 300 levels, and 6.85 per game on average.</p>
+      </div>
+    </article>
+    <article class="dec" id="d3-4-7">
+      <div class="dec__id">3.4.7</div>
+      <div class="dec__body">
+        <p class="dec__text">Each scale’s handle is bent, so that equal moves give about equal changes in play.</p>
+        <span class="label">Aim</span>
+        <p>Make every move of a scale’s handle change the play, so that the designer sees an effect. With the straight mix, the fight scale made 84% of its change in extra fights by 70, and the treasure scale 97% of its change in treasures. The last 30 points of the handle changed almost nothing.</p>
+        <span class="label method">Method</span>
+        <p>The handle moves in steps of 5. Each step gets the point where the play has made the same share of its change in that half of the scale. Below 50 the change is read from what that half is about: the HP at the exit on the fight scale, and the steps on the treasure scale. Above 50 it is read from the extra fights and the treasures. The reference players stay at 0, 50 and 100.</p>
+        <p>The bend is measured on the 300 levels (Playtester.Tests --scales). The point for each step is first placed between two whole points, and then found by halving that gap six times, playing the levels each time. The change can jump inside one point, because many levels change their way at the same weight. On the treasure scale the treasures went from 1.15 at 51 to 2.36 at 52.</p>
+        <span class="label check">Check</span>
+        <p>With the bend, the extra fights grow by about 0.5 for each step of 5, and the treasures by about 0.6 from 70 on. The dashed lines are the straight mix, and the red lines the bent handle.</p>
+        <figure class="chart"><img src="data:image/png;base64,{{CHART_CHART_FIGHT_SCALE}}" alt="The fight scale: HP at the exit from the coward to the regular player, and extra fights from the regular player to the killer, straight and bent." width="1500" height="570"></figure>
+        <figure class="chart"><img src="data:image/png;base64,{{CHART_CHART_TREASURE_SCALE}}" alt="The treasure scale: steps from the runner to the regular player, and treasures from the regular player to the hunter, straight and bent." width="1500" height="570"></figure>
+        <p>Some jumps cannot be split. A treasure becomes worth a detour of 2 more steps about every 1.33 points above 50, and the expected damage moves only in whole steps, at 8.3, 25 and 41.7 on the runner’s half. So on the runner’s half some steps of the handle change nothing, and that half moves only 1.3 steps in all.</p>
+        <p>Le Pelletier de Woillemont et al. (2022) give their agent the target value of a measured behaviour instead of its weights, so that each control matches one measure. The bend does the same with the weights kept: the designer moves a handle in steps of play, and the tool finds the weights.</p>
+      </div>
+    </article>
+    <article class="dec" id="d3-4-8">
+      <div class="dec__id">3.4.8</div>
+      <div class="dec__body">
+        <p class="dec__text">On the tool’s Vanguard tab, each scale can be moved and its player watched.</p>
+        <span class="label">Aim</span>
+        <p>Let the designer see how a player at any point of a scale plays the level on the map.</p>
+        <span class="label method">Method</span>
+        <p>The tool shows the Scout and one member for each scale. A scale’s handle picks a point in steps of 5, and the player at that point plays the level when the handle is let go. Its way is drawn on the map, and its report and WATCH are about that player. Between two reference players the portrait shows both of them, split where the player stands.</p>
+      </div>
+    </article>
   </section>
 
   <!-- ── 3.5 ─────────────────────────────────────────── -->
