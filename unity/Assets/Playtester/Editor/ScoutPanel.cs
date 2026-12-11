@@ -368,7 +368,7 @@ namespace Playtester.Editor
                         bool within = check.BottomAtMost ? a.Value <= keep : a.Value >= keep;
                         lines.Add(RuleLine(within, Checks.Unit(check.BottomUnit, a.Value) +
                                                    (check.BottomAtMost ? ", at most " + keep : ", " + keep + " needed")));
-                        int full = StartValue(state.Game, stat);
+                        int full = stat >= 0 ? StatMax(state.Game, stat) : 0;
                         if (check.BottomMeasure == "stat_left" && full > 0) lines.Add(LimitBar(a.Value, keep, full, within));
                     }
                 }
@@ -384,18 +384,8 @@ namespace Playtester.Editor
             return block;
         }
 
-        // What a stat starts at (the hero's 40 HP), or 0 when it is unknown.
-        static int StartValue(GameDefinition game, int stat)
-        {
-            if (stat < 0 || stat >= game.Stats.Count) return 0;
-            Stat s = game.Stats[stat];
-            if (string.IsNullOrEmpty(s.StartParam)) return 0;
-            Param p = game.FindParam(s.StartObject, s.StartParam);
-            return p != null ? p.Value : 0;
-        }
-
-        // What the low-end player had left, as a small bar from 0 to the start
-        // value, with a bone notch at the limit: the coward's 34 HP of 40 and
+        // What the low-end player had left, as a small bar from 0 to the
+        // stat's top (StatMax), with a bone notch at the limit: the coward's 34 HP of 40 and
         // the 30 it must keep, at a glance. Green when the limit is kept.
         static VisualElement LimitBar(int value, int limit, int full, bool ok)
         {
