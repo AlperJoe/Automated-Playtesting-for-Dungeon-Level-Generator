@@ -493,7 +493,7 @@ namespace Playtester.Core.Games
                 new Persona
                 {
                     Id = "runner", Name = "Shortcut Runner", Nickname = "Rosa",
-                    Description = "Wants the exit in as few steps as possible. Skips detours and cuts through monsters it expects to survive.",
+                    Description = "Wants the exit in as few steps as possible.",
                     Active = false,
                     Step = -0.03, Death = -10, Win = 0.5, HpLeft = 0.003, Depth = 2,
                     Risk = 6.0 / 9,   // 11 damage: 6 of the 9 steps from 5 to 14

@@ -21,6 +21,12 @@
   --brass: #D9A441;        /* Brass */
   --brass-text: #7A5512;
   --alive: #3F8A3A;
+  /* The four item labels: the heading red and these four hues sit about evenly
+     around the colour wheel (a pentad), all at the same lightness. */
+  --aim: #745500;
+  --method: #1F5F8F;
+  --check: #1A6B48;
+  --rejected: #704881;
   --poster: #121016;
   --poster-fg: #EDE3CF;
   --poster-soft: #BDB29C;
@@ -38,6 +44,7 @@
   :root:not([data-theme="light"]) {
     --paper: #121016; --panel: #1E1A20; --ink: #EDE3CF; --ink-soft: #B4A98F; --rule: #352E36;
     --blood: #D24236; --blood-text: #EE6A5D; --brass: #D9A441; --brass-text: #E0B354; --alive: #7CC576;
+    --aim: #DBB970; --method: #86C5FA; --check: #85D1A9; --rejected: #D6AAEA;
     --poster: #1E1A20; --poster-fg: #EDE3CF; --poster-soft: #B4A98F; --poster-line: #3A333B;
     color-scheme: dark;
   }
@@ -45,6 +52,7 @@
 :root[data-theme="dark"] {
   --paper: #121016; --panel: #1E1A20; --ink: #EDE3CF; --ink-soft: #B4A98F; --rule: #352E36;
   --blood: #D24236; --blood-text: #EE6A5D; --brass: #D9A441; --brass-text: #E0B354; --alive: #7CC576;
+    --aim: #DBB970; --method: #86C5FA; --check: #85D1A9; --rejected: #D6AAEA;
   --poster: #1E1A20; --poster-fg: #EDE3CF; --poster-soft: #B4A98F; --poster-line: #3A333B;
   color-scheme: dark;
 }
@@ -113,34 +121,31 @@ h1, h2, h3 { margin: 0; text-wrap: balance; }
 .block__kicker { color: var(--blood-text); }
 .block__title { font-family: var(--f-head); font-weight: 800; font-size: 2rem; line-height: 1.05; text-transform: uppercase; letter-spacing: 0.02em; }
 .prose { max-width: var(--measure); display: grid; gap: 12px; }
-.legend { display: flex; flex-wrap: wrap; gap: 12px 28px; }
-.legend div { display: grid; gap: 2px; max-width: 34ch; align-content: start; }
-.legend .label { color: var(--blood-text); }
-.legend .label.why { color: var(--brass-text); }
+.legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 28px; max-width: var(--measure); }
+.legend div { display: grid; gap: 2px; align-content: start; }
+.label.aim { color: var(--aim); }
+.label.method { color: var(--method); }
+.label.check { color: var(--check); }
+.label.rejected { color: var(--rejected); }
 
 /* Stages */
 .stage { padding-block: 84px 0; }
 .stage__head {
-  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 28px; align-items: end;
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 28px; align-items: start;
   padding-bottom: 22px; border-bottom: 4px solid var(--ink);
 }
 .stage__num { font-family: var(--f-stencil); font-weight: 900; color: var(--blood); font-size: clamp(4.6rem, 12vw, 8rem); line-height: 0.8; }
-.stage__num small { display: block; font-family: var(--f-head); font-weight: 800; font-size: 0.95rem; letter-spacing: 0.24em; color: var(--ink); margin-bottom: 8px; }
+.stage__num small { display: block; font-family: var(--f-head); font-weight: 700; font-size: 0.82rem; letter-spacing: 0.16em; text-transform: uppercase; line-height: 1; color: var(--ink-soft); padding-top: 6px; margin-bottom: 10px; }
 .stage__title { font-family: var(--f-head); font-weight: 800; font-size: clamp(1.9rem, 4.4vw, 2.8rem); line-height: 1; text-transform: uppercase; }
 .stage__why { margin-top: 12px; display: grid; gap: 2px; max-width: 60ch; }
-.stage__why .label { color: var(--brass-text); }
 .stage__why p { font-weight: 500; }
 
 /* Decisions */
 .dec { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 20px; padding-block: 28px; border-bottom: 1px solid var(--rule); }
 .dec__id { font-family: var(--f-head); font-weight: 800; font-size: 2rem; line-height: 1; color: var(--blood); font-variant-numeric: tabular-nums; }
 .dec__body { display: grid; gap: 8px; max-width: var(--measure); min-width: 0; }
-.dec__body .label { color: var(--blood-text); }
-.dec__body .label.why { color: var(--brass-text); margin-top: 10px; }
 .dec__text { font-size: 1.22rem; line-height: 1.35; font-weight: 700; }
-.dec__body .label.method { color: var(--ink-soft); margin-top: 10px; }
-.dec__body .label.check { color: var(--brass-text); margin-top: 10px; }
-.dec__body .label.rejected { color: var(--ink-soft); margin-top: 10px; }
+.dec__body .label.method, .dec__body .label.check, .dec__body .label.rejected { margin-top: 10px; }
 .stage__intro { max-width: var(--measure); margin: 24px 0 6px; font-size: 1em; }
 .dec__body ul { margin: 2px 0 10px; padding-left: 1.2em; }
 .dec__body li { margin: 2px 0; }
@@ -339,10 +344,10 @@ table.small .no { color: var(--ink-soft); }
     </dl>
     <div class="prose"><p>Each numbered item has the same parts:</p></div>
     <div class="legend">
-      <div><span class="label">Aim</span><span>What was needed, and why.</span></div>
-      <div><span class="label" style="color:var(--ink-soft)">Method</span><span>What was done to reach it.</span></div>
-      <div><span class="label why">Check</span><span>What the measurement showed.</span></div>
-      <div><span class="label" style="color:var(--ink-soft)">Rejected</span><span>Other options, and why they were not used.</span></div>
+      <div><span class="label aim">Aim</span><span>What was needed, and why.</span></div>
+      <div><span class="label method">Method</span><span>What was done to reach it.</span></div>
+      <div><span class="label check">Check</span><span>What the measurement showed.</span></div>
+      <div><span class="label rejected">Rejected</span><span>Other options, and why they were not used.</span></div>
     </div>
   </section>
 
@@ -352,7 +357,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="stage__num"><small>Section</small>3.1</div>
       <div>
         <h2 class="stage__title">Research approach</h2>
-        <div class="stage__why"><span class="label">Aim</span><p>Split the research question into parts that can be built and measured, and choose a method to test them.</p></div>
+        <div class="stage__why"><span class="label aim">Aim</span><p>Split the research question into parts that can be built and measured, and choose a method to test them.</p></div>
       </div>
     </header>
     <p class="stage__intro">This section sets out the plan of the work. In short: the question is split into four sub-questions, the tool is built and tested as in design science research, and the agents’ results decide which generated levels are kept.</p>
@@ -360,7 +365,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="dec__id">3.1.1</div>
       <div class="dec__body">
         <p class="dec__text">The research question is split into four sub-questions.</p>
-        <span class="label">Aim</span>
+        <span class="label aim">Aim</span>
         <p>Give each part of the work one clear question to answer.</p>
         <span class="label method">Method</span>
         <p>The research question is:</p>
@@ -381,7 +386,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="dec__id">3.1.2</div>
       <div class="dec__body">
         <p class="dec__text">The work follows the design science research process.</p>
-        <span class="label">Aim</span>
+        <span class="label aim">Aim</span>
         <p>Use a research method made for work whose result is a tool.</p>
         <span class="label method">Method</span>
         <p>Design science research comes from information systems research, where a built tool counts as a research result. Peffers et al. (2007) describe it in six activities. In this thesis, Chapters 1 and 2 identify the problem. The objective is designer goals that agents can measure (3.5). Sections 3.2 to 3.6 describe the design and development of the tool, and the tool demonstrates it: a designer sets a goal and gets a level. Section 3.7 and Chapter 4 evaluate it, and the thesis and the code communicate it.</p>
@@ -392,7 +397,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="dec__id">3.1.3</div>
       <div class="dec__body">
         <p class="dec__text">The agents’ results decide whether each generated level is kept.</p>
-        <span class="label">Aim</span>
+        <span class="label aim">Aim</span>
         <p>Decide how the agents’ results steer the generator. The designer’s goals are ranges, such as 3 to 5 fights, so each level must be checked against the range itself.</p>
         <span class="label method">Method</span>
         <p>The generator makes a level, and the tool checks it against every rule the designer turned on. When it passes all of them, it is kept. When it does not, the tool asks the generator for the next level, up to 50 tries. The generator itself does not change, and nothing has to be trained.</p>
@@ -406,7 +411,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="dec__id">3.1.4</div>
       <div class="dec__body">
         <p class="dec__text">Choices are made on one set of levels and tested on another.</p>
-        <span class="label">Aim</span>
+        <span class="label aim">Aim</span>
         <p>Avoid choices that only work on the levels they were made on.</p>
         <span class="label method">Method</span>
         <p>Every design choice was measured on the same 300 development levels, numbered 1000 + 97·i. The evaluation uses new levels, numbered 200000 + 97·i (3.7). A level’s number fixes the level and its damage rolls, so every game in this chapter can be played again.</p>
@@ -420,7 +425,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="stage__num"><small>Section</small>3.2</div>
       <div>
         <h2 class="stage__title">The testbed</h2>
-        <div class="stage__why"><span class="label">Aim</span><p>Provide a game and levels that agents can play and that a solver can check.</p></div>
+        <div class="stage__why"><span class="label aim">Aim</span><p>Provide a game and levels that agents can play and that a solver can check.</p></div>
       </div>
     </header>
     <p class="stage__intro">This section describes the game, the level generator and the solver that checks whether a level can be won.</p>
@@ -439,7 +444,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="dec__id">3.2.1</div>
       <div class="dec__body">
         <p class="dec__text">MiniDungeons is the test game.</p>
-        <span class="label">Aim</span>
+        <span class="label aim">Aim</span>
         <p>Use a game that earlier persona research used, so that its methods can be reused and the results compared.</p>
         <span class="label method">Method</span>
         <p>MiniDungeons is a turn-based dungeon game made for research on player personas. Its rules are shown above. MiniDungeons and its sequel are the test games of persona research from Holmgård et al. (2014) to Green et al. (2022), and this work reuses their persona weights and decision strategies (3.3). The closest study, Liapis et al. (2015), used personas to judge generated MiniDungeons levels of the same size and contents, so the results can be compared.</p>
@@ -449,7 +454,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="dec__id">3.2.2</div>
       <div class="dec__body">
         <p class="dec__text">A generator makes the levels.</p>
-        <span class="label">Aim</span>
+        <span class="label aim">Aim</span>
         <p>Have many new levels like the original MiniDungeons levels.</p>
         <span class="label method">Method</span>
         <p>The generator is written in LevelScript (Endrovski), a language for level generators. From a number, it carves corridors and rooms in a 12 × 12 grid and places the entrance, the exit, 8 monsters, 7 treasures and 4 potions. Its settings come from the 11 original levels: 54 to 76 walls and 14 to 34 steps from the entrance to the exit. The same number always gives the same level.</p>
@@ -459,7 +464,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="dec__id">3.2.3</div>
       <div class="dec__body">
         <p class="dec__text">A solver checks that each level can be won.</p>
-        <span class="label">Aim</span>
+        <span class="label aim">Aim</span>
         <p>Make sure every level can be won. The generator only makes sure that every thing can be reached. A level can still be impossible, because monsters may stand on every way to the exit and take more HP than the hero has.</p>
         <span class="label method">Method</span>
         <p>The solver tries every way from the entrance to the exit and keeps the one that leaves the most HP. It is a breadth-first search over the hero’s tile and the things already taken. Two rules are always on: every thing can be reached, and the exit can be reached alive. In the tool, the solver is called the Scout.</p>
@@ -469,7 +474,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="dec__id">3.2.4</div>
       <div class="dec__body">
         <p class="dec__text">Monster damage is random, as in the game.</p>
-        <span class="label">Aim</span>
+        <span class="label aim">Aim</span>
         <p>Play the game as it is.</p>
         <span class="label method">Method</span>
         <p>Each monster’s damage, from 5 to 14, is rolled once from the level’s number when the level starts, as in MiniDungeons. Every level is played and checked with this damage.</p>
@@ -486,7 +491,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="stage__num"><small>Section</small>3.3</div>
       <div>
         <h2 class="stage__title">One agent for every player</h2>
-        <div class="stage__why"><span class="label">Aim</span><p>Build one agent that plays a level as different kinds of players would, fast enough to test many levels.</p></div>
+        <div class="stage__why"><span class="label aim">Aim</span><p>Build one agent that plays a level as different kinds of players would, fast enough to test many levels.</p></div>
       </div>
     </header>
     <p class="stage__intro">This section answers the first part of SQ1. In short: a persona is a list of points for game events, and the agent tries a few simple plans on a copy of the game and follows the one that scores best for its persona. A few additions make it play like a careful player.</p>
@@ -494,7 +499,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="dec__id">3.3.1</div>
       <div class="dec__body">
         <p class="dec__text">A persona is a list of points for game events.</p>
-        <span class="label">Aim</span>
+        <span class="label aim">Aim</span>
         <p>Describe different kinds of players in one form, so that one agent can play them all and two of them can be mixed.</p>
         <span class="label method">Method</span>
         <p>A persona gives points, called weights, to each event: a step, a monster defeated, a treasure, dying, reaching the exit, and each HP left at the exit. The score of a game is each event’s count times its weight, added up. This form comes from Holmgård et al. (2014).</p>
@@ -511,7 +516,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="dec__id">3.3.2</div>
       <div class="dec__body">
         <p class="dec__text">The agent tries seven simple plans and follows the best one.</p>
-        <span class="label">Aim</span>
+        <span class="label aim">Aim</span>
         <p>Turn the weights into moves without training, fast enough to play many levels while the designer waits.</p>
         <span class="label method">Method</span>
         <p>At each choice, the agent looks at the nearest monster, treasure and potion and at the exit. Each can be reached by the shortest way or by the way with the fewest monsters, which gives seven plans (Holmgård et al., 2014):</p>
@@ -535,7 +540,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="dec__id">3.3.3</div>
       <div class="dec__body">
         <p class="dec__text">Dying costs a lot, and HP left at the exit is worth a little.</p>
-        <span class="label">Aim</span>
+        <span class="label aim">Aim</span>
         <p>Make every persona value its life and its HP, as a careful player does.</p>
         <span class="label method">Method</span>
         <p>Dying costs every persona 10 points, more than any level can give, as in Holmgård et al. (2019). Each HP left at the exit is worth 0.003 points (0.05 for the coward, 3.4.2). So a hurt agent takes a potion near its way, while a runner still skips a long detour for one. The weight on HP is new in this work.</p>
@@ -547,7 +552,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="dec__id">3.3.4</div>
       <div class="dec__body">
         <p class="dec__text">Each persona plans with an expected damage.</p>
-        <span class="label">Aim</span>
+        <span class="label aim">Aim</span>
         <p>The agent cannot see a monster’s damage before the fight, so it must plan with a guess.</p>
         <span class="label method">Method</span>
         <p>Each persona expects one damage from every monster it has not fought. Most expect the worst case, 14, which keeps a margin of HP. The monster killer expects 13 and the runner 11, because bolder players expect less (3.4.2).</p>
@@ -559,7 +564,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="dec__id">3.3.5</div>
       <div class="dec__body">
         <p class="dec__text">Three small rules fix moves that no player would make.</p>
-        <span class="label">Aim</span>
+        <span class="label aim">Aim</span>
         <p>Remove avoidable deaths and odd moves.</p>
         <span class="label method">Method</span>
         <ul>
@@ -581,7 +586,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="stage__num"><small>Section</small>3.4</div>
       <div>
         <h2 class="stage__title">Persona variants</h2>
-        <div class="stage__why"><span class="label">Aim</span><p>Build agents with different combinations of play preferences, and check that their play differs as intended.</p></div>
+        <div class="stage__why"><span class="label aim">Aim</span><p>Build agents with different combinations of play preferences, and check that their play differs as intended.</p></div>
       </div>
     </header>
     <p class="stage__intro">This section answers the second part of SQ1. In short: two preferences, fighting and treasure, become two scales from 0 to 100. Each scale has a fixed player at 0, 50 and 100, and a player at any other point mixes the two nearest. The scales are adjusted so that equal moves change the play by about equal amounts.</p>
@@ -589,7 +594,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="dec__id">3.4.1</div>
       <div class="dec__body">
         <p class="dec__text">Fighting and treasure become two scales.</p>
-        <span class="label">Aim</span>
+        <span class="label aim">Aim</span>
         <p>Choose preferences that change how a level is played on their own, so that a change in the results can be traced to one property of the level.</p>
         <span class="label method">Method</span>
         <p>All personas start from the same neutral player, the Exit persona of Holmgård et al. (2014), who only wants to reach the exit. A persona can move four wants away from it: fighting, treasure, hurry and care for HP. The figure shows where each persona stands.</p>
@@ -642,7 +647,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="dec__id">3.4.2</div>
       <div class="dec__body">
         <p class="dec__text">Each scale has three reference players.</p>
-        <span class="label">Aim</span>
+        <span class="label aim">Aim</span>
         <p>Anchor each scale with players whose behaviour a person can recognise.</p>
         <span class="label method">Method</span>
         <p>The fight scale runs from a coward (0) through a regular player (50) to a monster killer (100). The treasure scale runs from a runner (0) through the same regular player to a treasure hunter (100). Each reference player moves only the weights of its own want, besides dying and HP. A weight is changed only when it adds behaviour a person could recognise, and an end sits where turning its want up changes nothing more. So the scales change how a player plays, its style, and keep how well it plans, its skill, in the sense of Zhao et al. (2020).</p>
@@ -668,7 +673,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="dec__id">3.4.3</div>
       <div class="dec__body">
         <p class="dec__text">A player between two reference players mixes their weights.</p>
-        <span class="label">Aim</span>
+        <span class="label aim">Aim</span>
         <p>Build a player for every point of a scale, without training.</p>
         <span class="label method">Method</span>
         <p>A player at a point between two reference players gets every weight on a straight line between theirs.</p>
@@ -701,7 +706,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="dec__id">3.4.4</div>
       <div class="dec__body">
         <p class="dec__text">The scales are bent, so that equal moves give about equal changes.</p>
-        <span class="label">Aim</span>
+        <span class="label aim">Aim</span>
         <p>With a straight mix, the last 30 points of each scale changed almost nothing. Every move of the slider should change the play.</p>
         <span class="label method">Method</span>
         <p>Each step of 5 on the slider is moved to the point where the play has made the same share of its whole change in that half of the scale. The change is read from HP at the exit and extra fights on the fight scale, and from steps and treasures on the treasure scale. This mapping was measured on the development levels. It is close in idea to the CARMI agent of Le Pelletier de Woillemont et al. (2022), whose controls are target values of behaviour instead of weights.</p>
@@ -719,7 +724,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="stage__num"><small>Section</small>3.5</div>
       <div>
         <h2 class="stage__title">Designer goals as agent results</h2>
-        <div class="stage__why"><span class="label">Aim</span><p>Write a designer’s goal as results that agents can measure.</p></div>
+        <div class="stage__why"><span class="label aim">Aim</span><p>Write a designer’s goal as results that agents can measure.</p></div>
       </div>
     </header>
     <p class="stage__intro">This section answers SQ2. In short: a goal is a rule with a range. The two opposite players of a scale play the level: the one at the top must reach the goal, and the one at the bottom must still get through. The tool has one such rule for each scale.</p>
@@ -727,7 +732,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="dec__id">3.5.1</div>
       <div class="dec__body">
         <p class="dec__text">A goal is a rule with a range, like the tool’s other rules.</p>
-        <span class="label">Aim</span>
+        <span class="label aim">Aim</span>
         <p>Give goals that need agents the same form as the tool’s other rules, so that a designer uses them the same way.</p>
         <span class="label method">Method</span>
         <p>The designer turns rules on and sets their range with a slider with two handles. A rule that plays agents has one range and one default limit, which the designer can change but rarely needs to. These rules are off until the designer turns them on. A slider only offers the values that a search of 50 tries finds in at least 70% of searches.</p>
@@ -737,7 +742,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="dec__id">3.5.2</div>
       <div class="dec__body">
         <p class="dec__text">A rule lets the two ends of a scale play the level.</p>
-        <span class="label">Aim</span>
+        <span class="label aim">Aim</span>
         <p>A level should give the player at one end what it wants, and still work for the opposite player.</p>
         <span class="label method">Method</span>
         <p>The player at the top of the scale must reach the exit, and its measure must fall in the range. The player at the bottom must reach the exit and stay within its default limit. The measures, such as extra fights, extra steps and HP left, are named in the game definition, so a new rule needs no new code.</p>
@@ -749,7 +754,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="dec__id">3.5.3</div>
       <div class="dec__body">
         <p class="dec__text">The fight goal: a chosen number of extra fights, still safe for a coward.</p>
-        <span class="label">Aim</span>
+        <span class="label aim">Aim</span>
         <p>Let the designer ask for a level with a chosen amount of optional fighting, that a player who fears monsters can still finish.</p>
         <span class="label method">Method</span>
         <p>The rule is called Monsters for a monster killer. The monster killer’s extra fights must fall in the range, 3 to 5 by default, and it must reach the exit. The coward must reach the exit with at least 30 of its 40 HP, the default limit.</p>
@@ -778,7 +783,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="dec__id">3.5.4</div>
       <div class="dec__body">
         <p class="dec__text">The treasure goal: a chosen detour for treasure, with little for a runner.</p>
-        <span class="label">Aim</span>
+        <span class="label aim">Aim</span>
         <p>Let the designer ask for a level where treasure draws a treasure-seeking player off the shortest way, while a player in a hurry gets little of it.</p>
         <span class="label method">Method</span>
         <p>The rule is called Treasure worth a detour. The treasure hunter’s extra steps must fall in the range, 30 to 60 by default, and it must reach the exit. The runner’s way may pass at most one treasure, the default limit.</p>
@@ -797,7 +802,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="stage__num"><small>Section</small>3.6</div>
       <div>
         <h2 class="stage__title">Agent feedback in the generation loop</h2>
-        <div class="stage__why"><span class="label">Aim</span><p>Use the agents’ results to keep only the levels that meet the goals, quickly enough to use.</p></div>
+        <div class="stage__why"><span class="label aim">Aim</span><p>Use the agents’ results to keep only the levels that meet the goals, quickly enough to use.</p></div>
       </div>
     </header>
     <p class="stage__intro">This section answers SQ3. In short: the agents play last and only when needed, each level is played once with its own damage roll, and the designer sees each agent’s result.</p>
@@ -805,7 +810,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="dec__id">3.6.1</div>
       <div class="dec__body">
         <p class="dec__text">The agents play last, and only when needed.</p>
-        <span class="label">Aim</span>
+        <span class="label aim">Aim</span>
         <p>Keep a search fast, because a game costs more than any other check.</p>
         <span class="label method">Method</span>
         <p>The rules without agents run first, and the agents play only on a level that passed them. The player at the bottom of a scale plays only when the player at the top passed. On the level that is finally shown, every agent plays, so the designer sees every result.</p>
@@ -826,7 +831,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="dec__id">3.6.2</div>
       <div class="dec__body">
         <p class="dec__text">Each level is played once, with its own damage roll.</p>
-        <span class="label">Aim</span>
+        <span class="label aim">Aim</span>
         <p>Play a level as the game would play it.</p>
         <span class="label method">Method</span>
         <p>Each agent plays a level once, with the damage rolled from the level’s number (3.2.4). So the tool claims to find a level whose own game meets the goal.</p>
@@ -840,7 +845,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="dec__id">3.6.3</div>
       <div class="dec__body">
         <p class="dec__text">The level that is shown is also checked on 10 other rolls.</p>
-        <span class="label">Aim</span>
+        <span class="label aim">Aim</span>
         <p>Show the designer how much a kept level depends on its damage roll.</p>
         <span class="label method">Method</span>
         <p>Each rule is played again on the shown level with 10 other rolls, and the result says, for example, “Holds on 6 of 10 other damage rolls”. This takes about 0.1 s for each rule. The designer can ask for another level when the count is low.</p>
@@ -852,7 +857,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="dec__id">3.6.4</div>
       <div class="dec__body">
         <p class="dec__text">The designer sees each agent’s result, and why no level was found.</p>
-        <span class="label">Aim</span>
+        <span class="label aim">Aim</span>
         <p>Show whether each agent succeeded or failed, and why, as well as whether the level passed.</p>
         <span class="label method">Method</span>
         <p>For each rule that plays agents, the tool shows KEPT or BROKEN, and one row per agent with a green or red mark for each thing the rule asked, for example “6 fights, 4 extra (3 to 5)” for the monster killer. Pointing at a row draws that agent’s way on the map and numbers its fights in order. When no level passes, the tool shows the first level and names the rules it broke.</p>
@@ -868,7 +873,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="stage__num"><small>Section</small>3.7</div>
       <div>
         <h2 class="stage__title">Evaluation design</h2>
-        <div class="stage__why"><span class="label">Aim</span><p>Test on new levels whether the levels found meet the goals and play as intended.</p></div>
+        <div class="stage__why"><span class="label aim">Aim</span><p>Test on new levels whether the levels found meet the goals and play as intended.</p></div>
       </div>
     </header>
     <p class="stage__intro">This section describes how SQ4 is tested. In short: each setting of the rules runs 100 searches on new levels, and the levels found are measured in four ways. Chapter 4 reports the results.</p>
@@ -876,7 +881,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="dec__id">3.7.1</div>
       <div class="dec__body">
         <p class="dec__text">Each setting runs 100 searches on new levels.</p>
-        <span class="label">Aim</span>
+        <span class="label aim">Aim</span>
         <p>Test the tool on levels that no design choice was made on (3.1.4).</p>
         <span class="label method">Method</span>
         <p>Each of eight settings runs 100 searches, starting from the level numbers 200000 + 97·i. Every search records whether it found a level, how many levels it tried and how long it took. Every level found is then measured in the four ways below and compared with the generator alone.</p>
@@ -895,7 +900,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="dec__id">3.7.2</div>
       <div class="dec__body">
         <p class="dec__text">E1. Do the rules pick different levels?</p>
-        <span class="label">Aim</span>
+        <span class="label aim">Aim</span>
         <p>Check that a rule changes the levels themselves, seen without any agent.</p>
         <span class="label method">Method</span>
         <p>Counts read from the level: monsters on every way to the exit, monsters near the shortest way and far from it, treasures on it, and how far the other treasures lie. These counts are also compared with the agents’ results, to see whether a count alone would pick the same levels.</p>
@@ -905,7 +910,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="dec__id">3.7.3</div>
       <div class="dec__body">
         <p class="dec__text">E2. Do other players notice the difference?</p>
-        <span class="label">Aim</span>
+        <span class="label aim">Aim</span>
         <p>Check that a rule changes the play of players that did not test the level.</p>
         <span class="label method">Method</span>
         <p>The players at 25, 50 and 75 on each scale play every level found. On the fight scale, their extra fights and HP at the exit are measured. On the treasure scale, their treasures and steps.</p>
@@ -915,7 +920,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="dec__id">3.7.4</div>
       <div class="dec__body">
         <p class="dec__text">E3. Does a kept level depend on its damage roll?</p>
-        <span class="label">Aim</span>
+        <span class="label aim">Aim</span>
         <p>Measure how much a kept level rests on luck (3.6.2).</p>
         <span class="label method">Method</span>
         <p>Every level found is played again with 10 other damage rolls, and the rolls on which each rule still holds are counted.</p>
@@ -925,7 +930,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="dec__id">3.7.5</div>
       <div class="dec__body">
         <p class="dec__text">E4. Does each rule change only its own scale?</p>
-        <span class="label">Aim</span>
+        <span class="label aim">Aim</span>
         <p>Check that a rule on one scale leaves the other scale’s play alone.</p>
         <span class="label method">Method</span>
         <p>Under the fight goal, the treasure hunter’s extra steps are measured. Under the treasure goal, the monster killer’s extra fights. Both are compared with the generator alone.</p>
@@ -940,7 +945,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="stage__num"><small>Section</small>3.8</div>
       <div>
         <h2 class="stage__title">Validity and ethics</h2>
-        <div class="stage__why"><span class="label">Aim</span><p>State what the results can be trusted for, and how the work handles ethics.</p></div>
+        <div class="stage__why"><span class="label aim">Aim</span><p>State what the results can be trusted for, and how the work handles ethics.</p></div>
       </div>
     </header>
     <p class="stage__intro">This section states how the results can be checked, what they show, and the ethical points of the work.</p>
@@ -948,7 +953,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="dec__id">3.8.1</div>
       <div class="dec__body">
         <p class="dec__text">Every result can be produced again.</p>
-        <span class="label">Aim</span>
+        <span class="label aim">Aim</span>
         <p>Let a reader check every number in this chapter.</p>
         <span class="label method">Method</span>
         <p>A level’s number fixes the level and its damage rolls, and the agents have no randomness, so every game can be played again. The level numbers of every measurement are given (3.1.4). The code includes the commands that make the measurements (Playtester.Tests --personas, --scales, --calibrate and --evaluate), and tests that compare the tool’s results with those of its earlier C++ version.</p>
@@ -958,7 +963,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="dec__id">3.8.2</div>
       <div class="dec__body">
         <p class="dec__text">What the results show, and where they apply.</p>
-        <span class="label">Aim</span>
+        <span class="label aim">Aim</span>
         <p>State what the measurements can be trusted for.</p>
         <span class="label method">Method</span>
         <p>The results describe what the persona variants do on a level. The variants model chosen play preferences, and their weights (3.4.2) are the assumptions behind every result.</p>
@@ -969,7 +974,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="dec__id">3.8.3</div>
       <div class="dec__body">
         <p class="dec__text">Ethics.</p>
-        <span class="label">Aim</span>
+        <span class="label aim">Aim</span>
         <p>Handle the ethical questions of the work.</p>
         <span class="label method">Method</span>
         <p>The work uses no personal data. Each agent’s assumptions are stated (3.4.2), and the tool shows every result with its reasons and with its count of other rolls (3.6.3), so a designer can see what a result rests on. The MiniDungeons levels are used under their licence (LGPL), LevelScript under the MIT licence and the fonts under the SIL Open Font License. The use of AI tools is described in Appendix A.</p>
