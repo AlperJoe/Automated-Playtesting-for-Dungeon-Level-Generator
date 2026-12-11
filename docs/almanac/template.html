@@ -812,7 +812,100 @@ table.small .no { color: var(--ink-soft); }
         <div class="stage__why"><span class="label">Aim</span><p>State a designer goal as results that the agents can measure.</p></div>
       </div>
     </header>
-    <p class="pending">This section is being rewritten. Until then, its content is in the build log, stages 07 and 10.</p>
+    <article class="dec" id="d3-5-1">
+      <div class="dec__id">3.5.1</div>
+      <div class="dec__body">
+        <p class="dec__text">A designer goal is a rule with a range.</p>
+        <span class="label">Aim</span>
+        <p>Give the designer one form for every goal, so that a goal that needs agents works like the goals that do not.</p>
+        <span class="label method">Method</span>
+        <p>The designer asks for a level through rules. Each rule checks one thing about a new level, such as the steps of the shortest way to the exit or the monsters the hero must fight. Most rules take a lowest and a highest number, set with a slider with two handles. The generator keeps the first level that passes every rule that is on (3.1.3).</p>
+        <p>A rule that plays agents has the same form. The designer sets one range, and a second limit is a quiet setting: the rule uses its default when the designer leaves it, and the designer can change it under the range. These rules are off until the designer turns them on.</p>
+        <span class="label check">Check</span>
+        <p>A slider offers only the values that still find a level. A value is offered when a search of 50 tries finds a level in at least 70% of searches. Every rule uses this method.</p>
+      </div>
+    </article>
+    <article class="dec" id="d3-5-2">
+      <div class="dec__id">3.5.2</div>
+      <div class="dec__body">
+        <p class="dec__text">A rule plays the two ends of a scale.</p>
+        <span class="label">Aim</span>
+        <p>Test both sides of a goal: the level must give the player at one end what it wants, and still work for the opposite player.</p>
+        <span class="label method">Method</span>
+        <p>A rule that plays agents names a scale. The player at its high end must reach the exit, and its measure must fall in the designer’s range. The player at its low end must reach the exit and keep its own limit. Each player plays the level once (3.6.2).</p>
+        <p>The rule names its two measures in the game definition, and the tool reads them from a game. The measures are the steps, the extra steps beyond the shortest way to the exit, the extra fights beyond the fewest needed, the main stat at the end (the HP left, 0 when the game is lost), and the count of a kind of thing taken. So a new rule is an entry in the game definition, not new code.</p>
+        <span class="label check">Check</span>
+        <p>The same code runs a second game definition that is not MiniDungeons, in the tests. The two games of one rule take about 15 ms per level.</p>
+      </div>
+    </article>
+    <article class="dec" id="d3-5-3">
+      <div class="dec__id">3.5.3</div>
+      <div class="dec__body">
+        <p class="dec__text">Monsters for a monster killer.</p>
+        <span class="label">Aim</span>
+        <p>Give the designer a level with a chosen amount of fighting for a player who seeks fights, that a player who fears monsters can still finish.</p>
+        <span class="label method">Method</span>
+        <p>The killer’s extra fights must fall in the designer’s range, 3 to 5 by default, and the killer must reach the exit. An extra fight is a fight beyond the fewest needed to reach the exit. The coward must reach the exit with at least 30 of its 40 HP, as a quiet setting.</p>
+        <p>Low numbers are rare, because the generator puts 8 monsters in every level. So the highest number of the range starts at 3, and every lowest number up to 8 is offered.</p>
+        <span class="label check">Check</span>
+        <p>With the coward at 30, these ranges pass this many of the 300 levels:</p>
+        <div class="table-wrap"><table class="small">
+          <thead><tr><th scope="col">Range of extra fights</th><th scope="col" class="num">Levels that pass (of 300)</th><th scope="col" class="num">Found in 50 tries</th></tr></thead>
+          <tbody>
+            <tr><td>0 to 1</td><td class="num">0</td><td class="num">0%</td></tr>
+            <tr><td>0 to 2</td><td class="num">5</td><td class="num">57%</td></tr>
+            <tr><td>1 to 3</td><td class="num">19</td><td class="num">96%</td></tr>
+            <tr><td>2 to 4</td><td class="num">45</td><td class="num">100%</td></tr>
+            <tr><td>3 to 5</td><td class="num">103</td><td class="num">100%</td></tr>
+            <tr><td>4 to 6</td><td class="num">157</td><td class="num">100%</td></tr>
+            <tr><td>5 to 7</td><td class="num">167</td><td class="num">100%</td></tr>
+            <tr><td>6 to 8</td><td class="num">118</td><td class="num">100%</td></tr>
+          </tbody>
+        </table></div>
+        <p>The coward’s limit was set at three quarters of its HP. With 20, it removed only 9 of the 300 levels, so it said almost nothing. With 30 it removes 66. The coward’s HP at the exit falls with the fights the hero must fight, so the limit mostly removes levels that force four or more fights.</p>
+        <div class="table-wrap"><table class="small">
+          <thead><tr><th scope="col">Coward keeps</th><th scope="col" class="num">Levels removed (of 300)</th><th scope="col" class="num">3 to 5 passes</th><th scope="col" class="num">4 to 6 passes</th></tr></thead>
+          <tbody>
+            <tr><td>20</td><td class="num">9</td><td class="num">137</td><td class="num">184</td></tr>
+            <tr><td>25</td><td class="num">33</td><td class="num">120</td><td class="num">175</td></tr>
+            <tr><td>30 (chosen)</td><td class="num">66</td><td class="num">103</td><td class="num">157</td></tr>
+            <tr><td>35</td><td class="num">104</td><td class="num">81</td><td class="num">130</td></tr>
+          </tbody>
+        </table></div>
+        <figure class="chart"><img src="data:image/png;base64,{{CHART_CHART_COWARD_LIMIT}}" alt="The coward’s HP at the exit falls with the fights the hero must fight. The limit of 30 removes mostly levels that force four or more." width="1500" height="570"></figure>
+        <p>The limit does not copy a rule without agents. On the 300 levels, “the coward keeps 30” and “the hero must fight at most 3” agree in only 245 levels. The damage roll and where the potions lie make the difference, and only a game shows them.</p>
+        <span class="label rejected">Rejected</span>
+        <p>“How much the player must fight” as the goal, because it needs no agent: the rule Monsters you must fight already counts it. “Different games for different players”, because it needs a threshold for how different, and it is harder for a designer to picture. More potions for the coward’s side: with 6 potions instead of 4 the coward kept 30 HP in 260 of 300 levels instead of 234, but the killer’s extra fights rose from 5.08 to 5.82 per game, and 3 to 5 passed 82 levels instead of 103.</p>
+      </div>
+    </article>
+    <article class="dec" id="d3-5-4">
+      <div class="dec__id">3.5.4</div>
+      <div class="dec__body">
+        <p class="dec__text">Treasure worth a detour.</p>
+        <span class="label">Aim</span>
+        <p>Give the designer a level where treasure draws a player who seeks it far from the shortest way, while a player in a hurry gets little of it.</p>
+        <span class="label method">Method</span>
+        <p>The hunter’s extra steps must fall in the designer’s range, 30 to 60 by default, and the hunter must reach the exit. An extra step is a step beyond the shortest way to the exit. The runner’s way must pass at most one treasure, as a quiet setting.</p>
+        <p>The highest number of the range starts at 25, and the lowest number goes up to 80.</p>
+        <span class="label check">Check</span>
+        <p>The hunter takes all 7 treasures in 267 of the 300 levels, so a range of treasures would pass almost every level. Its extra steps spread from 10 to 98, and half of the levels give 34 to 60.</p>
+        <figure class="chart"><img src="data:image/png;base64,{{CHART_CHART_TREASURE_MEASURES}}" alt="Three measures of the hunter on 300 levels: treasures taken, extra steps for treasure and extra fights for treasure." width="1500" height="540"></figure>
+        <p>The runner walks the shortest way in 273 of 300 levels and reaches the exit in 299, so “the runner gets through” would say almost nothing. Few treasures on its way say that treasure is a choice. 206 of the 300 levels keep at most one.</p>
+        <p>A highest number of 20 finds a level in 28% of searches and 25 in 74%. A lowest number of 80 finds one in 85% and 85 in 69%.</p>
+        <span class="label rejected">Rejected</span>
+        <p>The count of treasures, as above. The extra fights for treasure, because they would measure the fight scale a second time, and each scale should test its own want (3.4.2).</p>
+      </div>
+    </article>
+    <article class="dec" id="d3-5-5">
+      <div class="dec__id">3.5.5</div>
+      <div class="dec__body">
+        <p class="dec__text">The method works for turn-based grid games whose objects change the hero’s stats when the hero steps on them.</p>
+        <span class="label">Aim</span>
+        <p>State which games the method covers.</p>
+        <span class="label method">Method</span>
+        <p>The agent plans over objects by their kind, on a grid with four directions, and the game’s rules act when the hero steps on a tile. A game outside this family needs a new planner. Its rules and measures would still be data in its game definition.</p>
+      </div>
+    </article>
   </section>
 
   <!-- ── 3.6 ─────────────────────────────────────────── -->
@@ -824,7 +917,76 @@ table.small .no { color: var(--ink-soft); }
         <div class="stage__why"><span class="label">Aim</span><p>Use the agents’ results to keep only the levels that meet the goal.</p></div>
       </div>
     </header>
-    <p class="pending">This section is being rewritten. Until then, its content is in the build log, decisions 7.4, 10.4 and 11.6.</p>
+    <article class="dec" id="d3-6-1">
+      <div class="dec__id">3.6.1</div>
+      <div class="dec__body">
+        <p class="dec__text">The agents play last, and only when their result can still matter.</p>
+        <span class="label">Aim</span>
+        <p>Keep a search fast, because playing costs more than the other rules.</p>
+        <span class="label method">Method</span>
+        <p>The rules without agents run first. The agents play only on a level that passed them. The player at the low end plays only when the player at the high end passed, and a later rule with agents waits once an earlier one has failed. A level that already broke a rule is thrown away, so its games would say nothing.</p>
+        <p>On the level the tool shows, every agent plays, so the designer sees every result.</p>
+        <span class="label check">Check</span>
+        <p>Over 100 searches for each setting, all searches found a level:</p>
+        <div class="table-wrap"><table class="small">
+          <thead><tr><th scope="col">Rules on</th><th scope="col" class="num">Tries per search</th><th scope="col" class="num">ms per search</th></tr></thead>
+          <tbody>
+            <tr><td>No agent rule</td><td class="num">1.0</td><td class="num">27</td></tr>
+            <tr><td>Monsters for a monster killer, 3 to 5</td><td class="num">3.3</td><td class="num">126</td></tr>
+            <tr><td>Treasure worth a detour, 30 to 60</td><td class="num">2.5</td><td class="num">92</td></tr>
+            <tr><td>Both</td><td class="num">7.4</td><td class="num">311</td></tr>
+          </tbody>
+        </table></div>
+      </div>
+    </article>
+    <article class="dec" id="d3-6-2">
+      <div class="dec__id">3.6.2</div>
+      <div class="dec__body">
+        <p class="dec__text">Each level is played once, with the damage rolled from the level’s number.</p>
+        <span class="label">Aim</span>
+        <p>Play a level as the game would play it.</p>
+        <span class="label method">Method</span>
+        <p>Each agent plays a level once, with each monster’s damage rolled from the level number, as in MiniDungeons (3.2.4). The tool’s claim is to find a level whose play meets the goal with its own roll.</p>
+        <span class="label check">Check</span>
+        <p>With 10 rolls per level, the killer’s kill count changed in 295 of 300 levels. Playing 10 rolls in the search would make it ten times slower.</p>
+        <span class="label rejected">Rejected</span>
+        <p>Playing each level several times, as Liapis et al. (2015) do. They score a level by its average over games, while the goal here is a level whose own game meets the range.</p>
+      </div>
+    </article>
+    <article class="dec" id="d3-6-3">
+      <div class="dec__id">3.6.3</div>
+      <div class="dec__body">
+        <p class="dec__text">On the level the tool shows, each rule is checked again with 10 other damage rolls.</p>
+        <span class="label">Aim</span>
+        <p>Show the designer how much a kept level rests on luck.</p>
+        <span class="label method">Method</span>
+        <p>Each rule that plays agents is played again on the shown level, with 10 other rolls, and its result says on how many of them it holds, for example “Holds on 6 of 10 other damage rolls”. This costs about 0.1 s for each rule, once. The designer can ask for another level when the count is low.</p>
+        <span class="label rejected">Rejected</span>
+        <p>Requiring the rule on most rolls during the search. Every try would play ten times, and the search would be about ten times slower, for a claim the tool does not make (3.6.2).</p>
+      </div>
+    </article>
+    <article class="dec" id="d3-6-4">
+      <div class="dec__id">3.6.4</div>
+      <div class="dec__body">
+        <p class="dec__text">When no level passes, the tool shows the first level and the rules it broke.</p>
+        <span class="label">Aim</span>
+        <p>Tell the designer when a goal cannot be met, and why.</p>
+        <span class="label method">Method</span>
+        <p>When no level passes within the tries, the tool shows the first level with every rule checked and names the rules it broke.</p>
+        <span class="label check">Check</span>
+        <p>Rules can pull against each other. With Monsters you must fight at “at least 4” and the fight rule at 3 to 5, 63 of 100 searches found a level, in 809 ms each. With “at least 3”, all 100 did, in 224 ms.</p>
+      </div>
+    </article>
+    <article class="dec" id="d3-6-5">
+      <div class="dec__id">3.6.5</div>
+      <div class="dec__body">
+        <p class="dec__text">The tool shows whether each agent succeeded or failed, and why.</p>
+        <span class="label">Aim</span>
+        <p>Let the designer see each agent’s result on the level, not only whether the level passed.</p>
+        <span class="label method">Method</span>
+        <p>On the Vanguard tab, a block for each rule that plays agents says KEPT or BROKEN. One row for each agent gives a green or red mark for each thing the rule asked, for example “6 fights, 4 extra (3 to 5)” for the killer and its HP left, as a bar with a notch at the limit, for the coward. Pointing at a row draws that agent’s way on the map and numbers its fights, or the things it took, in the order it came to them.</p>
+      </div>
+    </article>
   </section>
 
   <!-- ── 3.7 ─────────────────────────────────────────── -->
@@ -836,7 +998,67 @@ table.small .no { color: var(--ink-soft); }
         <div class="stage__why"><span class="label">Aim</span><p>Test on new levels whether the levels found meet the goals and play as intended.</p></div>
       </div>
     </header>
-    <p class="pending">This section is being rewritten. Until then, its content is in the build log, stage 11.</p>
+    <article class="dec" id="d3-7-1">
+      <div class="dec__id">3.7.1</div>
+      <div class="dec__body">
+        <p class="dec__text">The rules are evaluated on 100 searches for each of eight settings, on new levels.</p>
+        <span class="label">Aim</span>
+        <p>Test whether the levels the tool finds meet the goals, on levels the design choices never saw (3.1.4).</p>
+        <span class="label method">Method</span>
+        <p>Each setting runs 100 searches from the level numbers 200000 + 97·i. Each search records whether it found a level, its tries and its time. Every level found is then measured in the four ways below. The command Playtester.Tests --evaluate runs the evaluation and writes one line of results per level.</p>
+        <div class="table-wrap"><table class="small">
+          <thead><tr><th scope="col">Setting</th><th scope="col">Rules on</th></tr></thead>
+          <tbody>
+            <tr><td>Generator alone</td><td>Only the rules that are always on</td></tr>
+            <tr><td>Fight 0 to 3, 3 to 5, 6 to 8</td><td>Monsters for a monster killer, with that range</td></tr>
+            <tr><td>Treasure 25 to 40, 30 to 60, 60 to 80</td><td>Treasure worth a detour, with that range</td></tr>
+            <tr><td>Both</td><td>Fight 3 to 5 and treasure 30 to 60</td></tr>
+          </tbody>
+        </table></div>
+        <p>The generator alone is the baseline. Each question compares the levels of a setting with it.</p>
+      </div>
+    </article>
+    <article class="dec" id="d3-7-2">
+      <div class="dec__id">3.7.2</div>
+      <div class="dec__body">
+        <p class="dec__text">E1. Do the levels change?</p>
+        <span class="label">Aim</span>
+        <p>Check that a rule picks different levels, without relying on the agents that tested them.</p>
+        <span class="label method">Method</span>
+        <p>Measures read from the level, without agents: the monsters on every way to the exit, the monsters one or two tiles and three or more tiles from the shortest way, the treasures on it, and how far the other treasures lie from it. The same counts are compared with the agents’ measures on the generator’s levels, to see whether a count alone would pick the same levels.</p>
+      </div>
+    </article>
+    <article class="dec" id="d3-7-3">
+      <div class="dec__id">3.7.3</div>
+      <div class="dec__body">
+        <p class="dec__text">E2. Do players other than the two testers feel the change?</p>
+        <span class="label">Aim</span>
+        <p>Check that a rule changes the play of persona variants that did not test the level.</p>
+        <span class="label method">Method</span>
+        <p>The players at 25, 50 and 75 on each scale play each level found. On the fight scale, their extra fights and their HP at the exit are measured. On the treasure scale, their treasures and their steps.</p>
+      </div>
+    </article>
+    <article class="dec" id="d3-7-4">
+      <div class="dec__id">3.7.4</div>
+      <div class="dec__body">
+        <p class="dec__text">E3. Does a level keep the rule on other rolls?</p>
+        <span class="label">Aim</span>
+        <p>Measure how much a kept level rests on its own damage roll (3.6.2).</p>
+        <span class="label method">Method</span>
+        <p>Each level found is played again with 10 other damage rolls, and the rolls on which each rule still holds are counted.</p>
+      </div>
+    </article>
+    <article class="dec" id="d3-7-5">
+      <div class="dec__id">3.7.5</div>
+      <div class="dec__body">
+        <p class="dec__text">E4. Does a rule leave the other scale alone?</p>
+        <span class="label">Aim</span>
+        <p>Check that each rule changes its own want, and not the other one.</p>
+        <span class="label method">Method</span>
+        <p>Under the fight rule, the hunter’s extra steps are measured. Under the treasure rule, the killer’s extra fights. They are compared with the generator alone.</p>
+      </div>
+    </article>
+    <p class="pending" style="display:block">Chapter 4 reports the results of the evaluation. Until it is written, they are in the build log, stage 11.</p>
   </section>
 
   <!-- ── 3.8 ─────────────────────────────────────────── -->
@@ -848,7 +1070,37 @@ table.small .no { color: var(--ink-soft); }
         <div class="stage__why"><span class="label">Aim</span><p>State what the results can be trusted for, and how the work handles ethics.</p></div>
       </div>
     </header>
-    <p class="pending">This section is being rewritten. Until then, its content is in the build log, the week 6 decision log.</p>
+    <article class="dec" id="d3-8-1">
+      <div class="dec__id">3.8.1</div>
+      <div class="dec__body">
+        <p class="dec__text">The results can be produced again.</p>
+        <span class="label">Aim</span>
+        <p>Let a reader check every number in this chapter.</p>
+        <span class="label method">Method</span>
+        <p>A level number fixes the level and its damage rolls, and the agents have no randomness of their own, so every game can be played again. The level numbers of every measurement are given (3.1.4). The commands that make the measurements are in the code: Playtester.Tests --personas, --scales, --calibrate and --evaluate. The C# tests compare the tool’s results with numbers measured on the earlier C++ version of the tool.</p>
+      </div>
+    </article>
+    <article class="dec" id="d3-8-2">
+      <div class="dec__id">3.8.2</div>
+      <div class="dec__body">
+        <p class="dec__text">What the results describe.</p>
+        <span class="label">Aim</span>
+        <p>State what the measurements can be trusted for.</p>
+        <span class="label method">Method</span>
+        <p>The results describe what the persona variants do on a level. The variants are models of selected play preferences, with the weights given in 3.4.6, so these weights are the assumptions behind every result. The measures are named and defined (3.5.2). An extra fight, for example, counts fights beyond the fewest needed to reach the exit, and not which monsters were fought.</p>
+        <p>The choices were made on one set of levels and evaluated on another (3.1.4). The bend of the scales and the limits of the rules fit the generator’s levels, so a new generator must be measured again (--scales, --calibrate). The method covers the family of games in 3.5.5, and it was built and evaluated on one game and one generator.</p>
+      </div>
+    </article>
+    <article class="dec" id="d3-8-3">
+      <div class="dec__id">3.8.3</div>
+      <div class="dec__body">
+        <p class="dec__text">Ethics.</p>
+        <span class="label">Aim</span>
+        <p>Handle the work’s ethical questions where they arise.</p>
+        <span class="label method">Method</span>
+        <p>The work uses no personal data. The persona variants are built on stated assumptions (3.4.6), and the tool shows each agent’s result with its reasons and with the count of other rolls (3.6.3), so a designer can see what a result rests on. The MiniDungeons levels are used under their licence (LGPL), LevelScript under the MIT licence, and the fonts under the SIL Open Font License. The use of AI tools in this work is described in Appendix A.</p>
+      </div>
+    </article>
   </section>
 
   <section class="block future" id="future">
@@ -857,12 +1109,12 @@ table.small .no { color: var(--ink-soft); }
     <div class="prose"><p>Things left for later, each with the reason. They are not part of the tool yet, and nothing in this chapter depends on them.</p></div>
     <ul>
       <li><b>A check with human players.</b> The results in this chapter come from agents. A comparison with people playing the same levels would show how far the agents’ results hold for players. Holmgård et al. (2014) compared their personas with games played by people, decision by decision.</li>
-      <li><b>A coward’s own kind of level.</b> A level could suit a coward because it leaves places to go away from the monsters it meets. For now, the coward’s HP at the exit stands in for this (3.5).</li>
+      <li><b>A coward’s own kind of level.</b> A level could suit a coward because it leaves places to go away from the monsters it meets. For now, the coward’s HP at the exit stands in for this (3.5.3).</li>
       <li><b>MCTS agents.</b> Holmgård et al. (2019) play MiniDungeons 2 with Monte Carlo tree search. The planner used here is fast enough for the generation loop (3.6), so it stays.</li>
       <li><b>A whole Roguelite run.</b> The agents play one level at a time. The tool can also make a run of 10 levels with the HP carried from level to level, and the agents do not play it yet.</li>
       <li><b>A limit on the chance of death.</b> Each level is played once (3.1.4), so a rule cannot say how often an agent would die over many rolls.</li>
-      <li><b>A rule that holds on most rolls.</b> A level is kept when it meets the goal with its own damage roll. Checking several rolls for each level would make a kept level meet the goal on more rolls, and the search about ten times slower (3.7).</li>
-      <li><b>Levels with many monsters, reduced.</b> Low fight targets are rare because every level has 8 monsters (3.5). A generator that starts with more monsters and removes some could reach them.</li>
+      <li><b>A rule that holds on most rolls.</b> A level is kept when it meets the goal with its own damage roll. Checking several rolls for each level would make a kept level meet the goal on more rolls, and the search about ten times slower (3.6.3).</li>
+      <li><b>Levels with many monsters, reduced.</b> Low fight targets are rare because every level has 8 monsters (3.5.3). A generator that starts with more monsters and removes some could reach them.</li>
       <li><b>The rest of the screens.</b> Where the advanced panel for researchers lives, the coward’s and the regular player’s portraits, which are stand-ins, and small polish.</li>
     </ul>
   </section>
