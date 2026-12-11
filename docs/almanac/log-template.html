@@ -1,0 +1,1016 @@
+<title>Vanguard Build Log</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: a dark poster band with the four members of the vanguard, then one
+   airy reading column on bone paper. Each stage opens with a stencil plate
+   and its motivation; each decision is an ID beside its Decision and Why. */
+@font-face { font-family: "VG Stencil"; src: url(data:font/ttf;base64,{{FONT_STENCIL}}) format("truetype"); font-weight: 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "VG Shoulders"; src: url(data:font/ttf;base64,{{FONT_XB}}) format("truetype"); font-weight: 800; font-style: normal; font-display: swap; }
+@font-face { font-family: "VG Shoulders"; src: url(data:font/ttf;base64,{{FONT_B}}) format("truetype"); font-weight: 700; font-style: normal; font-display: swap; }
+
+:root {
+  --paper: #EDE3CF;        /* Bone */
+  --panel: #E4D8BF;
+  --ink: #121016;          /* Ink */
+  --ink-soft: #4B434A;
+  --rule: #CDBFA5;
+  --blood: #C8352B;        /* Blood */
+  --blood-text: #A3271E;
+  --brass: #D9A441;        /* Brass */
+  --brass-text: #7A5512;
+  --alive: #3F8A3A;
+  --poster: #121016;
+  --poster-fg: #EDE3CF;
+  --poster-soft: #BDB29C;
+  --poster-line: #3A333B;
+
+  --f-stencil: "VG Stencil", "Big Shoulders Stencil", Impact, "Arial Narrow", sans-serif;
+  --f-head: "VG Shoulders", "Big Shoulders", "Arial Narrow", Impact, sans-serif;
+  --f-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --measure: 66ch;
+  --gutter-l: max(16px, env(safe-area-inset-left, 0px));
+  --gutter-r: max(16px, env(safe-area-inset-right, 0px));
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #121016; --panel: #1E1A20; --ink: #EDE3CF; --ink-soft: #B4A98F; --rule: #352E36;
+    --blood: #D24236; --blood-text: #EE6A5D; --brass: #D9A441; --brass-text: #E0B354; --alive: #7CC576;
+    --poster: #1E1A20; --poster-fg: #EDE3CF; --poster-soft: #B4A98F; --poster-line: #3A333B;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #121016; --panel: #1E1A20; --ink: #EDE3CF; --ink-soft: #B4A98F; --rule: #352E36;
+  --blood: #D24236; --blood-text: #EE6A5D; --brass: #D9A441; --brass-text: #E0B354; --alive: #7CC576;
+  --poster: #1E1A20; --poster-fg: #EDE3CF; --poster-soft: #B4A98F; --poster-line: #3A333B;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--f-body);
+  font-size: 17px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: inherit; text-decoration-color: var(--blood); text-underline-offset: 3px; }
+a:focus-visible { outline: 3px solid var(--brass); outline-offset: 3px; border-radius: 2px; }
+p { margin: 0; }
+h1, h2, h3 { margin: 0; text-wrap: balance; }
+.label {
+  font-family: var(--f-head); font-weight: 700; font-size: 0.82rem;
+  letter-spacing: 0.16em; text-transform: uppercase;
+}
+
+/* ── Poster band ───────────────────────────────────── */
+.hero { background: var(--poster); color: var(--poster-fg); }
+.hero__inner {
+  max-width: 1080px; margin: 0 auto;
+  padding-left: var(--gutter-l); padding-right: var(--gutter-r); padding-block: 52px 48px;
+  display: grid; gap: 26px;
+}
+.hero__eyebrow { color: var(--brass); }
+.hero__title {
+  font-family: var(--f-stencil); font-weight: 900;
+  font-size: clamp(3.4rem, 9vw, 6.4rem); line-height: 0.86; text-transform: uppercase;
+}
+.hero__title span { color: var(--blood); }
+.hero__claim {
+  font-family: var(--f-head); font-weight: 800; text-transform: uppercase; letter-spacing: 0.01em;
+  font-size: clamp(1.8rem, 4.4vw, 3.1rem); line-height: 0.98; max-width: 19ch; margin-top: -6px;
+}
+.hero__claim span { color: var(--brass); }
+.hero__aim { font-size: 1.12rem; line-height: 1.6; max-width: 60ch; }
+.hero__nav { display: flex; flex-wrap: wrap; gap: 8px 10px; }
+.hero__nav a {
+  font-family: var(--f-head); font-weight: 700; font-size: 0.86rem; letter-spacing: 0.14em;
+  text-transform: uppercase; text-decoration: none; padding: 7px 12px;
+  border: 1.5px solid var(--poster-line); color: var(--poster-fg);
+}
+.hero__nav a:hover { border-color: var(--brass); color: var(--brass); }
+
+.squad { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 18px; margin-top: 8px; }
+.member { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.member img { display: block; width: 100%; height: auto; aspect-ratio: 5 / 6; border: 3px solid #0A090C; }
+.member__role { color: var(--brass); }
+.member__name { font-family: var(--f-stencil); font-weight: 900; font-size: 2rem; line-height: 0.9; text-transform: uppercase; }
+.member__want { font-size: 0.92rem; line-height: 1.45; color: var(--poster-soft); }
+
+/* ── Reading column ────────────────────────────────── */
+.page {
+  max-width: 1080px; margin: 0 auto;
+  padding-left: var(--gutter-l); padding-right: var(--gutter-r); padding-block: 8px 72px;
+}
+.block { padding-block: 60px 0; display: grid; gap: 18px; }
+.block__kicker { color: var(--blood-text); }
+.block__title { font-family: var(--f-head); font-weight: 800; font-size: 2rem; line-height: 1.05; text-transform: uppercase; letter-spacing: 0.02em; }
+.prose { max-width: var(--measure); display: grid; gap: 12px; }
+.legend { display: flex; flex-wrap: wrap; gap: 12px 28px; }
+.legend div { display: grid; gap: 2px; max-width: 34ch; align-content: start; }
+.legend .label { color: var(--blood-text); }
+.legend .label.why { color: var(--brass-text); }
+
+/* Stages */
+.stage { padding-block: 84px 0; }
+.stage__head {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 28px; align-items: end;
+  padding-bottom: 22px; border-bottom: 4px solid var(--ink);
+}
+.stage__num { font-family: var(--f-stencil); font-weight: 900; color: var(--blood); font-size: clamp(4.6rem, 12vw, 8rem); line-height: 0.8; }
+.stage__num small { display: block; font-family: var(--f-head); font-weight: 800; font-size: 0.95rem; letter-spacing: 0.24em; color: var(--ink); margin-bottom: 8px; }
+.stage__title { font-family: var(--f-head); font-weight: 800; font-size: clamp(1.9rem, 4.4vw, 2.8rem); line-height: 1; text-transform: uppercase; }
+.stage__why { margin-top: 12px; display: grid; gap: 2px; max-width: 60ch; }
+.stage__why .label { color: var(--brass-text); }
+.stage__why p { font-weight: 500; }
+
+/* Decisions */
+.dec { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 20px; padding-block: 28px; border-bottom: 1px solid var(--rule); }
+.dec__id { font-family: var(--f-head); font-weight: 800; font-size: 2rem; line-height: 1; color: var(--blood); font-variant-numeric: tabular-nums; }
+.dec__body { display: grid; gap: 8px; max-width: var(--measure); min-width: 0; }
+.dec__body .label { color: var(--blood-text); }
+.dec__body .label.why { color: var(--brass-text); margin-top: 10px; }
+.dec__text { font-size: 1.18rem; line-height: 1.45; font-weight: 600; }
+
+.math { margin-top: 12px; padding-block: 14px; padding-inline: 20px; background: var(--panel); display: grid; gap: 6px; }
+.math math { font-size: 1.5rem; color: var(--ink); }
+.math p { font-size: 0.94rem; color: var(--ink-soft); }
+
+/* The game's rules, with the game's own pictures */
+.rules { margin-top: 26px; background: var(--panel); padding-block: 20px; padding-inline: 22px; display: grid; gap: 14px; }
+.rules__row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 18px; }
+.rule { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 10px; align-items: start; }
+.rule img { width: 44px; height: 44px; }
+.rule b { display: block; font-family: var(--f-head); font-weight: 800; font-size: 1.05rem; text-transform: uppercase; letter-spacing: 0.04em; line-height: 1.2; }
+.rule span { font-size: 0.9rem; line-height: 1.45; color: var(--ink-soft); }
+.rules__note { font-size: 0.92rem; color: var(--ink-soft); }
+
+/* The axes: where each agent stands */
+.axes { margin-top: 34px; display: grid; gap: 18px; }
+.axes__title { font-family: var(--f-head); font-weight: 800; font-size: 1.5rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.axes__lead { max-width: var(--measure); }
+.axes__list { border-top: 2px solid var(--ink); }
+.axis { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 22px; padding-block: 20px; border-bottom: 1px solid var(--rule); align-items: center; }
+.axis__name b { display: block; font-family: var(--f-head); font-weight: 800; font-size: 1.3rem; letter-spacing: 0.06em; text-transform: uppercase; }
+.axis__name span { display: block; font-size: 0.9rem; line-height: 1.4; color: var(--ink-soft); }
+.axis__name em { display: block; font-style: normal; font-size: 0.78rem; margin-top: 4px; }
+.track { position: relative; height: 118px; }
+.track__line { position: absolute; left: 32px; right: 32px; top: 31px; height: 3px; background: var(--ink); }
+.stop { position: absolute; top: 0; width: 64px; display: grid; justify-items: center; gap: 6px; text-align: center; }
+.stop--l { left: 0; } .stop--m { left: calc(50% - 32px); } .stop--r { right: 0; }
+.dot { width: 22px; height: 22px; margin-block: 21px; border-radius: 50%; background: var(--paper); border: 3px solid var(--ink); }
+.face { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; object-position: 50% 30%; border: 3px solid var(--blood); background: var(--blood); }
+.face--off { border-style: dashed; border-color: var(--ink-soft); background: transparent; display: grid; place-items: center; font-family: var(--f-head); font-weight: 800; font-size: 0.7rem; letter-spacing: 0.1em; color: var(--ink-soft); }
+.faces { display: flex; height: 64px; align-items: center; }
+.faces .face + .face { margin-left: -14px; }
+.faces--three .face { width: 54px; height: 54px; }
+.faces .face:first-child { margin-left: 0; }
+.stop b { font-weight: 600; font-size: 0.86rem; line-height: 1.2; white-space: nowrap; }
+.stop span { font-size: 0.78rem; line-height: 1.2; color: var(--ink-soft); white-space: nowrap; }
+.stop--r { width: auto; min-width: 60px; justify-items: end; text-align: right; }
+.stop--r .faces { justify-content: flex-end; }
+.axes__note { font-size: 0.92rem; color: var(--ink-soft); max-width: var(--measure); }
+
+/* Small tables inside a decision */
+.table-wrap { overflow-x: auto; margin-block: 6px; }
+table.small { border-collapse: collapse; width: 100%; max-width: 560px; font-variant-numeric: tabular-nums; }
+table.small th, table.small td { padding: 8px 10px; border-bottom: 1px solid var(--rule); text-align: left; }
+table.small thead th { font-family: var(--f-head); font-weight: 700; font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-soft); border-bottom: 2px solid var(--ink); }
+table.small .mid { text-align: center; }
+table.small .num { text-align: right; }
+table.small .yes { color: var(--brass-text); font-weight: 700; }
+table.small .no { color: var(--ink-soft); }
+
+.chart { margin: 14px 0 6px; }
+.chart img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); }
+
+/* Future work */
+.future ul { margin: 0; padding-left: 1.2em; display: grid; gap: 12px; max-width: var(--measure); }
+.future li { color: var(--ink-soft); }
+.future li b { color: var(--ink); font-weight: 600; }
+
+/* Sources */
+.sources ol { margin: 0; padding-left: 1.2em; display: grid; gap: 12px; max-width: var(--measure); }
+.sources li { color: var(--ink-soft); }
+.sources li b { color: var(--ink); font-weight: 600; }
+
+.foot { margin-top: 72px; padding-top: 18px; border-top: 4px solid var(--ink); display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; color: var(--ink-soft); font-size: 0.9rem; }
+
+/* ── Narrow screens ────────────────────────────────── */
+@media (max-width: 900px) {
+  .rules__row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .squad { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .dec { grid-template-columns: 1fr; gap: 8px; }
+  .dec__id { font-size: 1.5rem; }
+  .stage__head { grid-template-columns: 1fr; }
+  .stage { padding-block: 60px 0; }
+  .axis { grid-template-columns: 1fr; gap: 12px; }
+}
+@media (max-width: 560px) {
+  .squad { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 460px) {
+  .rules__row { grid-template-columns: 1fr; }
+  .member__name { font-size: 1.6rem; }
+  .stop b, .stop span { white-space: normal; }
+  .track { height: 132px; }
+}
+@media print {
+  .hero__nav { display: none; }
+  .hero, .rules, .math { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .dec, .axis, .member { break-inside: avoid; }
+}
+</style>
+
+<header class="hero">
+  <div class="hero__inner">
+    <p class="label hero__eyebrow">Vanguard · Build log</p>
+    <h1 class="hero__title">Build <span>log</span></h1>
+    <p class="hero__claim">Only the levels that play <span>as intended</span> get through.</p>
+    <p class="hero__aim">Vanguard is a filter for a level generator. In an army, the vanguard is the group that goes ahead of everyone else. Vanguard does the same for a dungeon level. A scout and its agents play the level before any player does. This log keeps every decision in the order the tool was built, with its reason. The Methodology page (index.html) presents the same work as a methodology.</p>
+    <div class="squad" aria-label="The vanguard">
+      <div class="member">
+        <img src="data:image/webp;base64,{{IMG_SCOUT}}" width="300" height="360" alt="Albert the Scout: a hooded figure holding up a lantern.">
+        <p class="label member__role">The Scout</p>
+        <p class="member__name">Albert</p>
+        <p class="member__want">Tries every way, and takes the one that leaves the most HP.</p>
+      </div>
+      <div class="member">
+        <img src="data:image/webp;base64,{{IMG_AGENT_COWARD}}" width="300" height="360" alt="Otto the coward: a figure in a hat hiding behind a round shield.">
+        <p class="label member__role">The Coward</p>
+        <p class="member__name">Otto</p>
+        <p class="member__want">Fears monsters. Avoids fights, keeps away from monsters and heals when hurt.</p>
+      </div>
+      <div class="member">
+        <img src="data:image/webp;base64,{{IMG_AGENT_KILLER}}" width="300" height="360" alt="Bruno the killer: a helmeted figure holding up a sword.">
+        <p class="label member__role">The Killer</p>
+        <p class="member__name">Bruno</p>
+        <p class="member__want">Wants to kill monsters, and drinks potions to keep fighting.</p>
+      </div>
+      <div class="member">
+        <img src="data:image/webp;base64,{{IMG_AGENT_RUNNER}}" width="300" height="360" alt="Rosa the runner: a hooded figure holding up a stopwatch.">
+        <p class="label member__role">The Runner</p>
+        <p class="member__name">Rosa</p>
+        <p class="member__want">Wants the exit in as few steps as possible.</p>
+      </div>
+      <div class="member">
+        <img src="data:image/webp;base64,{{IMG_AGENT_HUNTER}}" width="300" height="360" alt="Greta the hunter: a figure in a wide hat holding up a gem.">
+        <p class="label member__role">The Hunter</p>
+        <p class="member__name">Greta</p>
+        <p class="member__want">Wants every treasure it can reach.</p>
+      </div>
+    </div>
+    <nav class="hero__nav" aria-label="Stages">
+      <a href="index.html">&larr; Methodology</a>
+      <a href="#stage-1">1 The game</a>
+      <a href="#stage-2">2 One agent</a>
+      <a href="#stage-3">3 Personas</a>
+      <a href="#stage-4">4 Staying alive</a>
+      <a href="#stage-5">5 Choosing</a>
+      <a href="#stage-6">6 Coward to killer</a>
+      <a href="#stage-7">7 The setting</a>
+      <a href="#stage-8">8 Runner to hunter</a>
+      <a href="#stage-9">9 Even handle</a>
+      <a href="#stage-10">10 A rule for each scale</a>
+      <a href="#stage-11">11 Does it work?</a>
+      <a href="#future">Future work</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <section class="block" id="how">
+    <p class="label block__kicker">How to read</p>
+    <h2 class="block__title">Eleven stages, each with its decisions</h2>
+    <div class="prose">
+      <p>The tool was built in stages. Each stage says what it had to build, and then the decisions made for it. The numbers in the reasons come from 300 levels made by the generator, where each persona plays each level once.</p>
+    </div>
+    <div class="legend">
+      <div><span class="label">Decision</span><span>What I chose.</span></div>
+      <div><span class="label why">Why</span><span>How I got there, and what my motivation was.</span></div>
+    </div>
+  </section>
+
+  <!-- ── Stage 1 ─────────────────────────────────────────── -->
+  <section class="stage" id="stage-1">
+    <header class="stage__head">
+      <div class="stage__num"><small>Stage</small>01</div>
+      <div>
+        <h2 class="stage__title">The game</h2>
+        <div class="stage__why"><span class="label">Motivation</span><p>The generator only makes maps. Turn them into a game that the agents can play and a solver can check.</p></div>
+      </div>
+    </header>
+
+    <div class="rules" aria-label="MiniDungeons rules">
+      <div class="rules__row">
+        <div class="rule"><img src="data:image/png;base64,{{ICON_HERO}}" alt="" width="44" height="44"><div><b>Hero</b><span>Starts with 40 HP. The game is lost at 0 HP.</span></div></div>
+        <div class="rule"><img src="data:image/png;base64,{{ICON_MONSTER}}" alt="" width="44" height="44"><div><b>Monster</b><span>Hits for 5 to 14 HP, rolled once for each monster when the level loads.</span></div></div>
+        <div class="rule"><img src="data:image/png;base64,{{ICON_POTION}}" alt="" width="44" height="44"><div><b>Potion</b><span>Heals 10 HP, never above 40.</span></div></div>
+        <div class="rule"><img src="data:image/png;base64,{{ICON_TREASURE}}" alt="" width="44" height="44"><div><b>Treasure</b><span>Gives 1 point.</span></div></div>
+        <div class="rule"><img src="data:image/png;base64,{{ICON_EXIT}}" alt="" width="44" height="44"><div><b>Exit</b><span>Reaching it alive wins the level.</span></div></div>
+      </div>
+      <p class="rules__note">Every level is 12 × 12 tiles, with 8 monsters, 7 treasures and 4 potions. The player sees the whole map, but learns a monster’s damage only in the fight.</p>
+    </div>
+
+    <article class="dec" id="d1-1">
+      <div class="dec__id">1.1</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">Use MiniDungeons as the test game.</p>
+        <span class="label why">Why</span>
+        <p>I wanted common ground with earlier research. The closest earlier work, Liapis et al. (2015), used personas to judge generated MiniDungeons levels. Their levels have the same size and the same 8 monsters, 7 treasures and 4 potions as mine, so my results can be compared with theirs.</p>
+      </div>
+    </article>
+    <article class="dec" id="d1-2">
+      <div class="dec__id">1.2</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">Add a solver that checks whether a level can be completed alive.</p>
+        <span class="label why">Why</span>
+        <p>The generator guarantees a path to the exit, but having a path does not mean the player can survive it. The solver checks whether the player can reach the exit under the game’s rules. In the tool, the solver is the Scout, Albert.</p>
+      </div>
+    </article>
+    <article class="dec" id="d1-3">
+      <div class="dec__id">1.3</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">Keep the game’s rules, and let the solver count damage in four ways: random, best case (5), average case (9) and worst case (14).</p>
+        <span class="label why">Why</span>
+        <p>The tool is made for MiniDungeons, so I kept its rules. Damage is random, so one roll shows only one possible game. The four ways show how much a level depends on luck.</p>
+      </div>
+    </article>
+  </section>
+
+  <!-- ── Stage 2 ─────────────────────────────────────────── -->
+  <section class="stage" id="stage-2">
+    <header class="stage__head">
+      <div class="stage__num"><small>Stage</small>02</div>
+      <div>
+        <h2 class="stage__title">One agent for every player</h2>
+        <div class="stage__why"><span class="label">Motivation</span><p>Build one agent that plays a level the way a kind of player would.</p></div>
+      </div>
+    </header>
+    <article class="dec" id="d2-1">
+      <div class="dec__id">2.1</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">The agent sees the whole map, but not the monsters’ damage rolls.</p>
+        <span class="label why">Why</span>
+        <p>The agent should play with the same view as the player. The player sees the whole map, but learns a monster’s damage only in the fight. Liapis et al. (2015) give their personas the same view.</p>
+      </div>
+    </article>
+    <article class="dec" id="d2-2">
+      <div class="dec__id">2.2</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">One agent plays every persona. A persona is one kind of player, written as a list of weights.</p>
+        <span class="label why">Why</span>
+        <p>A weight says how much a player values one event, such as a step, killing a monster, taking a treasure, dying or reaching the exit. A player’s play sits somewhere between the game’s motivations, like a colour mixed from red, green and blue. Mixing the weights in one list gives a mixed player. Mixing the moves of separate agents does not.</p>
+        <div class="math">
+          <math display="block" aria-label="U equals the sum over i of w i times n i"><mi>U</mi><mo>=</mo><munder><mo>∑</mo><mi>i</mi></munder><msub><mi>w</mi><mi>i</mi></msub><mspace width="0.12em"></mspace><msub><mi>n</mi><mi>i</mi></msub></math>
+          <p>The score of a game. Each event’s count <i>n</i><sub>i</sub> is multiplied by its weight <i>w</i><sub>i</sub>, and the results are added up. This follows Holmgård et al. (2014).</p>
+        </div>
+      </div>
+    </article>
+  </section>
+
+  <!-- ── Stage 3 ─────────────────────────────────────────── -->
+  <section class="stage" id="stage-3">
+    <header class="stage__head">
+      <div class="stage__num"><small>Stage</small>03</div>
+      <div>
+        <h2 class="stage__title">Personas on axes</h2>
+        <div class="stage__why"><span class="label">Motivation</span><p>Give each agent one clear want, so its result says one thing about the level.</p></div>
+      </div>
+    </header>
+    <article class="dec" id="d3-1">
+      <div class="dec__id">3.1</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">The personas are the ends of axes. All of them start from one neutral player, and each moves one weight to one end of an axis.</p>
+        <span class="label why">Why</span>
+        <p>I want to turn the motivations into spectra, with opposite players at the two ends. On the generated levels, two weights change the play on their own, the fight weight and the treasure weight. The step weight and the death weight change almost nothing on their own, because a player who wants nothing else already takes the shortest way. They change how much a player pays for what it wants. Each axis can later become a designer parameter, tested by its two ends.</p>
+      </div>
+    </article>
+    <article class="dec" id="d3-2">
+      <div class="dec__id">3.2</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">Start with three personas from Holmgård et al. (2014): the shortcut runner, the monster killer and the treasure hunter. The neutral player is their Exit persona, which loses 0.01 for each step and gets 0.5 for the exit.</p>
+        <span class="label why">Why</span>
+        <p>These are the motivations I see in MiniDungeons, and the weights come from published work. The coward, the other end of the fight axis, joined later as the 0 end of the fight scale (stage 06). The killer moved to the other end of that scale, and its weight changed from 1 to 0.75 a kill. The runner and the hunter later became the two ends of the treasure scale (stage 08). The runner then lost 0.03 a step and expected 11 damage, and the hunter got 0.75 a treasure.</p>
+      </div>
+    </article>
+    <article class="dec" id="d3-3">
+      <div class="dec__id">3.3</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">Each agent cares only about its own axis and about staying alive. Everything else costs it nothing.</p>
+        <span class="label why">Why</span>
+        <p>Each agent then tests one thing about a level. If the runner also avoided fights, its result would mix speed and fights, and I could not tell which one caused it. A player who cares about two things is a mix of weights.</p>
+      </div>
+    </article>
+
+    <div class="axes" id="axes">
+      <h3 class="axes__title">Where each agent stands</h3>
+      <p class="axes__lead">Every agent starts as the same neutral player, who only wants to reach the exit. Each agent then changes one weight. Each row below is one weight: the neutral player sits on the left or in the middle, and the agent sits where its weight is. The question under the weight’s name is what that agent tests in a level.</p>
+      <div class="axes__list">
+        <div class="axis">
+          <div class="axis__name"><b>Fight</b><span>How many fights does the level offer?</span><em class="label">Points for each monster</em></div>
+          <div class="track">
+            <div class="track__line"></div>
+            <div class="stop stop--l"><div class="faces"><img class="face" src="data:image/webp;base64,{{IMG_AGENT_COWARD}}" alt=""></div><b>Otto, the coward</b><span>−0.1 a fight</span></div>
+            <div class="stop stop--m"><div class="dot"></div><b>Neutral</b><span>0</span></div>
+            <div class="stop stop--r"><div class="faces"><img class="face" src="data:image/webp;base64,{{IMG_AGENT_KILLER}}" alt=""></div><b>Bruno, the killer</b><span>+0.75 a kill</span></div>
+          </div>
+        </div>
+        <div class="axis">
+          <div class="axis__name"><b>Treasure</b><span>How much treasure can be reached?</span><em class="label">Points for each treasure</em></div>
+          <div class="track">
+            <div class="track__line"></div>
+            <div class="stop stop--l"><div class="dot"></div><b>Neutral</b><span>0</span></div>
+            <div class="stop stop--r"><div class="faces"><img class="face" src="data:image/webp;base64,{{IMG_AGENT_HUNTER}}" alt=""></div><b>Greta, the hunter</b><span>+0.75 a treasure</span></div>
+          </div>
+        </div>
+        <div class="axis">
+          <div class="axis__name"><b>Hurry</b><span>How fast can the exit be reached?</span><em class="label">Points for each step</em></div>
+          <div class="track">
+            <div class="track__line"></div>
+            <div class="stop stop--l"><div class="dot"></div><b>Neutral</b><span>−0.01 a step</span></div>
+            <div class="stop stop--r"><div class="faces"><img class="face" src="data:image/webp;base64,{{IMG_AGENT_RUNNER}}" alt=""></div><b>Rosa, the runner</b><span>−0.03 a step</span></div>
+          </div>
+        </div>
+        <div class="axis">
+          <div class="axis__name"><b>Care</b><span>Can it be done alive?</span><em class="label">Points for dying and for HP left</em></div>
+          <div class="track">
+            <div class="track__line"></div>
+            <div class="stop stop--l"><div class="dot"></div><b>Reckless</b><span>dying costs 0</span></div>
+            <div class="stop stop--r"><div class="faces faces--three"><img class="face" src="data:image/webp;base64,{{IMG_AGENT_RUNNER}}" alt=""><img class="face" src="data:image/webp;base64,{{IMG_AGENT_KILLER}}" alt=""><img class="face" src="data:image/webp;base64,{{IMG_AGENT_HUNTER}}" alt=""></div><b>Careful, all three</b><span>dying costs 10, +0.003 a HP</span></div>
+          </div>
+        </div>
+      </div>
+      <p class="axes__note">Fight and treasure change where an agent goes. Hurry and care change how much it pays for what it wants, so on their own they change almost nothing.</p>
+    </div>
+  </section>
+
+  <!-- ── Stage 4 ─────────────────────────────────────────── -->
+  <section class="stage" id="stage-4">
+    <header class="stage__head">
+      <div class="stage__num"><small>Stage</small>04</div>
+      <div>
+        <h2 class="stage__title">Staying alive</h2>
+        <div class="stage__why"><span class="label">Motivation</span><p>Make every agent play like a careful player who wants to live.</p></div>
+      </div>
+    </header>
+    <article class="dec" id="d4-1">
+      <div class="dec__id">4.1</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">Dying costs every persona 10, more than anything a level can give.</p>
+        <span class="label why">Why</span>
+        <p>No persona should trade its life for points. Holmgård et al. (2018) also give every persona a death penalty. On the generated levels, −10 and −1 gave the same results, and −10 also covers a level where a persona could gain more than 1 before dying.</p>
+      </div>
+    </article>
+    <article class="dec" id="d4-2">
+      <div class="dec__id">4.2</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">Every persona gets 0.003 for each HP left at the exit. The coward gets 0.05.</p>
+        <span class="label why">Why</span>
+        <p>Without it, the HP left at the exit counted for nothing, so the agents walked past potions while they were hurt. A player keeps HP as a margin for what comes later. With 0.003, a potion’s 10 HP is worth more than a detour of one tile for the neutral player, and less than that detour for the runner, so the runner keeps its hurry. The treasure hunter then walked past a potion while hurt in 36 of 300 games instead of 84, and no measured result got worse. This weight is my addition.</p>
+        <p>The coward gets 0.05, because it heals when it is hurt (6.4).</p>
+      </div>
+    </article>
+    <article class="dec" id="d4-3">
+      <div class="dec__id">4.3</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">Each persona expects one amount of damage from a monster it has not fought. Every persona expects the worst, 14, except the killer (6.6).</p>
+        <span class="label why">Why</span>
+        <p>With the average damage, 9, the monster killer died in 118 of 300 levels, every time from a monster that hit harder than 9. Expecting the worst keeps a margin of HP, like a careful player.</p>
+        <p>The damage a persona expects is a number called Risk. It runs from the best case (0, damage 5) to the worst case (1, damage 14). Damage is a whole number, so Risk changes the agent only at whole steps of damage. This lets a player on the fight scale expect less or more.</p>
+      </div>
+    </article>
+    <article class="dec" id="d4-4">
+      <div class="dec__id">4.4</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">When every plan ends in death with the agent’s own damage guess, the agent asks the solver for a way to the exit that it survives with the same guess. It walks that way to the next thing on it and then chooses again. Only when there is no such way does it hope for less damage.</p>
+        <span class="label why">Why</span>
+        <p>All 5 deaths of the old killer came after this kind of dead end. In 4 of them, the solver could survive the level even when every monster hit 14. With this rule the killer, still expecting 14 at the time, died in 2 of 300 levels instead of 5. No way survives those two levels at 14. The time per game did not change.</p>
+        <p>Planning three targets ahead everywhere also cut the deaths, to 3, but it made each game about three times slower.</p>
+      </div>
+    </article>
+  </section>
+
+  <!-- ── Stage 5 ─────────────────────────────────────────── -->
+  <section class="stage" id="stage-5">
+    <header class="stage__head">
+      <div class="stage__num"><small>Stage</small>05</div>
+      <div>
+        <h2 class="stage__title">Choosing a move</h2>
+        <div class="stage__why"><span class="label">Motivation</span><p>Turn the weights into moves without training, fast enough to test many levels.</p></div>
+      </div>
+    </header>
+    <article class="dec" id="d5-1">
+      <div class="dec__id">5.1</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">Before moving, the agent evaluates different targets in the dungeon. A target can be a monster, a treasure, a potion or the exit.</p>
+        <p>However, choosing a target is not enough. There can be different ways to reach the same target. For example, the shortest path to a treasure may pass through a monster, while a longer path may avoid it.</p>
+        <p>To consider these possibilities, the agent uses seven strategies:</p>
+        <div class="table-wrap"><table class="small">
+          <thead><tr><th scope="col">Target</th><th scope="col" class="mid">Shortest path</th><th scope="col" class="mid">Path with the fewest monsters</th></tr></thead>
+          <tbody>
+            <tr><td>Nearest monster</td><td class="mid yes">✓</td><td class="mid no">—</td></tr>
+            <tr><td>Nearest treasure</td><td class="mid yes">✓</td><td class="mid yes">✓</td></tr>
+            <tr><td>Nearest potion</td><td class="mid yes">✓</td><td class="mid yes">✓</td></tr>
+            <tr><td>Exit</td><td class="mid yes">✓</td><td class="mid yes">✓</td></tr>
+          </tbody>
+        </table></div>
+        <p>The agent simulates each strategy on a copy of the current game without changing the real game. It then evaluates the predicted outcome using its persona weights.</p>
+        <span class="label why">Why</span>
+        <p>The same path can have a different value for each persona. Fighting a monster may be beneficial for the monster killer, but the runner may prefer to avoid spending extra steps.</p>
+        <p>This approach allows the same decision-making system to produce different play styles by changing the weights rather than creating a separate algorithm for each persona.</p>
+        <p>The seven strategies come from Holmgård et al. (2014). Instead of training agents, I evaluate the possible outcomes directly.</p>
+      </div>
+    </article>
+    <article class="dec" id="d5-2">
+      <div class="dec__id">5.2</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">The agent evaluates sequences of two targets instead of evaluating each target in isolation.</p>
+        <p>For example, rather than only considering whether to collect a potion, the agent also considers what it could do after collecting that potion.</p>
+        <span class="label why">Why</span>
+        <p>An action may not be particularly valuable on its own, but it can make another action possible.</p>
+        <p>Consider a monster killer with 10 HP. There is a potion nearby and a monster that could deal 14 damage.</p>
+        <p>Fighting the monster immediately would be too dangerous. Collecting the potion restores 10 HP, but does not directly contribute to the monster killer’s main goal of killing monsters.</p>
+        <p>By planning two targets ahead, the agent can evaluate collecting the potion and then fighting the monster as a single plan. It can recognise that collecting the potion helps it achieve its main goal.</p>
+        <p>This improvement was also visible in the test results:</p>
+        <div class="table-wrap"><table class="small">
+          <thead><tr><th scope="col"></th><th scope="col" class="num">One target ahead</th><th scope="col" class="num">Two targets ahead</th></tr></thead>
+          <tbody>
+            <tr><td>Average monsters killed (out of 8)</td><td class="num">5.3</td><td class="num">6.9</td></tr>
+            <tr><td>Average potions consumed (out of 4)</td><td class="num">2.2</td><td class="num">3.7</td></tr>
+          </tbody>
+        </table></div>
+        <p>Planning two targets ahead allows the agent to consider not only the immediate value of an action, but also what that action makes possible.</p>
+      </div>
+    </article>
+    <article class="dec" id="d5-3">
+      <div class="dec__id">5.3</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">When two plans score the same, the agent takes the one that loses less HP.</p>
+        <span class="label why">Why</span>
+        <p>The agent’s goal does not care which plan it takes, and no player takes damage for nothing. Without this rule, the runner and the hunter sometimes took a way past a monster when a way of the same length had none.</p>
+      </div>
+    </article>
+    <article class="dec" id="d5-4">
+      <div class="dec__id">5.4</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">A thing that would change nothing now is no target, and the agent’s ways go around it when they can. A potion at full HP is such a thing. When the potion lies on every way, the agent walks over it.</p>
+        <span class="label why">Why</span>
+        <p>The agents drank potions at full HP because the potions lay on their way. In 3 of the old killer’s 5 deaths, it had drunk a potion at 40 HP earlier. Now every persona drinks fewer potions at full HP, and most of the rest cannot be walked around. A hurt agent still takes a nearby potion, through the value of HP left.</p>
+        <p>I rejected a reward for each potion, because it pays for drinking at full HP. With 0.05 a potion, the coward’s potions drunk at full HP doubled.</p>
+      </div>
+    </article>
+  </section>
+
+  <!-- ── Stage 6 ─────────────────────────────────────────── -->
+  <section class="stage" id="stage-6">
+    <header class="stage__head">
+      <div class="stage__num"><small>Stage</small>06</div>
+      <div>
+        <h2 class="stage__title">From coward to killer</h2>
+        <div class="stage__why"><span class="label">Motivation</span><p>Turn the fight axis into one scale, so that any player from a coward to a killer can play a level.</p></div>
+      </div>
+    </header>
+    <div class="axes" id="scale">
+      <div class="axes__list">
+        <div class="axis">
+          <div class="axis__name"><b>Fight scale</b><span>Who plays the level?</span><em class="label">From fear to desire</em></div>
+          <div class="track">
+            <div class="track__line"></div>
+            <div class="stop stop--l"><div class="faces"><img class="face" src="data:image/webp;base64,{{IMG_AGENT_COWARD}}" alt=""></div><b>Otto, the coward</b><span>0</span></div>
+            <div class="stop stop--m"><div class="faces"><img class="face" src="data:image/webp;base64,{{IMG_AGENT_REGULAR}}" alt=""></div><b>Brad, the regular player</b><span>50</span></div>
+            <div class="stop stop--r"><div class="faces"><img class="face" src="data:image/webp;base64,{{IMG_AGENT_KILLER}}" alt=""></div><b>Bruno, the killer</b><span>100</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <article class="dec" id="d6-1">
+      <div class="dec__id">6.1</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">The fight scale runs from 0 to 100, with three reference players. The coward is at 0, the regular player at 50 and the killer at 100. A player between two of them moves every weight in a straight line between those two.</p>
+        <span class="label why">Why</span>
+        <p>So the player at 25 has every weight halfway between the coward’s and the regular player’s. Three reference players give the middle of the scale a player of its own, and each half only blends two neighbours.</p>
+        <p>An extra fight is a fight beyond the fewest needed to reach the exit. On the 300 levels, the extra fights never drop and the HP at the exit never rises as the point goes up:</p>
+        <div class="table-wrap"><table class="small">
+          <thead><tr><th scope="col">Point</th><th scope="col" class="num">0</th><th scope="col" class="num">50</th><th scope="col" class="num">60</th><th scope="col" class="num">70</th><th scope="col" class="num">75</th><th scope="col" class="num">100</th></tr></thead>
+          <tbody>
+            <tr><td>Extra fights per game</td><td class="num">0.04</td><td class="num">0.08</td><td class="num">2.87</td><td class="num">4.30</td><td class="num">4.76</td><td class="num">5.08</td></tr>
+            <tr><td>Potions per game</td><td class="num">1.93</td><td class="num">1.27</td><td class="num">2.25</td><td class="num">3.20</td><td class="num">3.48</td><td class="num">3.69</td></tr>
+            <tr><td>HP at the exit</td><td class="num">34.6</td><td class="num">29.4</td><td class="num">15.4</td><td class="num">11.3</td><td class="num">9.3</td><td class="num">8.2</td></tr>
+            <tr><td>Deaths (of 300)</td><td class="num">0</td><td class="num">0</td><td class="num">2</td><td class="num">2</td><td class="num">7</td><td class="num">8</td></tr>
+          </tbody>
+        </table></div>
+        <p>The two halves change different things. Few monsters can be avoided on these levels, so between 0 and 50 the fights hardly change. That half changes how much the player heals and how far it walks. Between 50 and 100, most of the change in fights comes between 50 and 70. At 75 the expected damage drops from 14 to 13, and the deaths go from 2 to 7.</p>
+      </div>
+    </article>
+    <article class="dec" id="d6-2">
+      <div class="dec__id">6.2</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">Each reference player is built from its purpose, and is described by behaviour a person can recognise. A weight changes along the scale only when it adds such behaviour.</p>
+        <span class="label why">Why</span>
+        <p>The aim is levels that players with different behaviours play in humanlike ways. A count such as half of the fights says what an agent does, and nothing about who it is. Without games played by people, I cannot measure whether an agent plays like a person. What I can measure is that the behaviours differ from each other and can be described.</p>
+        <p>The step (−0.01), the exit (0.5), treasure (0), dying (−10) and the planning depth (2) stay the same along the scale. So the scale changes how a player plays and keeps how well it plans. Zhao et al. (2020) call these two sides of a player its style and its skill. For the coward, dying at −1, −10 and −100 gave the same games.</p>
+      </div>
+    </article>
+    <article class="dec" id="d6-3">
+      <div class="dec__id">6.3</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">An end of the scale sits where turning a want up changes nothing more. When turning it up starts a sudden jump against the player’s character, the end stops just before the jump.</p>
+        <span class="label why">Why</span>
+        <p>Past that point the scale would have a part that does nothing. The killer’s fight weight stops at 0.75, because 0.75, 1 and 2 gave the same games. The coward’s keep-away weight stops at −0.3. Up to there, its extra fights rose slowly, to 13 in 300 games. At −0.5 they jumped to 31, because the coward began to fight monsters to clear its way.</p>
+      </div>
+    </article>
+    <article class="dec" id="d6-4">
+      <div class="dec__id">6.4</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">The coward fears monsters. It avoids every fight it can (−0.1 a fight), keeps away from monsters (−0.3 for each step beside one) and heals when it is hurt (0.05 for each HP left at the exit). It expects 14 damage.</p>
+        <span class="label why">Why</span>
+        <p>In MiniDungeons, monsters are the only thing that takes HP, and potions are the only thing that gives it. So fear of monsters can show in four ways. The player fights less, keeps away, heals, or expects harder hits. Of the monsters on the runner’s way, only about 33 in 300 levels can be avoided. But the runner walks right beside a monster in 240 of 300 levels, and every level has 4 potions. So keeping away and healing show the most. Expecting harder hits changed nothing once the coward healed, so it expects 14 like the regular player.</p>
+        <p>Keeping away is a new weight. The score recorded for a game counts it the same way the agent’s planning does. The coward walks beside a monster 3.30 times per game, slightly less than the runner (3.34), although it walks further. It has 13 extra fights in 300 games, fewer than half of the runner’s 33.</p>
+      </div>
+    </article>
+    <article class="dec" id="d6-5">
+      <div class="dec__id">6.5</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">The regular player has no wish about monsters. It fights what is on its way when a way around costs more than the fight. It expects 14 damage.</p>
+        <span class="label why">Why</span>
+        <p>The regular player is the neutral player of stage 3 with the care of stage 4, so dying costs it 10 and each HP left gives it 0.003. The scale runs from fear to desire, so its middle wants neither, and each want of the axis is at 0. It has 0.08 extra fights per game and walks the runner’s way in 262 of 300 levels. In these levels, a player who wants nothing else already takes short ways.</p>
+      </div>
+    </article>
+    <article class="dec" id="d6-6">
+      <div class="dec__id">6.6</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">The killer hunts almost every monster, far ones too (0.75 a kill). It drinks potions to keep fighting, and it expects 13 damage.</p>
+        <span class="label why">Why</span>
+        <p>0.75 is where fighting stops growing (6.3). Without a value for HP left, the killer drank fewer potions and fought less, because a potion is worth something only through HP left. So it keeps 0.003. Expecting 13 fits a fearless player, who expects less (4.3). It halves the games where the killer is cornered, from 42 to 21. The killer then dies in 8 of 300 levels. At 12 it would die in 27.</p>
+      </div>
+    </article>
+    <article class="dec" id="d6-7">
+      <div class="dec__id">6.7</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">On the Vanguard tab, the killer’s report has the fight scale. The player at any point from 0 to 100 plays the level, with its own report, its way on the map and WATCH.</p>
+        <span class="label why">Why</span>
+        <p>The Vanguard tab is where the agents already play the level, so a designer can see in the same place how a more careful or a braver player gets through. Between two reference players the portrait shows both of them, split where the player stands. The player plays the level when the handle is let go, so dragging stays smooth.</p>
+      </div>
+    </article>
+  </section>
+
+  <!-- ── Stage 7 ─────────────────────────────────────────── -->
+  <section class="stage" id="stage-7">
+    <header class="stage__head">
+      <div class="stage__num"><small>Stage</small>07</div>
+      <div>
+        <h2 class="stage__title">One setting for the designer</h2>
+        <div class="stage__why"><span class="label">Motivation</span><p>Choose one thing a designer asks for. Decide which agents test it and which of their results count. The generator uses this rule from the next stage on.</p></div>
+      </div>
+    </header>
+
+    <div class="axes">
+      <h3 class="axes__title">How the designer asks for a level</h3>
+      <p class="axes__lead">The designer asks for a level through rules. Each rule checks one thing about a new level, such as whether everything can be reached or how many monsters the hero must fight. Most rules take a lowest and a highest number. The generator makes one level after another and keeps the first one that passes every rule that is on. If none passes within the tries the designer sets, 50 by default, the tool shows the first level and the rules it failed. Until this stage, no rule used the agents.</p>
+    </div>
+    <article class="dec" id="d7-1">
+      <div class="dec__id">7.1</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">The designer sets how many extra fights a fighter finds, as a range, for example 3 to 5. Extra fights are fights beyond the fewest needed to reach the exit.</p>
+        <span class="label why">Why</span>
+        <p>It comes from a designer idea, a level with a lot of fighting that a coward can still play. The rule Monsters you must fight already counts the fewest fights, without any agent. How many fights a fighter finds while it manages its HP and potions can only be learned by playing.</p>
+        <p>The other rules with a lowest and a highest number already use a range, so this one does too. A range three numbers wide, such as 3 to 5, is a target of 4 give or take one. On the 300 levels, with the coward keeping 30 HP (7.2), these ranges pass this many levels. The last column says how often 50 tries find such a level:</p>
+        <div class="table-wrap"><table class="small">
+          <thead><tr><th scope="col">Range of extra fights</th><th scope="col" class="num">Levels that pass (of 300)</th><th scope="col" class="num">Found in 50 tries</th></tr></thead>
+          <tbody>
+            <tr><td>0 to 1</td><td class="num">0</td><td class="num">0%</td></tr>
+            <tr><td>0 to 2</td><td class="num">5</td><td class="num">57%</td></tr>
+            <tr><td>1 to 3</td><td class="num">19</td><td class="num">96%</td></tr>
+            <tr><td>2 to 4</td><td class="num">45</td><td class="num">100%</td></tr>
+            <tr><td>3 to 5</td><td class="num">103</td><td class="num">100%</td></tr>
+            <tr><td>4 to 6</td><td class="num">157</td><td class="num">100%</td></tr>
+            <tr><td>5 to 7</td><td class="num">167</td><td class="num">100%</td></tr>
+            <tr><td>6 to 8</td><td class="num">118</td><td class="num">100%</td></tr>
+          </tbody>
+        </table></div>
+        <p>Low numbers are rare, because the generator puts 8 monsters in every level. So the highest number starts at 3. Like the other rules, a number is offered when 50 tries find a level at least 70% of the time. A highest number of 2 finds one in 57% of searches, and 3 in 96%. Every lowest number up to 8 is offered.</p>
+      </div>
+    </article>
+    <article class="dec" id="d7-2">
+      <div class="dec__id">7.2</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">The killer and the coward play every new level. The level passes when the killer finds that many extra fights and reaches the exit, and the coward reaches the exit with at least 30 of 40 HP.</p>
+        <span class="label why">Why</span>
+        <p>The two ends of the scale test the two sides of the idea. The level offers fights to a player who wants them, and it lets a player who fears monsters get through. Both games together take about 15 ms per level. The setting always uses these two ends. The fight scale on the Vanguard tab (6.7) only shows how a player at another point plays the level.</p>
+        <p>The coward’s limit is there so that a level made for fights still lets a coward through. It keeps 30 of its 40 HP, three quarters. With 20, the limit removed only 9 of the 300 levels. With 30 it removes 66. The coward’s HP at the exit falls with the fights the hero must fight, from 40.0 on average with none to 31.0 with three and 25.7 with four. So the limit mostly removes levels that force fights. The designer can change the number. It sits small on the rule, and the rule uses 30 when the designer leaves it.</p>
+        <figure class="chart"><img src="data:image/png;base64,{{CHART_CHART_COWARD_LIMIT}}" alt="The coward’s HP at the exit falls with the fights the hero must fight. The limit of 30 removes mostly levels that force four or more." width="1500" height="570"></figure>
+        <p>Liapis et al. (2015) also let personas judge generated MiniDungeons levels. There, one persona at a time pushes the levels towards its highest score, such as the most kills. Here the designer sets the target, and two opposite players test each level together.</p>
+        <p>I rejected two other settings. How much the player must fight needs no agent, so the agents would add nothing. Different games for different players needs a threshold for how different, and it is harder for a designer to picture.</p>
+      </div>
+    </article>
+    <article class="dec" id="d7-3">
+      <div class="dec__id">7.3</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">Each level is played once, with damage rolled from the level’s own number.</p>
+        <span class="label why">Why</span>
+        <p>The tool promises one level that meets the target, and chance plays a part, as in the game. With 10 rolls per level, the killer’s kill count changed in 295 of 300 levels. Playing 10 rolls would make the search ten times slower. Liapis et al. (2015) play each level 10 times, because they score a level by its average over games.</p>
+      </div>
+    </article>
+    <article class="dec" id="d7-4">
+      <div class="dec__id">7.4</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">The agents play last. In the search, they play only on a level that keeps every other rule, and the coward plays only when the killer passed. On the level the tool shows, both always play.</p>
+        <span class="label why">Why</span>
+        <p>Playing costs more than the other rules. Over 100 searches with the rule at 3 to 5, a search took 3.3 tries and 125 ms on average, against 1 try and 26 ms with the rule off. A level that already broke a rule is thrown away, so its games would say nothing. The designer still sees both games on the level that is shown.</p>
+      </div>
+    </article>
+  </section>
+
+  <!-- ── Stage 08 ─────────────────────────────────────────── -->
+  <section class="stage" id="stage-8">
+    <header class="stage__head">
+      <div class="stage__num"><small>Stage</small>08</div>
+      <div>
+        <h2 class="stage__title">From runner to hunter</h2>
+        <div class="stage__why"><span class="label">Motivation</span><p>Turn the treasure axis into a second scale with the same shape, so that any player from a runner to a hunter can play a level.</p></div>
+      </div>
+    </header>
+    <article class="dec" id="d8-1">
+      <div class="dec__id">8.1</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">The treasure scale runs from the runner (0) through the regular player (50) to the hunter (100). It is built like the fight scale.</p>
+        <span class="label why">Why</span>
+        <p>Fight and treasure are the only two weights that change the play on their own (3.1). Hurry alone changes little, because the regular player already takes the shortest way (6.5). So hurry becomes the low end of the treasure scale. The scale runs from a player who goes out of its way for nothing to one who goes out of its way for every treasure.</p>
+      </div>
+    </article>
+    <article class="dec" id="d8-2">
+      <div class="dec__id">8.2</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">The runner loses 0.03 a step and expects 11 damage. Its other weights are the regular player’s.</p>
+        <span class="label why">Why</span>
+        <p>Hurry stops changing anything at −0.03 a step, because −0.03 to −0.3 gave the same games. At −0.03 the runner skips the potion detours the regular player takes. Valuing HP left at 0 gave exactly the same games, so healing is not a separate want.</p>
+        <p>Expecting less damage makes the runner cut through monsters it expects to survive. Expecting 11 and expecting 9 gave the same games, so the runner stops at 11. A runner is a player who saves steps, so taking a hit to save them belongs to the same want. The boldness also belongs to the fight axis, and the researchers’ panel can separate the two later.</p>
+        <div class="table-wrap"><table class="small">
+          <thead><tr><th scope="col"></th><th scope="col" class="num">Regular</th><th scope="col" class="num">Hurry only (−0.03)</th><th scope="col" class="num">Chosen (−0.03, expects 11)</th></tr></thead>
+          <tbody><tr><td>Steps per game</td><td class="num">22.1</td><td class="num">21.7</td><td class="num">20.9</td></tr><tr><td>Potions per game</td><td class="num">1.27</td><td class="num">1.13</td><td class="num">1.04</td></tr><tr><td>HP at the exit</td><td class="num">29.4</td><td class="num">27.6</td><td class="num">26.6</td></tr><tr><td>Extra fights per game</td><td class="num">0.08</td><td class="num">0.14</td><td class="num">0.17</td></tr><tr><td>Deaths (of 300)</td><td class="num">0</td><td class="num">0</td><td class="num">1</td></tr><tr><td>Same way as the regular player (of 300)</td><td class="num">300</td><td class="num">255</td><td class="num">224</td></tr></tbody>
+        </table></div>
+      </div>
+    </article>
+    <article class="dec" id="d8-3">
+      <div class="dec__id">8.3</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">The hunter gets 0.75 a treasure.</p>
+        <span class="label why">Why</span>
+        <p>0.75, 1, 2 and 4 a treasure gave the same games. So the end stops at 0.75, by the same rule that stopped the killer at 0.75 a kill (6.3).</p>
+      </div>
+    </article>
+    <article class="dec" id="d8-4">
+      <div class="dec__id">8.4</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">On the Vanguard tab, the hunter’s report has the treasure scale, as the killer’s report has the fight scale. Each scale keeps its own point. The tab shows three members: the Scout, the fight scale and the treasure scale.</p>
+        <span class="label why">Why</span>
+        <p>The reasons are the same as for the fight scale (6.7). The runner is the 0 end of the treasure scale, so the designer reaches it by moving that handle, as the coward is reached on the fight scale. A separate runner member would show the same player twice.</p>
+      </div>
+    </article>
+  </section>
+
+  <!-- ── Stage 09 ─────────────────────────────────────────── -->
+  <section class="stage" id="stage-9">
+    <header class="stage__head">
+      <div class="stage__num"><small>Stage</small>09</div>
+      <div>
+        <h2 class="stage__title">A handle that moves evenly</h2>
+        <div class="stage__why"><span class="label">Motivation</span><p>Make every move of a scale’s handle change the play, so the designer sees that it has an effect.</p></div>
+      </div>
+    </header>
+    <article class="dec" id="d9-1">
+      <div class="dec__id">9.1</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">Each scale’s handle is bent. Each step of 5 of the handle gets the point where the play has made the same share of its change in that half. Below 50 the change is read from what that half is about, the HP at the exit on the fight scale and the steps on the treasure scale. Above 50 it is read from the extra fights and the treasures. The reference players stay at 0, 50 and 100.</p>
+        <span class="label why">Why</span>
+        <p>With a straight mix, the fight scale had made 84% of its change in extra fights by 70, and the treasure scale 97% of its change in treasure. The last 30 points of the handle changed almost nothing. With the bend, the extra fights grow by about 0.5 for each step of 5 of the handle, and the treasures by about 0.6 from 70 on. The dashed lines are the straight mix, and the red lines the bent handle, both on the 300 levels.</p>
+        <figure class="chart"><img src="data:image/png;base64,{{CHART_CHART_FIGHT_SCALE}}" alt="The fight scale: HP at the exit from the coward to the regular player, and extra fights from the regular player to the killer, straight and bent." width="1500" height="570"></figure>
+        <figure class="chart"><img src="data:image/png;base64,{{CHART_CHART_TREASURE_SCALE}}" alt="The treasure scale: steps from the runner to the regular player, and treasures from the regular player to the hunter, straight and bent." width="1500" height="570"></figure>
+        <p>Le Pelletier de Woillemont et al. (2022) give their agent the target value of a measured behaviour instead of its weights, so that each control matches one measure. The bend does the same with the weights kept: the designer moves a handle in steps of play, and the tool finds the weights.</p>
+      </div>
+    </article>
+    <article class="dec" id="d9-2">
+      <div class="dec__id">9.2</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">The bend is measured on the 300 levels. The point for each step is first placed between two whole points, then found by halving that gap six times, playing the levels each time.</p>
+        <span class="label why">Why</span>
+        <p>The change can jump inside one point, because many levels change their way at the same weight. On the treasure scale the treasure went from 1.15 at 51 to 2.36 at 52. A straight line between whole points missed these jumps.</p>
+        <p>Some jumps cannot be split at all. A treasure becomes worth a detour of 2 more steps about every 1.33 points above 50, and the expected damage moves only in whole steps (4.3), at 8.3, 25 and 41.7 on the runner’s half. So a few steps of the handle change more than others, and on the runner’s half some steps change nothing. That half moves only 1.3 steps in all.</p>
+        <p>The bend fits the generator’s average level, so on one level the change can come a little earlier or later. A new generator must be measured again (Playtester.Tests −-scales).</p>
+      </div>
+    </article>
+  </section>
+
+  <!-- ── Stage 10 ─────────────────────────────────────────── -->
+  <section class="stage" id="stage-10">
+    <header class="stage__head">
+      <div class="stage__num"><small>Stage</small>10</div>
+      <div>
+        <h2 class="stage__title">A rule for each scale</h2>
+        <div class="stage__why"><span class="label">Motivation</span><p>Give the treasure scale a designer setting like the fight rule, and build the rules so that the next one needs no new code.</p></div>
+      </div>
+    </header>
+    <article class="dec" id="d10-1">
+      <div class="dec__id">10.1</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">A rule that plays agents names its measures in the game definition. The fight rule names the extra fights for the killer and the HP left for the coward. A new rule is a new entry in the definition.</p>
+        <span class="label why">Why</span>
+        <p>A game is data and a level generator. The agents, the scales and the rules read the same named measures, so the tool’s code knows nothing about MiniDungeons. The same code already runs a second definition that is not MiniDungeons, in the tests. Before this, the fight rule’s two measures were written in the code, so every new rule would have needed new code.</p>
+      </div>
+    </article>
+    <article class="dec" id="d10-2">
+      <div class="dec__id">10.2</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">The designer sets how many extra steps the hunter walks for treasure, as a range, for example 30 to 60. An extra step is a step beyond the shortest way to the exit. The hunter must also reach the exit.</p>
+        <span class="label why">Why</span>
+        <p>The hunter takes all 7 treasures in 267 of the 300 levels, so a range of treasures would pass almost every level. The extra steps spread from 10 to 98, and half of the levels give 34 to 60. The extra fights for treasure spread too, but they would measure the fight axis a second time, and each scale should test its own want (3.3).</p>
+        <figure class="chart"><img src="data:image/png;base64,{{CHART_CHART_TREASURE_MEASURES}}" alt="Three measures of the hunter on 300 levels: treasures taken, extra steps for treasure and extra fights for treasure." width="1500" height="540"></figure>
+        <p>It comes from a designer idea of its own, a level where treasure lures a hunter far from the shortest way.</p>
+      </div>
+    </article>
+    <article class="dec" id="d10-3">
+      <div class="dec__id">10.3</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">The runner’s way passes at most one treasure. Like the coward’s HP, this is a quiet setting that the rule uses when the designer leaves it.</p>
+        <span class="label why">Why</span>
+        <p>The runner walks the shortest way in 273 of 300 levels and reaches the exit in 299, so "the runner gets through" would say almost nothing. Few treasures on its way say that treasure is a choice. A player who does not go for it gets little. 206 of the 300 levels keep this.</p>
+      </div>
+    </article>
+    <article class="dec" id="d10-4">
+      <div class="dec__id">10.4</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">The highest number of extra steps starts at 25, and the lowest number goes up to 80. With nothing changed the range is 30 to 60.</p>
+        <span class="label why">Why</span>
+        <p>The limits are measured like the other rules. A number is offered when 50 tries find a level at least 70% of the time. A highest number of 20 finds one in 28% of searches and 25 in 74%. A lowest number of 80 finds one in 85% and 85 in 69%.</p>
+        <p>Over 100 searches, a search took 2.5 tries and 92 ms with the treasure rule, 3.3 tries and 126 ms with the fight rule, and 7.4 tries and 311 ms with both. All searches found a level. With both rules, the treasure rule waits while the fight rule fails (7.4).</p>
+      </div>
+    </article>
+    <article class="dec" id="d10-5">
+      <div class="dec__id">10.5</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">Vanguard works for turn-based grid games whose objects change the hero’s stats when the hero steps on them.</p>
+        <span class="label why">Why</span>
+        <p>The agent plans over objects by their category on a grid with four directions, and the game’s rules act when the hero steps on a tile. A game outside this family needs a new planner. Its rules and measures would still be data.</p>
+      </div>
+    </article>
+  </section>
+
+  <!-- ── Stage 11 ─────────────────────────────────────────── -->
+  <section class="stage" id="stage-11">
+    <header class="stage__head">
+      <div class="stage__num"><small>Stage</small>11</div>
+      <div>
+        <h2 class="stage__title">Does it work?</h2>
+        <div class="stage__why"><span class="label">Motivation</span><p>Check, on levels the rules have not seen, that the rules deliver levels that play as intended, and find where they do not.</p></div>
+      </div>
+    </header>
+    <article class="dec" id="d11-1">
+      <div class="dec__id">11.1</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">The rules are evaluated on 100 searches for each setting, from new level numbers (200000 + i·97), with the command Playtester.Tests −-evaluate.</p>
+        <span class="label why">Why</span>
+        <p>The rules and the scales were measured on the 300 levels from 1000. New numbers show how the rules work on levels they have not seen. Every setting found a level in at least 96 of 100 searches.</p>
+        <div class="table-wrap"><table class="small">
+          <thead><tr><th scope="col">Setting</th><th scope="col" class="num">Found (of 100)</th><th scope="col" class="num">Tries per search</th><th scope="col" class="num">ms per search</th></tr></thead>
+          <tbody><tr><td>Generator alone</td><td class="num">100</td><td class="num">1.0</td><td class="num">26</td></tr><tr><td>Fight 0 to 3</td><td class="num">96</td><td class="num">16.7</td><td class="num">556</td></tr><tr><td>Fight 3 to 5</td><td class="num">100</td><td class="num">2.9</td><td class="num">100</td></tr><tr><td>Fight 6 to 8</td><td class="num">100</td><td class="num">2.3</td><td class="num">74</td></tr><tr><td>Treasure 25 to 40</td><td class="num">100</td><td class="num">5.7</td><td class="num">176</td></tr><tr><td>Treasure 30 to 60</td><td class="num">100</td><td class="num">2.5</td><td class="num">81</td></tr><tr><td>Treasure 60 to 80</td><td class="num">100</td><td class="num">5.7</td><td class="num">192</td></tr><tr><td>Both, 3 to 5 and 30 to 60</td><td class="num">100</td><td class="num">6.4</td><td class="num">234</td></tr></tbody>
+        </table></div>
+      </div>
+    </article>
+    <article class="dec" id="d11-2">
+      <div class="dec__id">11.2</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">The first question is whether the levels change. It is answered without agents, from where the monsters and the treasures lie.</p>
+        <span class="label why">Why</span>
+        <p>A high fight target picks levels where fights are a choice. With 6 to 8, 1.0 monster stands on every way, against 1.7 on the generator’s levels, and 4.6 stand 3 or more steps off the way. A low target picks levels where monsters block the way, with 2.9 on every way. The treasure rule picks levels whose treasure lies farther from the way, 4.5 steps with 60 to 80 against 3.5, and fewer treasures lie on the way.</p>
+        <figure class="chart"><img src="data:image/png;base64,{{CHART_CHART_EVAL_LEVELS}}" alt="Where the monsters and the treasure lie in the levels each setting delivers." width="1500" height="570"></figure>
+        <p>These counts alone do not pick the same levels as the agents. On the generator’s levels, the monsters that are not on every way match the killer’s extra fights in only 38 of 100. Picking 3 to 5 by that count would find 22 levels, while the killer finds 3 to 5 extra fights in 45. The hunter’s extra steps follow the treasures’ distance only loosely (a correlation of 0.55). So the agents see what the counts miss.</p>
+      </div>
+    </article>
+    <article class="dec" id="d11-3">
+      <div class="dec__id">11.3</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">The second question is whether players other than the two testers feel the change.</p>
+        <span class="label why">Why</span>
+        <p>On the fight scale, the player at 75 has 1.2, 2.0 and 3.6 extra fights on levels made for 0 to 3, 3 to 5 and 6 to 8, against 2.7 on the generator’s levels. Cautious players keep more HP on levels made for many fights, because fewer fights are forced. The player at 25 ends with 28.9 HP on 0 to 3 and 37.5 on 6 to 8.</p>
+        <p>On the treasure scale, the player at 75 takes fewer treasures as the detours grow, 4.4, 3.7 and 3.4 against 4.1. Its steps hardly change, because it leaves the far treasures.</p>
+        <figure class="chart"><img src="data:image/png;base64,{{CHART_CHART_EVAL_PLAYERS}}" alt="Extra fights of the player at 75 and the killer, and treasures of the player at 75 on the treasure scale, for each setting." width="1500" height="570"></figure>
+      </div>
+    </article>
+    <article class="dec" id="d11-4">
+      <div class="dec__id">11.4</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">The third question is whether a rule’s promise holds when the damage is rolled again. Each delivered level is checked again with 10 other rolls.</p>
+        <span class="label why">Why</span>
+        <p>The treasure rule (30 to 60) holds on 9.3 of 10 other rolls on average, and on all 10 in 82 of 100 levels. The fight rule (3 to 5) holds on 6.1 of 10, and on all 10 in only 23. The killer’s extra fights depend on the damage it takes, so the fight rule’s promise is tied to the level’s own roll (7.3). With 6 to 8 it holds on 7.3 of 10, and with 0 to 3 on 3.1.</p>
+        <figure class="chart"><img src="data:image/png;base64,{{CHART_CHART_EVAL_ROLLS}}" alt="On how many of 10 other damage rolls each rule still holds." width="1500" height="540"></figure>
+        <p>A rule that must hold on most rolls would play several rolls for each level, and the search would take about ten times as long. It is in Future work.</p>
+      </div>
+    </article>
+    <article class="dec" id="d11-5">
+      <div class="dec__id">11.5</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">The fourth question is whether a rule leaves the other scale alone.</p>
+        <span class="label why">Why</span>
+        <p>With the fight rule on, the hunter’s extra steps stay between 48.7 and 52.0, against 49.8 on the generator’s levels. With the treasure rule on, the killer’s extra fights stay between 4.9 and 5.4, against 5.4. Each rule changes its own axis and leaves the other one about where it was.</p>
+        <figure class="chart"><img src="data:image/png;base64,{{CHART_CHART_EVAL_APART}}" alt="The other scale’s tester under each rule." width="1500" height="510"></figure>
+      </div>
+    </article>
+    <article class="dec" id="d11-6">
+      <div class="dec__id">11.6</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">On the level the tool shows, each rule that plays agents is checked once more with 10 other damage rolls, and its result says on how many of them it holds.</p>
+        <span class="label why">Why</span>
+        <p>Requiring the rule on most rolls during the search would make each search about ten times slower, because every try would play ten times. Counting it once for the level that is shown costs about 0.1 s for each rule. The designer then sees how much the level rests on luck, and can ask for another level when the count is low. The tool claims to find a level whose play meets the target with the level's own roll. A search that also needed most other rolls would serve a claim the tool does not make, so it would be slower for nothing.</p>
+      </div>
+    </article>
+  </section>
+
+  <section class="block future" id="future">
+    <p class="label block__kicker">Future work</p>
+    <h2 class="block__title">Left for later</h2>
+    <div class="prose"><p>Things left for later, each with the reason. They are not part of the tool yet, and nothing above depends on them.</p></div>
+    <ul>
+      <li><b>A check with human players.</b> Without it, the claim covers only the agents. It can say that agents modelling kinds of players finish a level and that their behaviour differs as intended, but not that people can play it. Holmgård et al. (2014) compared their personas with games played by people, decision by decision.</li>
+      <li><b>A coward’s own kind of level.</b> A level could suit a coward because it leaves places to go away from the monsters it meets. For now, the coward’s HP at the exit and its way of playing stand in for this (7.2).</li>
+      <li><b>MCTS agents.</b> Holmgård et al. (2018) play MiniDungeons 2 with Monte Carlo tree search. The planner here is fast enough for the generation loop (7.4), so it stays.</li>
+      <li><b>A whole Roguelite run.</b> The agents play one level at a time. The tool can also make a run of 10 levels with the HP carried from level to level, and the agents do not play it yet.</li>
+      <li><b>A limit on the chance of death.</b> Each level is played once (7.3), so the rule cannot say how often an agent would die over many rolls.</li>
+      <li><b>A rule that holds on most rolls.</b> The fight rule holds on 6.1 of 10 other damage rolls (11.4). Playing several rolls for each level would make its promise hold more often, and the search about ten times slower.</li>
+      <li><b>Levels with many monsters, reduced.</b> Low fight targets are rare because every level has 8 monsters (7.1). A generator that starts with more monsters and removes some could reach them.</li>
+      <li><b>The rest of the screens.</b> Where the advanced panel for researchers lives, the coward’s and the regular player’s portraits, which are stand-ins, and small polish. These wait until the end of the project.</li>
+    </ul>
+  </section>
+
+  <section class="block sources" id="sources">
+    <p class="label block__kicker">Sources</p>
+    <h2 class="block__title">Published work</h2>
+    <ol>
+      <li><b>Holmgård, Liapis, Togelius and Yannakakis (2014).</b> Evolving Personas for Player Decision Modeling. <a href="https://mail.antoniosliapis.com/papers/evolving_personas_for_player_decision_modeling.pdf">PDF</a></li>
+      <li><b>Liapis, Holmgård, Yannakakis and Togelius (2015).</b> Procedural Personas as Critics for Dungeon Generation. <a href="https://mail.antoniosliapis.com/papers/procedural_personas_as_critics_for_dungeon_generation.pdf">PDF</a></li>
+      <li><b>Holmgård, Green, Liapis and Togelius (2018).</b> Automated Playtesting with Procedural Personas through MCTS with Evolved Heuristics. <a href="https://arxiv.org/pdf/1802.06881">arXiv</a></li>
+      <li><b>Zhao, Borovikov, de Mesentier Silva, Beirami et al. (2020).</b> Winning Is Not Everything: Enhancing Game Development with Intelligent Agents. <a href="https://arxiv.org/pdf/1903.10545">arXiv</a></li>
+      <li><b>Le Pelletier de Woillemont, Labory and Corruble (2022).</b> Automated Play-Testing through RL Based Human-Like Play-Styles Generation. <a href="https://arxiv.org/pdf/2211.17188">arXiv</a></li>
+    </ol>
+  </section>
+
+  <footer class="foot">
+    <span>Vanguard · Build log</span>
+    <span>Last updated 10 December 2026</span>
+  </footer>
+</main>
