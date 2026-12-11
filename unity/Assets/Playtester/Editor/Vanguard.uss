@@ -1346,9 +1346,9 @@
 }
 
 /* A scale on its top player's report, drawn like an instrument on a
-   poster (ScaleTrack). It sits on its own plate: soot with faint bone dots,
-   an ink frame, and side edges in the scale's two end colours (set in
-   code). No title: the name plate above says which scale it is, and its "i"
+   poster (ScaleTrack). It sits on its own plate: soot under a faint wash
+   of the scale's colours, a thin ink frame with slightly round corners, and
+   side edges in the scale's two end colours (set in code). No title: the name plate above says which scale it is, and its "i"
    explains it. The bar is 20 segments, one for each step of 5, lit from the
    middle reference player to the handle. A pin crosses the bar at each
    reference player. The handle is the player's round face, split between
@@ -1359,12 +1359,14 @@
    shows both, split where the player stands, with a brass seam. */
 .vg-scale {
     margin-bottom: 14px;
-    padding: 6px 22px 4px;
+    padding: 8px 22px 5px;
     background-color: var(--soot);
-    border-width: 2px;
+    border-width: 1px;
     border-color: var(--ink-deep);
-    border-left-width: 5px;
-    border-right-width: 5px;
+    border-left-width: 3px;
+    border-right-width: 3px;
+    border-radius: 4px;
+    overflow: hidden;
 }
 
 .vg-scale__area {
@@ -1377,28 +1379,39 @@
     left: 0;
     right: 0;
     top: 33px;
-    height: 20px;
+    height: 18px;
     background-color: var(--ink-deep);
-    border-width: 2px;
+    border-width: 1px;
     border-color: var(--ink-deep);
+    border-radius: 2px;
 }
 
 .vg-scale__pin {
     position: absolute;
-    top: 28px;
-    width: 3px;
-    height: 30px;
+    top: 30px;
+    width: 2px;
+    height: 24px;
     margin-left: -1px;
-    background-color: var(--ink-deep);
+    background-color: rgba(10, 9, 12, 0.85);
 }
 
 .vg-scale__pin-cap {
     position: absolute;
     left: -2px;
-    top: -2px;
-    width: 7px;
-    height: 4px;
+    top: -1px;
+    width: 6px;
+    height: 2px;
     background-color: var(--bone);
+}
+
+/* A faint wash of the scale's own colours over the plate's soot. */
+.vg-scale__wash {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    opacity: 0.12;
 }
 
 /* Where a click would land, while the pointer is over the bar. */
@@ -1413,9 +1426,9 @@
 
 .vg-scale__pointer {
     position: absolute;
-    top: 15px;
-    width: 10px;
-    height: 10px;
+    top: 17px;
+    width: 8px;
+    height: 8px;
     background-color: var(--brass);
     rotate: 45deg;
 }
@@ -1428,6 +1441,7 @@
     align-items: center;
     justify-content: center;
     background-color: var(--brass);
+    border-radius: 2px;
 }
 
 .vg-scale__number {
@@ -1443,7 +1457,7 @@
    brass when the scale has the keyboard. */
 .vg-scale__medal {
     position: absolute;
-    top: 27px;
+    top: 26px;
     width: 32px;
     height: 32px;
     transition-property: scale;
@@ -1456,12 +1470,13 @@
 
 .vg-scale__medal-shadow {
     position: absolute;
-    left: 3px;
-    top: 3px;
+    left: 2px;
+    top: 2px;
     width: 32px;
     height: 32px;
     border-radius: 16px;
     background-color: var(--ink-deep);
+    opacity: 0.6;
 }
 
 .vg-scale__face {
@@ -1517,7 +1532,7 @@
     margin: 0;
     padding: 0 0 1px;
     font-size: 15px;
-    letter-spacing: 1.2px;
+    letter-spacing: 1px;
     white-space: nowrap;
     border-bottom-width: 2px;
     border-bottom-color: rgba(0, 0, 0, 0);
@@ -2250,7 +2265,7 @@
 .vg-thing-name__name {
     color: var(--bone);
     font-size: 15px;
-    letter-spacing: 1.2px;
+    letter-spacing: 1px;
     white-space: nowrap;
 }
 
@@ -2280,7 +2295,7 @@
     border-color: var(--ink-deep);
     color: var(--ink-deep);
     font-size: 15px;
-    letter-spacing: 1.2px;
+    letter-spacing: 1px;
     white-space: nowrap;
 }
 

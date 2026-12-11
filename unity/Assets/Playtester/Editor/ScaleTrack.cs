@@ -311,14 +311,14 @@ namespace Playtester.Editor
     //
     // With segments it is drawn as that many blocks with a thin gap between
     // them, each in the colour at its middle. Blocks outside the lit part
-    // (SetLit) are drawn at a third of their strength, so the dark behind
-    // them shows through.
+    // (SetLit) are drawn at about two fifths of their strength, so the dark
+    // behind them shows through.
     public class ScaleGradient : VisualElement
     {
         // The grey of a reference player between the ends: no wish either way.
         static readonly Color32 Neutral = new Color32(0xC9, 0xC0, 0xB0, 255);
-        const float Gap = 2f;
-        const byte Dim = 80;
+        const float Gap = 1f;
+        const byte Dim = 105;
 
         readonly List<float> at = new List<float>();
         readonly List<Color32> colors = new List<Color32>();

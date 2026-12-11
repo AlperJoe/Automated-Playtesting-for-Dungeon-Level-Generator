@@ -623,9 +623,9 @@ namespace Playtester.Editor
 
         // ── The scale ───────────────────────────────────────────────────────
 
-        // The scale on its plate: dark with faint dots, edged on the left in
-        // the scale's low colour and on the right in its high colour, so it
-        // stands out from the report. There is no title: the name plate above
+        // The scale on its plate: soot under a faint wash of the scale's own
+        // colours, edged on the left in its low colour and on the right in
+        // its high colour, so it stands out from the report. There is no title: the name plate above
         // already says which scale this is, and its "i" explains it
         // (ScaleInfo). While the handle is dragged, the portrait and the name
         // plate follow it (PlateView); letting go plays the level again.
@@ -638,7 +638,9 @@ namespace Playtester.Editor
             block.AddToClassList("vg-scale");
             block.style.borderLeftColor = ScaleGradient.Low(scale);
             block.style.borderRightColor = ScaleGradient.High(scale);
-            block.Add(Theme.Halftone("halftone-bone", 6));
+            var wash = new ScaleGradient(scale);
+            wash.AddToClassList("vg-scale__wash");
+            block.Add(wash);
             var track = new ScaleTrack(game, scale, who.Point, point => window.SetScalePoint(scaleId, point));
             track.Moved += point =>
             {
