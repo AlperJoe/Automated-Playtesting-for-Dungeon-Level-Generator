@@ -28,6 +28,31 @@ def glow(cx, cy, r=190):
             '<stop offset="1" stop-color="#C9352B" stop-opacity="0"/></radialGradient>'
             '<rect width="%d" height="%d" fill="url(#g)"/>') % (cx, cy, r, W, H)
 
+# The low end of each scale stands on a light ground (Otto, the coward, and
+# Rosa, the runner), and the high end on red.
+LIGHT, LIGHT_D = "#E8DCC3", "#D8C7A3"
+
+def light_rays(cx, cy, n=16, phase=0.0):
+    out = rays(cx, cy, n, phase).replace('fill="%s"' % RED_D, 'fill="%s"' % LIGHT_D)
+    return out.replace('fill="%s"' % RED, 'fill="%s"' % LIGHT, 1)
+
+def light_glow(cx, cy, r=240):
+    return ('<radialGradient id="lg" cx="%g" cy="%g" r="%g" gradientUnits="userSpaceOnUse">'
+            '<stop offset="0" stop-color="#FCEDC7"/>'
+            '<stop offset="0.28" stop-color="#F2D496" stop-opacity="0.95"/>'
+            '<stop offset="0.6" stop-color="#E9C27A" stop-opacity="0.35"/>'
+            '<stop offset="1" stop-color="#E9C27A" stop-opacity="0"/></radialGradient>'
+            '<rect width="%d" height="%d" fill="url(#lg)"/>') % (cx, cy, r, W, H)
+
+def at(cx, cy, r, deg):
+    """The point at radius r and deg degrees clockwise from 12 o'clock."""
+    a = math.radians(deg - 90)
+    return cx + r * math.cos(a), cy + r * math.sin(a)
+
+def arc(cx, cy, r, a0, a1):
+    (x0, y0), (x1, y1) = at(cx, cy, r, a0), at(cx, cy, r, a1)
+    return 'M%.1f %.1f A%g %g 0 %d 1 %.1f %.1f' % (x0, y0, r, r, 1 if (a1 - a0) % 360 > 180 else 0, x1, y1)
+
 def svg(body):
     return '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d">%s</svg>' % (W, H, W, H, body)
 
@@ -38,13 +63,26 @@ def chevrons(x, y, n=2, w=70, h=34, gap=30, color=BRASS):
         out.append(P([(x, yy + h * 0.55), (x + w / 2, yy), (x + w, yy + h * 0.55), (x + w, yy + h), (x + w / 2, yy + h * 0.45), (x, yy + h)], color))
     return "".join(out)
 
-# ── Runner: upright like the others, a raised stopwatch, a scarf in the wind ─
+# ── Runner: upright like the others, a raised stopwatch, a scarf in the wind.
+# Time is almost up: the stopwatch and the large dial behind her have run
+# down to the last twelfth.
 def runner():
-    cx, cy, r = 490, 226, 38
-    b = [rays(cx, cy, 16, 0.12), glow(cx, cy, 220)]
+    cx, cy, r = 490, 226, 43
+    gone = 330                                   # degrees of the dial run down
+    b = [light_rays(cx, cy, 16, 0.12), light_glow(cx, cy, 240)]
+    # the large dial: 60 ticks, and a red band for the time already gone
+    R = 178
+    for i in range(60):
+        hour = i % 5 == 0
+        (x0, y0), (x1, y1) = at(cx, cy, R - (22 if hour else 11), i * 6), at(cx, cy, R, i * 6)
+        b.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="%s" stroke-opacity="%g" stroke-width="%g"/>'
+                 % (x0, y0, x1, y1, INK, 0.8 if hour else 0.45, 5 if hour else 2.5))
+    b.append('<path d="%s" fill="none" stroke="%s" stroke-width="12"/>' % (arc(cx, cy, R + 14, 0, gone), RED))
+    (x0, y0), (x1, y1) = at(cx, cy, R - 30, 0), at(cx, cy, R + 30, 0)
+    b.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="%s" stroke-width="6"/>' % (x0, y0, x1, y1, INK))
     # speed streaks behind
-    for y, x0, x1 in [(250, 0, 150), (300, 0, 110), (350, 0, 170)]:
-        b.append(P([(x0, y), (x1, y), (x1 - 18, y + 14), (x0, y + 14)], RED_DD))
+    for y, x1, h in [(232, 170, 12), (268, 128, 9), (304, 182, 14), (342, 120, 9), (372, 150, 11)]:
+        b.append(P([(0, y), (x1, y), (x1 - 14, y + h), (0, y + h)], RED_DD))
     g = []
     # scarf streaming back (behind the body)
     g.append(P([(250, 430), (60, 392), (90, 414), (10, 424), (76, 446), (30, 468), (240, 476)], SCARF))
@@ -76,15 +114,27 @@ def runner():
         x = 236 + dx
         g.append(P([(x, 560), (x + 30, 590), (x, 620), (x + 14, 620), (x + 44, 590), (x + 14, 560)], BRASS))
     b.append("".join(g))
-    # stopwatch in the raised hand
-    b.append('<rect x="%g" y="%g" width="16" height="16" fill="%s"/>' % (cx - 8, cy - r - 20, INK))
-    b.append('<rect x="%g" y="%g" width="30" height="8" fill="%s"/>' % (cx - 15, cy - r - 28, INK))
-    b.append('<circle cx="%g" cy="%g" r="%g" fill="%s"/>' % (cx, cy, r + 8, INK))
+    # stopwatch in the raised hand: crown, two buttons, a red sector for the time gone
+    o = r + 9
+    b.append('<rect x="%g" y="%g" width="32" height="9" fill="%s"/>' % (cx - 16, cy - o - 24, INK))
+    b.append('<rect x="%g" y="%g" width="12" height="18" fill="%s"/>' % (cx - 6, cy - o - 16, INK))
+    for a in (-42, 42):
+        x, y = at(cx, cy, o + 4, a)
+        b.append('<rect x="%.1f" y="%.1f" width="12" height="10" fill="%s" transform="rotate(%d %.1f %.1f)"/>' % (x - 6, y - 5, INK, a, x, y))
+    b.append('<circle cx="%g" cy="%g" r="%g" fill="%s"/>' % (cx, cy, o, INK))
     b.append('<circle cx="%g" cy="%g" r="%g" fill="%s"/>' % (cx, cy, r, "#FBEFC8"))
-    b.append('<circle cx="%g" cy="%g" r="%g" fill="none" stroke="%s" stroke-width="5"/>' % (cx, cy, r - 9, BRASS))
-    b.append(P([(cx - 3, cy), (cx + 3, cy), (cx + 2, cy - 28), (cx - 2, cy - 28)], INK))
-    b.append(P([(cx, cy - 3), (cx, cy + 3), (cx + 22, cy + 12), (cx + 24, cy + 8)], RED_DD))
-    b.append('<circle cx="%g" cy="%g" r="5" fill="%s"/>' % (cx, cy, INK))
+    (x0, y0), (x1, y1) = at(cx, cy, r - 6, 0), at(cx, cy, r - 6, gone)
+    b.append('<path d="M%g %g L%.1f %.1f A%g %g 0 1 1 %.1f %.1f Z" fill="%s"/>' % (cx, cy, x0, y0, r - 6, r - 6, x1, y1, RED))
+    for i in range(12):
+        (x0, y0), (x1, y1) = at(cx, cy, r - 6, i * 30), at(cx, cy, r - 1, i * 30)
+        b.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="%s" stroke-width="3"/>' % (x0, y0, x1, y1, INK))
+    x1, y1 = at(cx, cy, r - 4, gone)
+    b.append('<line x1="%g" y1="%g" x2="%.1f" y2="%.1f" stroke="%s" stroke-width="5" stroke-linecap="round"/>' % (cx, cy, x1, y1, INK))
+    b.append('<circle cx="%g" cy="%g" r="6" fill="%s"/>' % (cx, cy, INK))
+    # it rings: short arcs on both sides
+    for a0, a1 in ((-62, -28), (28, 62)):
+        for rr, w in ((o + 16, 5), (o + 28, 4)):
+            b.append('<path d="%s" fill="none" stroke="%s" stroke-width="%d" stroke-linecap="round"/>' % (arc(cx, cy, rr, a0, a1), INK, w))
     return svg("".join(b))
 
 # ── Killer: crested helm with a T-visor, a raised sword ───────────────────────
