@@ -5,7 +5,8 @@
 //     between the middle reference player (50, no wish either way) and the
 //     handle are lit, the others are dim, so the bar shows which way and how
 //     far the player leans. At 50 none is lit;
-//   - a pin across the bar at each reference player;
+//   - a short line under the bar at each reference player, in its colour,
+//     leading down to its name;
 //   - the handle: a round face of the player at the point, split between the
 //     two nearest reference players like the big portrait, with a brass tag
 //     with the number above it;
@@ -69,15 +70,17 @@ namespace Playtester.Editor
             bar.AddToClassList("vg-scale__bar");
             area.Add(bar);
 
-            foreach (SpectrumPoint p in scale.Points)
+            // The lines under the bar. The ends sit inside the bar's ends, so
+            // the line at 0 does not fall half outside it.
+            for (int i = 0; i < scale.Points.Count; ++i)
             {
-                var pin = new VisualElement { pickingMode = PickingMode.Ignore };
-                pin.AddToClassList("vg-scale__pin");
-                pin.style.left = new Length((float)p.At, LengthUnit.Percent);
-                var cap = new VisualElement { pickingMode = PickingMode.Ignore };
-                cap.AddToClassList("vg-scale__pin-cap");
-                pin.Add(cap);
-                area.Add(pin);
+                SpectrumPoint p = scale.Points[i];
+                var tick = new VisualElement { pickingMode = PickingMode.Ignore };
+                tick.AddToClassList("vg-scale__tick");
+                tick.style.left = new Length((float)p.At, LengthUnit.Percent);
+                tick.style.marginLeft = i == 0 ? 0f : i == scale.Points.Count - 1 ? -2f : -1f;
+                tick.style.backgroundColor = ScaleGradient.At(scale, p.At);
+                area.Add(tick);
             }
 
             ghost = new VisualElement { pickingMode = PickingMode.Ignore };
@@ -128,7 +131,7 @@ namespace Playtester.Editor
                 name.style.left = new Length((float)p.At, LengthUnit.Percent);
                 if (i == scale.Points.Count - 1) name.style.translate = new Translate(Length.Percent(-100), new Length(0f));
                 else if (i > 0) name.style.translate = new Translate(Length.Percent(-50), new Length(0f));
-                name.tooltip = ScoutPanel.Called(reference) + ", at " + at + ".";
+                name.tooltip = ScoutPanel.CalledAt(p, reference) + ", at " + at + ".";
                 name.RegisterCallback<ClickEvent>(e =>
                 {
                     value = at;

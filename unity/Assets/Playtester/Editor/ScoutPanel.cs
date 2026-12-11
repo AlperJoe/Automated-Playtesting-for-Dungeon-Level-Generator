@@ -137,6 +137,7 @@ namespace Playtester.Editor
             };
             m.Portrait = share >= 0.5f ? m.PortraitHi : m.PortraitLo;
             Persona exact = share <= 0f ? loP : share >= 1f ? hiP : null;
+            SpectrumPoint exactPoint = share <= 0f ? lo : hi;
             string place = ", at " + point.ToString(CultureInfo.InvariantCulture) + " on the " +
                            scale.Name.ToLowerInvariant() + " scale. ";
             if (exact != null)
@@ -144,9 +145,10 @@ namespace Playtester.Editor
                 string shortName = ShortName(exact);
                 m.Short = shortName;
                 m.Rank = "THE " + shortName;
-                m.Name = string.IsNullOrEmpty(exact.Nickname) ? shortName : exact.Nickname.ToUpperInvariant();
+                string nickname = NicknameAt(exactPoint, exact);
+                m.Name = string.IsNullOrEmpty(nickname) ? shortName : nickname.ToUpperInvariant();
                 m.Motto = exact.Description;
-                m.Tip = Called(exact) + place + exact.Description;
+                m.Tip = CalledAt(exactPoint, exact) + place + exact.Description;
             }
             else
             {
@@ -178,6 +180,21 @@ namespace Playtester.Editor
             return string.IsNullOrEmpty(p.Nickname)
                 ? "The " + p.Name.ToLowerInvariant()
                 : p.Nickname + " the " + p.Name.ToLowerInvariant();
+        }
+
+        // The name of the player at a point of a scale: the point's own name
+        // when it has one (the regular player is Brad on the fight scale and
+        // Chad on the treasure scale), else the persona's nickname.
+        internal static string NicknameAt(SpectrumPoint point, Persona p) =>
+            point != null && !string.IsNullOrEmpty(point.Nickname) ? point.Nickname : p.Nickname;
+
+        // "Brad the regular player", as Called, with the point's own name.
+        internal static string CalledAt(SpectrumPoint point, Persona p)
+        {
+            string nickname = NicknameAt(point, p);
+            return string.IsNullOrEmpty(nickname)
+                ? "The " + p.Name.ToLowerInvariant()
+                : nickname + " the " + p.Name.ToLowerInvariant();
         }
 
         // A persona's picture in Editor/Art, or the Scout's when it has none.
@@ -351,6 +368,8 @@ namespace Playtester.Editor
                         bool within = check.BottomAtMost ? a.Value <= keep : a.Value >= keep;
                         lines.Add(RuleLine(within, Checks.Unit(check.BottomUnit, a.Value) +
                                                    (check.BottomAtMost ? ", at most " + keep : ", " + keep + " needed")));
+                        int full = StartValue(state.Game, stat);
+                        if (check.BottomMeasure == "stat_left" && full > 0) lines.Add(LimitBar(a.Value, keep, full, within));
                     }
                 }
                 row.Add(lines);
@@ -363,6 +382,35 @@ namespace Playtester.Editor
             block.Add(Theme.Text("Point at a hero to see where it walked and what it went for, in order.", "vg-body",
                                  "vg-rule-result__hint"));
             return block;
+        }
+
+        // What a stat starts at (the hero's 40 HP), or 0 when it is unknown.
+        static int StartValue(GameDefinition game, int stat)
+        {
+            if (stat < 0 || stat >= game.Stats.Count) return 0;
+            Stat s = game.Stats[stat];
+            if (string.IsNullOrEmpty(s.StartParam)) return 0;
+            Param p = game.FindParam(s.StartObject, s.StartParam);
+            return p != null ? p.Value : 0;
+        }
+
+        // What the low-end player had left, as a small bar from 0 to the start
+        // value, with a bone notch at the limit: the coward's 34 HP of 40 and
+        // the 30 it must keep, at a glance. Green when the limit is kept.
+        static VisualElement LimitBar(int value, int limit, int full, bool ok)
+        {
+            var bar = new VisualElement { pickingMode = PickingMode.Ignore };
+            bar.AddToClassList("vg-rule-result__bar");
+            var fill = new VisualElement { pickingMode = PickingMode.Ignore };
+            fill.AddToClassList("vg-rule-result__bar-fill");
+            fill.AddToClassList(ok ? "vg-rule-result__bar-fill--ok" : "vg-rule-result__bar-fill--no");
+            fill.style.width = new Length(Mathf.Clamp01((float)value / full) * 100f, LengthUnit.Percent);
+            bar.Add(fill);
+            var notch = new VisualElement { pickingMode = PickingMode.Ignore };
+            notch.AddToClassList("vg-rule-result__bar-notch");
+            notch.style.left = new Length(Mathf.Clamp01((float)limit / full) * 100f, LengthUnit.Percent);
+            bar.Add(notch);
+            return bar;
         }
 
         // What the top agent measured. When the measure counts extras, the
