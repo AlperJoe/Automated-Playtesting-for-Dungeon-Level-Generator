@@ -1234,6 +1234,25 @@ namespace Playtester.Tests
                 return 0;
             }
 
+            // --screen-sim [levels] [first number] is a dry run of the planned
+            // persona screen (ScreenSim.cs).
+            int screenSim = Array.IndexOf(args, "--screen-sim");
+            if (screenSim >= 0)
+            {
+                string[] rest = args.Skip(screenSim + 1).ToArray();
+                root = FindRoot(args.Take(screenSim).ToArray());
+                SetupBridgeSearch();
+                if (!GeneratorSource.BridgeAvailable(out string missing))
+                {
+                    Console.WriteLine(missing);
+                    return 1;
+                }
+                int count = rest.Length > 0 && int.TryParse(rest[0], out int c) ? c : 300;
+                ulong first = rest.Length > 1 && ulong.TryParse(rest[1], out ulong f) ? f : 1000;
+                ScreenSim.Run(ScriptDir, count, first);
+                return 0;
+            }
+
             // --evaluate [searches] [file] evaluates the designer's agent rules
             // instead of running the tests (Evaluation.cs).
             int evaluate = Array.IndexOf(args, "--evaluate");
