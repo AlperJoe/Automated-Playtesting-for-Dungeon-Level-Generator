@@ -28,7 +28,7 @@ namespace Playtester.Tests
         class Game1
         {
             public bool Won;
-            public int Hp, Potions, Treasures, ExtraFights, ExtraSteps, Steps;
+            public int Hp, Potions, Treasures, ExtraFights, ExtraSteps, Steps, Fights;
             public List<int> Path = new List<int>();
         }
 
@@ -79,6 +79,7 @@ namespace Playtester.Tests
                 ExtraFights = (int)Measures.Of(game, level, t, "extra_threats"),
                 ExtraSteps = (int)Measures.Of(game, level, t, "extra_steps"),
                 Steps = t.Steps,
+                Fights = t.TakenOf(game, "monster"),
                 Path = new List<int>(t.Path),
             };
         }
@@ -99,6 +100,56 @@ namespace Playtester.Tests
             for (int i = 0; i < top; ++i) parts.Add(i + ": " + v.Count(x => x == i));
             parts.Add(top + "+: " + v.Count(x => x >= top));
             return string.Join(", ", parts);
+        }
+
+        // The card screen as the author asked for it on 15 December: one card
+        // each for the Scout, Otto, Bruno, Rosa and Greta. Each persona card
+        // has its own input (Bruno: how many monsters it fought; Otto: how
+        // many potions it drank; Rosa: how many steps it took to the exit;
+        // Greta: how many treasures it took) and the HP it keeps at the exit.
+        // The Scout keeps the map rules. A value can be offered when at least
+        // 7 of the 300 levels have it, because then 50 tries find such a level
+        // in at least 70% of searches, as for the other rules.
+        static void Cards(List<LevelRow> rows)
+        {
+            int n = rows.Count;
+            var inputs = new List<(string Name, Func<LevelRow, bool> Won, Func<LevelRow, int> Value)>
+            {
+                ("Bruno, monsters fought", r => r.Games["killer"].Won, r => r.Games["killer"].Fights),
+                ("Otto, potions drunk", r => r.Games["coward"].Won, r => r.Games["coward"].Potions),
+                ("Rosa, steps to the exit", r => r.Games["runner"].Won, r => r.Games["runner"].Steps),
+                ("Greta, treasures taken", r => r.Games["hunter"].Won, r => r.Games["hunter"].Treasures),
+                ("Bruno, HP at the exit", r => r.Games["killer"].Won, r => r.Games["killer"].Hp),
+                ("Otto, HP at the exit", r => r.Games["coward"].Won, r => r.Games["coward"].Hp),
+                ("Rosa, HP at the exit", r => r.Games["runner"].Won, r => r.Games["runner"].Hp),
+                ("Greta, HP at the exit", r => r.Games["hunter"].Won, r => r.Games["hunter"].Hp),
+            };
+            Console.WriteLine();
+            Console.WriteLine("== The five cards as asked ==");
+            var middle = new List<Func<LevelRow, bool>>();
+            foreach (var inp in inputs)
+            {
+                var vals = rows.Where(inp.Won).Select(inp.Value).ToList();
+                var byValue = vals.GroupBy(v => v).OrderBy(g => g.Key).Select(g => g.Key + ":" + g.Count());
+                var offered = vals.GroupBy(v => v).Where(g => g.Count() >= 7).Select(g => g.Key).OrderBy(v => v).ToList();
+                var sorted = vals.OrderBy(v => v).ToList();
+                int lo = sorted[(int)(0.25 * (sorted.Count - 1))], hi = sorted[(int)(0.75 * (sorted.Count - 1))];
+                Func<LevelRow, bool> pass = r => inp.Won(r) && inp.Value(r) >= lo && inp.Value(r) <= hi;
+                middle.Add(pass);
+                Console.WriteLine(inp.Name + ": " + string.Join(" ", byValue));
+                Console.WriteLine("   single values found in 7 or more levels: " + (offered.Count == 0 ? "-" : offered.First() + " to " + offered.Last()) +
+                                  " (" + offered.Count + " values); middle half " + lo + " to " + hi + " passes " + rows.Count(pass));
+            }
+            Console.WriteLine("Each own input at its middle half, all four on: " + rows.Count(r => middle.Take(4).All(f => f(r))) + " of " + n);
+            Console.WriteLine("Own inputs and HP inputs at their middle halves, all eight on: " + rows.Count(r => middle.All(f => f(r))) + " of " + n);
+            for (int i = 0; i < 4; ++i)
+                for (int j = i + 1; j < 4; ++j)
+                    Console.WriteLine("   " + inputs[i].Name + " + " + inputs[j].Name + ": " + rows.Count(r => middle[i](r) && middle[j](r)));
+            Console.WriteLine("Bruno's monsters fought = monsters the hero must fight + his extra fights in " +
+                              rows.Count(r => r.Games["killer"].Fights == r.MustFight + r.Games["killer"].ExtraFights) + " of " + n);
+            Console.WriteLine("Rosa's steps equal the Scout's shortest way in " + rows.Count(r => r.Games["runner"].Steps == r.Shortest) + " of " + n +
+                              "; Greta takes all 7 treasures in " + rows.Count(r => r.Games["hunter"].Treasures >= 7) +
+                              "; the Scout ends with full HP in " + rows.Count(r => r.ScoutHp >= 40));
         }
 
         public static void Run(string scriptDir, int count, ulong first)
@@ -209,6 +260,7 @@ namespace Playtester.Tests
                 Console.WriteLine("coward drinks at most " + k + " potions: " + rows.Count(r => r.Games["coward"].Won && r.Games["coward"].Potions <= k) +
                                   "   with the fight goal: " + rows.Count(r => Fight(r) && r.Games["coward"].Potions <= k));
             Console.WriteLine("killer ends with 1 to 5 HP (a close call): " + rows.Count(r => r.Games["killer"].Won && r.Games["killer"].Hp >= 1 && r.Games["killer"].Hp <= 5));
+            Cards(rows);
         }
     }
 }
