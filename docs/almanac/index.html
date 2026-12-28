@@ -272,8 +272,7 @@ table.small .no { color: var(--ink-soft); }
   <div class="hero__inner">
     <p class="label hero__eyebrow">Vanguard · Chapter 3 draft</p>
     <h1 class="hero__title">Method<span>ology</span></h1>
-    <p class="hero__claim">Only the levels that play <span>as intended</span> get through.</p>
-    <p class="hero__aim">Vanguard is a filter for a level generator. Before a level is used, a solver and a group of agents with different play preferences play it, and only the levels whose results meet the designer’s goals are kept. This chapter describes how the tool was built and how it was tested.</p>
+    <p class="hero__aim">Vanguard is a filter for a level generator. Before a level is used, a solver and a group of agents with different play preferences play it, and only the levels whose results meet the designer’s goals are kept. This chapter describes how the research question was answered, what was built to answer it, and how it was tested.</p>
     <nav class="hero__nav" aria-label="Sections">
       <a href="#how">Overview</a>
       <a href="#s3-1">3.1 Approach</a>
@@ -297,22 +296,23 @@ table.small .no { color: var(--ink-soft); }
     <p class="label block__kicker">Overview</p>
     <h2 class="block__title">How the tool answers the question</h2>
     <div class="prose">
-      <p>The research question asks how feedback from agents can be used to generate levels that meet a designer’s goals. The tool does it in five steps. Sections 3.2 to 3.6 describe the steps, and Section 3.7 describes how the whole was tested.</p>
+      <p>The research question asks: “How can feedback from agents with different combinations of play preferences be used to generate dungeon levels that meet designer-defined goals?” (3.1.1). The tool answers it in five steps. Sections 3.2 to 3.6 describe the steps, and Section 3.7 describes how the whole was tested.</p>
     </div>
     <ol class="flow">
       <li><span>The designer sets goals as rules, for example “a player who seeks fights finds 3 to 5 fights it could have avoided”. (3.5)</span></li>
       <li><span>A generator makes a level from a number. (3.2)</span></li>
       <li><span>Rules that need no agent check the level first, for example that the exit can be reached alive. (3.2, 3.6)</span></li>
       <li><span>Agents play the level, and their results are checked against the goals. Each goal names its players: the two opposite players of a scale, players who mix two preferences, or one chosen player. (3.3 to 3.5)</span></li>
-      <li><span>A level that meets every goal is kept and shown with each agent’s result. Otherwise the generator makes the next level. (3.6)</span></li>
+      <li><span>A level that meets every goal is kept, and each agent’s result is recorded. Otherwise the generator makes the next level. (3.6)</span></li>
     </ol>
     <div class="prose"><p>These terms are used throughout the chapter:</p></div>
     <dl class="terms">
-      <dt>Persona</dt><dd>A kind of player, described by how many points it gives each event in the game, such as a step, a fight or a treasure.</dd>
+      <dt>Persona</dt><dd>A kind of player that puts one action first, such as fighting monsters, as far as it can while it still stays alive and reaches the exit. In the tool, a persona is a set of points for events in the game, such as a step, a fight or a treasure (Holmgård et al., 2014).</dd>
       <dt>Agent</dt><dd>The program that plays a level as a persona would. One agent plays every persona.</dd>
-      <dt>Scale</dt><dd>A line from 0 to 100 between two opposite personas, for example from a coward (0) to a monster killer (100). The tool has two scales, fight and treasure.</dd>
+      <dt>Scale</dt><dd>A line from 0 to 100 for one action, from the player who cares least about it to the player who seeks it most, for example from a coward (0) to a monster killer (100). The tool has two scales, fight and treasure.</dd>
       <dt>Reference player</dt><dd>One of the three fixed personas on a scale, at 0, 50 and 100.</dd>
-      <dt>Persona variant</dt><dd>A persona at any other point of a scale, made by mixing the two nearest reference players, or a persona on both scales at once, made by adding up the moves of the two scales (3.4.5).</dd>
+      <dt>Persona variant</dt><dd>Any point on a scale, so a set of points that puts the scale’s action first more or less strongly. The reference players are variants too. A variant can also stand on both scales at once and put two actions first (3.4.5). Moving between play styles by changing the weights follows Le Pelletier de Woillemont et al. (2021).</dd>
+      <dt>Solver</dt><dd>A program that checks whether a level can be won, by trying every way to the exit (3.2.3).</dd>
       <dt>Rule</dt><dd>A condition that a new level must meet. Most rules are a range that the designer sets.</dd>
       <dt>Extra fight</dt><dd>A fight beyond the fewest fights the hero needs to reach the exit, so a fight the player chose. An extra step is a step beyond the shortest way to the exit.</dd>
       <dt>Development levels</dt><dd>The 300 generated levels on which every design choice was measured. The evaluation uses other, new levels.</dd>
