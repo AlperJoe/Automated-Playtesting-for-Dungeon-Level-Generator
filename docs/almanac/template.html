@@ -266,39 +266,7 @@ table.small .no { color: var(--ink-soft); }
     <p class="label hero__eyebrow">Vanguard · Chapter 3 draft</p>
     <h1 class="hero__title">Method<span>ology</span></h1>
     <p class="hero__claim">Only the levels that play <span>as intended</span> get through.</p>
-    <p class="hero__aim">Vanguard is a filter for a level generator. Before a level is used, a scout and a group of agents with different play preferences play it, and only the levels whose results meet the designer’s goals are kept. This chapter describes how the tool was built and how it was tested.</p>
-    <div class="squad" aria-label="The vanguard">
-      <div class="member">
-        <img src="data:image/webp;base64,{{IMG_SCOUT}}" width="300" height="360" alt="Albert the Scout: a hooded figure holding up a lantern.">
-        <p class="label member__role">The Scout</p>
-        <p class="member__name">Albert</p>
-        <p class="member__want">Tries every way, and takes the one that leaves the most HP.</p>
-      </div>
-      <div class="member">
-        <img src="data:image/webp;base64,{{IMG_AGENT_COWARD}}" width="300" height="360" alt="Otto the coward: a figure in a hat hiding behind a round shield.">
-        <p class="label member__role">The Coward</p>
-        <p class="member__name">Otto</p>
-        <p class="member__want">Fears monsters. Avoids fights, keeps away from monsters and heals when hurt.</p>
-      </div>
-      <div class="member">
-        <img src="data:image/webp;base64,{{IMG_AGENT_KILLER}}" width="300" height="360" alt="Bruno the killer: a helmeted figure holding up a sword.">
-        <p class="label member__role">The Killer</p>
-        <p class="member__name">Bruno</p>
-        <p class="member__want">Wants to kill monsters, and drinks potions to keep fighting.</p>
-      </div>
-      <div class="member">
-        <img src="data:image/webp;base64,{{IMG_AGENT_RUNNER}}" width="300" height="360" alt="Rosa the runner: a hooded figure holding up a stopwatch.">
-        <p class="label member__role">The Runner</p>
-        <p class="member__name">Rosa</p>
-        <p class="member__want">Wants the exit in as few steps as possible.</p>
-      </div>
-      <div class="member">
-        <img src="data:image/webp;base64,{{IMG_AGENT_HUNTER}}" width="300" height="360" alt="Greta the hunter: a figure in a wide hat holding up a gem.">
-        <p class="label member__role">The Hunter</p>
-        <p class="member__name">Greta</p>
-        <p class="member__want">Wants every treasure it can reach.</p>
-      </div>
-    </div>
+    <p class="hero__aim">Vanguard is a filter for a level generator. Before a level is used, a solver and a group of agents with different play preferences play it, and only the levels whose results meet the designer’s goals are kept. This chapter describes how the tool was built and how it was tested.</p>
     <nav class="hero__nav" aria-label="Sections">
       <a href="#how">Overview</a>
       <a href="#s3-1">3.1 Approach</a>
@@ -467,7 +435,7 @@ table.small .no { color: var(--ink-soft); }
         <span class="label aim">Aim</span>
         <p>Make sure every level can be won. The generator only makes sure that every thing can be reached. A level can still be impossible, because monsters may stand on every way to the exit and take more HP than the hero has.</p>
         <span class="label method">Method</span>
-        <p>The solver tries every way from the entrance to the exit and keeps the one that leaves the most HP. It is a breadth-first search over the hero’s tile and the things already taken. Two rules are always on: every thing can be reached, and the exit can be reached alive. In the tool, the solver is called the Scout.</p>
+        <p>The solver tries every way from the entrance to the exit and keeps the one that leaves the most HP. It is a breadth-first search over the hero’s tile and the things already taken. Two rules are always on: every thing can be reached, and the exit can be reached alive.</p>
       </div>
     </article>
     <article class="dec" id="d3-2-4">
@@ -610,9 +578,9 @@ table.small .no { color: var(--ink-soft); }
           <div class="axis__name"><b>Fight</b><span>How many fights does the level offer?</span><em class="label">Points for each monster</em></div>
           <div class="track">
             <div class="track__line"></div>
-            <div class="stop stop--l"><div class="faces"><img class="face" src="data:image/webp;base64,{{IMG_AGENT_COWARD}}" alt=""></div><b>Otto, the coward</b><span>−0.1 a fight</span></div>
+            <div class="stop stop--l"><div class="dot"></div><b>The coward</b><span>−0.1 a fight</span></div>
             <div class="stop stop--m"><div class="dot"></div><b>Neutral</b><span>0</span></div>
-            <div class="stop stop--r"><div class="faces"><img class="face" src="data:image/webp;base64,{{IMG_AGENT_KILLER}}" alt=""></div><b>Bruno, the killer</b><span>+0.75 a kill</span></div>
+            <div class="stop stop--r"><div class="dot"></div><b>The killer</b><span>+0.75 a kill</span></div>
           </div>
         </div>
         <div class="axis">
@@ -620,7 +588,7 @@ table.small .no { color: var(--ink-soft); }
           <div class="track">
             <div class="track__line"></div>
             <div class="stop stop--l"><div class="dot"></div><b>Neutral</b><span>0</span></div>
-            <div class="stop stop--r"><div class="faces"><img class="face" src="data:image/webp;base64,{{IMG_AGENT_HUNTER}}" alt=""></div><b>Greta, the hunter</b><span>+0.75 a treasure</span></div>
+            <div class="stop stop--r"><div class="dot"></div><b>The hunter</b><span>+0.75 a treasure</span></div>
           </div>
         </div>
         <div class="axis">
@@ -628,7 +596,7 @@ table.small .no { color: var(--ink-soft); }
           <div class="track">
             <div class="track__line"></div>
             <div class="stop stop--l"><div class="dot"></div><b>Neutral</b><span>−0.01 a step</span></div>
-            <div class="stop stop--r"><div class="faces"><img class="face" src="data:image/webp;base64,{{IMG_AGENT_RUNNER}}" alt=""></div><b>Rosa, the runner</b><span>−0.03 a step</span></div>
+            <div class="stop stop--r"><div class="dot"></div><b>The runner</b><span>−0.03 a step</span></div>
           </div>
         </div>
         <div class="axis">
@@ -636,7 +604,7 @@ table.small .no { color: var(--ink-soft); }
           <div class="track">
             <div class="track__line"></div>
             <div class="stop stop--l"><div class="dot"></div><b>Reckless</b><span>dying costs 0</span></div>
-            <div class="stop stop--r"><div class="faces faces--three"><img class="face" src="data:image/webp;base64,{{IMG_AGENT_RUNNER}}" alt=""><img class="face" src="data:image/webp;base64,{{IMG_AGENT_KILLER}}" alt=""><img class="face" src="data:image/webp;base64,{{IMG_AGENT_HUNTER}}" alt=""></div><b>Careful, every persona</b><span>dying costs 10, +0.003 a HP</span></div>
+            <div class="stop stop--r"><div class="dot"></div><b>Careful, every persona</b><span>dying costs 10, +0.003 a HP</span></div>
           </div>
         </div>
       </div>
@@ -813,7 +781,7 @@ table.small .no { color: var(--ink-soft); }
         <span class="label aim">Aim</span>
         <p>Keep a search fast, because a game costs more than any other check.</p>
         <span class="label method">Method</span>
-        <p>The rules without agents run first, and the agents play only on a level that passed them. The player at the bottom of a scale plays only when the player at the top passed. On the level that is finally shown, every agent plays, so the designer sees every result.</p>
+        <p>The rules without agents run first, and the agents play only on a level that passed them. The player at the bottom of a scale plays only when the player at the top passed.</p>
         <span class="label check">Check</span>
         <p>Searches stay well under half a second, and all 100 searches of each setting found a level:</p>
         <div class="table-wrap"><table class="small">
@@ -994,7 +962,6 @@ table.small .no { color: var(--ink-soft); }
       <li><b>A limit on the chance of death.</b> Each level is played once (3.1.4), so a rule cannot say how often an agent would die over many rolls.</li>
       <li><b>A rule that holds on most rolls.</b> A level is kept when it meets the goal with its own damage roll. Checking several rolls for each level would make a kept level meet the goal on more rolls, and the search about ten times slower (3.6.3).</li>
       <li><b>Levels with many monsters, reduced.</b> Low fight targets are rare because every level has 8 monsters (3.5.3). A generator that starts with more monsters and removes some could reach them.</li>
-      <li><b>The rest of the screens.</b> Where the advanced panel for researchers lives, the coward’s and the regular player’s portraits, which are stand-ins, and small polish.</li>
     </ul>
   </section>
 
