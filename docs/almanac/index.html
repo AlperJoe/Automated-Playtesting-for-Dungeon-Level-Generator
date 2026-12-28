@@ -163,6 +163,9 @@ h1, h2, h3 { margin: 0; text-wrap: balance; }
 .terms dt { font-weight: 700; }
 .terms dd { margin: 0; }
 .rq { font-size: 1.3rem; line-height: 1.4; font-style: italic; padding: 14px 20px; border-left: 4px solid var(--blood); background: var(--panel); max-width: var(--measure); }
+.sub { max-width: var(--measure); display: grid; gap: 10px; padding-block: 26px 4px; }
+.sub__title { font-family: var(--f-head); font-weight: 800; font-size: 1.22rem; line-height: 1.3; }
+.sub__title span { color: var(--blood); margin-right: 0.45em; font-variant-numeric: tabular-nums; }
 .pending { color: var(--ink-soft); font-style: italic; max-width: var(--measure); padding-top: 24px; }
 .hero__nav a.hero__log { border-color: var(--brass); color: var(--brass); }
 
@@ -283,6 +286,7 @@ table.small .no { color: var(--ink-soft); }
       <a href="#s3-6">3.6 The loop</a>
       <a href="#s3-7">3.7 Evaluation</a>
       <a href="#s3-8">3.8 Validity and ethics</a>
+      <a href="#s3-9">3.9 Test run</a>
       <a href="#future">Future work</a>
       <a href="#sources">Sources</a>
       <a class="hero__log" href="log.html">Build log</a>
@@ -296,7 +300,7 @@ table.small .no { color: var(--ink-soft); }
     <p class="label block__kicker">Overview</p>
     <h2 class="block__title">How the tool answers the question</h2>
     <div class="prose">
-      <p>The research question asks: “How can feedback from agents with different combinations of play preferences be used to generate dungeon levels that meet designer-defined goals?” (3.1.1). The tool answers it in five steps. Sections 3.2 to 3.6 describe the steps, and Section 3.7 describes how the whole was tested.</p>
+      <p>The research question asks: “How can feedback from agents with different combinations of play preferences be used to generate dungeon levels that meet designer-defined goals?” (3.1.1). The tool answers it in five steps. Sections 3.2 to 3.6 describe the steps, Section 3.7 describes how the whole was tested, and Section 3.9 describes the test run.</p>
     </div>
     <ol class="flow">
       <li><span>The designer sets goals as rules, for example “a player who seeks fights finds 3 to 5 fights it could have avoided”. (3.5)</span></li>
@@ -305,6 +309,7 @@ table.small .no { color: var(--ink-soft); }
       <li><span>Agents play the level, and their results are checked against the goals. Each goal names its players: the two opposite players of a scale, players who mix two preferences, or one chosen player. (3.3 to 3.5)</span></li>
       <li><span>A level that meets every goal is kept, and each agent’s result is recorded. Otherwise the generator makes the next level. (3.6)</span></li>
     </ol>
+    <div class="prose"><p>The steps follow the order of Liapis et al. (2015), who first check that a level can be reached and survived, and only then let a persona play and judge it. As in Green et al. (2022), several personas can judge one level during generation.</p></div>
     <div class="prose"><p>These terms are used throughout the chapter:</p></div>
     <dl class="terms">
       <dt>Persona</dt><dd>A kind of player that puts one action first, such as fighting monsters, as far as it can while it still stays alive and reaches the exit. In the tool, a persona is a set of points for events in the game, such as a step, a fight or a treasure (Holmgård et al., 2014).</dd>
@@ -317,13 +322,7 @@ table.small .no { color: var(--ink-soft); }
       <dt>Extra fight</dt><dd>A fight beyond the fewest fights the hero needs to reach the exit, so a fight the player chose. An extra step is a step beyond the shortest way to the exit.</dd>
       <dt>Development levels</dt><dd>The 300 generated levels on which every design choice was measured. The evaluation uses other, new levels.</dd>
     </dl>
-    <div class="prose"><p>Each numbered item has the same parts:</p></div>
-    <div class="legend">
-      <div><span class="label aim">Aim</span><span>What was needed, and why.</span></div>
-      <div><span class="label method">Method</span><span>What was done to reach it.</span></div>
-      <div><span class="label check">Check</span><span>What the measurement showed.</span></div>
-      <div><span class="label rejected">Rejected</span><span>Other options, and why they were not used.</span></div>
-    </div>
+    <div class="prose"><p>Each section describes its part of the method in paragraphs and names the earlier work it follows. What was measured while the method was built, what went wrong and how the method changed are collected in the test run (3.9).</p></div>
   </section>
 
   <!-- ── 3.1 ─────────────────────────────────────────── -->
@@ -332,21 +331,15 @@ table.small .no { color: var(--ink-soft); }
       <div class="stage__num"><small>Section</small>3.1</div>
       <div>
         <h2 class="stage__title">Research approach</h2>
-        <div class="stage__why"><span class="label aim">Aim</span><p>Split the research question into parts that can be built and measured, and choose a method to test them.</p></div>
       </div>
     </header>
-    <p class="stage__intro">This section sets out the plan of the work. In short: the question is split into four sub-questions, the tool is built and tested as in design science research, and the agents’ results decide which generated levels are kept.</p>
-    <article class="dec" id="d3-1-1">
-      <div class="dec__id">3.1.1</div>
-      <div class="dec__body">
-        <p class="dec__text">The research question is split into four sub-questions.</p>
-        <span class="label aim">Aim</span>
-        <p>Give each part of the work one clear question to answer.</p>
-        <span class="label method">Method</span>
-        <p>The research question is:</p>
-        <p class="rq">How can feedback from agents with different combinations of play preferences be used to generate dungeon levels that meet designer-defined goals?</p>
-        <p>Each sub-question is answered by one part of the tool and checked by one kind of measurement.</p>
-        <div class="table-wrap"><table class="small">
+    <p class="stage__intro">This section sets out the plan of the work. It splits the research question into sub-questions, shows what earlier work left open, names the research method, and explains how the agents’ results choose levels and how choices are tested.</p>
+    <div class="sub" id="d3-1-1">
+      <h3 class="sub__title"><span>3.1.1</span>Research question and sub-questions</h3>
+      <p>The research question is:</p>
+      <p class="rq">How can feedback from agents with different combinations of play preferences be used to generate dungeon levels that meet designer-defined goals?</p>
+      <p>It is split into four sub-questions, so that each part of the work has one question to answer. Each sub-question is answered by one part of the tool and checked by one kind of measurement.</p>
+      <div class="table-wrap"><table class="small">
           <thead><tr><th scope="col">Sub-question</th><th scope="col">Section</th><th scope="col">How it is answered</th></tr></thead>
           <tbody>
             <tr><td>SQ1. How can agents with different combinations of play preferences be built, so that their play differs as intended?</td><td>3.3, 3.4</td><td>Agents are built for each kind of player, and their games on 300 levels show whether their play differs as intended.</td></tr>
@@ -355,43 +348,26 @@ table.small .no { color: var(--ink-soft); }
             <tr><td>SQ4. Do the levels found meet the goals, and do they play as intended?</td><td>3.7</td><td>New levels are made under each rule and measured in four ways. Chapter 4 reports the results.</td></tr>
           </tbody>
         </table></div>
-      </div>
-    </article>
-    <article class="dec" id="d3-1-2">
-      <div class="dec__id">3.1.2</div>
-      <div class="dec__body">
-        <p class="dec__text">The work follows the design science research process.</p>
-        <span class="label aim">Aim</span>
-        <p>Use a research method made for work whose result is a tool.</p>
-        <span class="label method">Method</span>
-        <p>Design science research comes from information systems research, where a built tool counts as a research result. Peffers et al. (2007) describe it in six activities. In this thesis, Chapters 1 and 2 identify the problem. The objective is designer goals that agents can measure (3.5). Sections 3.2 to 3.6 describe the design and development of the tool, and the tool demonstrates it: a designer sets a goal and gets a level. Section 3.7 and Chapter 4 evaluate it, and the thesis and the code communicate it.</p>
-        <p>The tool is tested with simulated play in a controlled setting, which Venable et al. (2016) call an artificial evaluation.</p>
-      </div>
-    </article>
-    <article class="dec" id="d3-1-3">
-      <div class="dec__id">3.1.3</div>
-      <div class="dec__body">
-        <p class="dec__text">The agents’ results decide whether each generated level is kept.</p>
-        <span class="label aim">Aim</span>
-        <p>Decide how the agents’ results steer the generator. The designer’s goals are ranges, such as 3 to 5 fights, so each level must be checked against the range itself.</p>
-        <span class="label method">Method</span>
-        <p>The generator makes a level, and the tool checks it against every rule the designer turned on. When it passes all of them, it is kept. When it does not, the tool asks the generator for the next level, up to 50 tries. The generator itself does not change, and nothing has to be trained.</p>
-        <span class="label check">Check</span>
-        <p>Each search stays short. With the fight goal on, a search tried 3.3 levels and took about 0.13 s on average, and all 100 searches found a level (3.6.1).</p>
-        <span class="label rejected">Rejected</span>
-        <p>An evolutionary search, as in Liapis et al. (2015), changes levels to push one persona’s score as high as possible. It suits a maximum, not a range.</p>
-      </div>
-    </article>
-    <article class="dec" id="d3-1-4">
-      <div class="dec__id">3.1.4</div>
-      <div class="dec__body">
-        <p class="dec__text">Choices are made on one set of levels and tested on another.</p>
-        <span class="label aim">Aim</span>
-        <p>Avoid choices that only work on the levels they were made on.</p>
-        <span class="label method">Method</span>
-        <p>Every design choice was measured on the same 300 development levels, numbered 1000 + 97·i. The evaluation uses new levels, numbered 200000 + 97·i (3.7). A level’s number fixes the level and its damage rolls, so every game in this chapter can be played again. Le Pelletier de Woillemont et al. (2022) also test their agent on levels it has not seen before.</p>
-      </div>
-    </article>
+    </div>
+    <div class="sub" id="d3-1-2">
+      <h3 class="sub__title"><span>3.1.2</span>What earlier work left open</h3>
+      <p>Earlier studies left this question open. Holmgård et al. (2019) name the use of procedural personas as critics in content generation as future research. Green et al. (2019) used three personas to compare level generators after generation, and left the use of the personas to tune generation to future work. Earle et al. (2021) controlled generation with measurements of the level and left feedback from playing agents to future work. Le Pelletier de Woillemont et al. (2021) and Ahlberg et al. (2023) built agents whose preferences can be adjusted, but they used them to create and test play styles, not to guide a generator.</p>
+      <p>This work brings these lines together. Its method follows the closest studies, above all Liapis et al. (2015) and Fernandes et al. (2021), who each describe the game, the personas, the generator and the measures before their experiments. Sections 3.2 to 3.7 keep this order.</p>
+    </div>
+    <div class="sub" id="d3-1-3">
+      <h3 class="sub__title"><span>3.1.3</span>Design science research</h3>
+      <p>The work follows the design science research process. It comes from information systems research, where a built tool counts as a research result. Peffers et al. (2007) describe the process in six activities. In this thesis, Chapters 1 and 2 identify the problem, and the objective is designer goals that agents can measure (3.5). Sections 3.2 to 3.6 describe the design and development of the tool. The tool demonstrates the solution when a designer sets a goal and gets a level. Section 3.7 and Chapter 4 evaluate it, and the thesis and the code communicate it.</p>
+      <p>The tool is tested with simulated play in a controlled setting, which Venable et al. (2016) call an artificial evaluation.</p>
+    </div>
+    <div class="sub" id="d3-1-4">
+      <h3 class="sub__title"><span>3.1.4</span>Choosing levels with the agents’ results</h3>
+      <p>The agents’ results decide which generated levels are kept. The generator makes a level, and the tool checks it against every rule the designer turned on. A level that passes all of them is kept. Otherwise the tool asks the generator for the next level, up to 50 tries.</p>
+      <p>Liapis et al. (2015) also let personas judge generated MiniDungeons levels, but they evolve the levels to push one persona’s score as high as it goes. The goals here are ranges, such as 3 to 5 fights, so each level is checked against the range itself. The generator does not change, and nothing has to be trained.</p>
+    </div>
+    <div class="sub" id="d3-1-5">
+      <h3 class="sub__title"><span>3.1.5</span>Development levels and test levels</h3>
+      <p>As in Le Pelletier de Woillemont et al. (2022), who test their agent on levels it has not seen before, choices are made on one set of levels and tested on another. Every design choice was measured on 300 development levels, numbered 1000 + 97·i, and the evaluation uses new levels, numbered 200000 + 97·i (3.7). A level’s number fixes the level and its damage rolls, so every game in this chapter can be played again.</p>
+    </div>
   </section>
 
   <!-- ── 3.2 ─────────────────────────────────────────── -->
@@ -903,7 +879,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="dec__body">
         <p class="dec__text">Each setting runs 100 searches on new levels.</p>
         <span class="label aim">Aim</span>
-        <p>Test the tool on levels that no design choice was made on (3.1.4).</p>
+        <p>Test the tool on levels that no design choice was made on (3.1.5).</p>
         <span class="label method">Method</span>
         <p>Each setting runs 100 searches, starting from the level numbers 200000 + 97·i. Every search records whether it found a level, how many levels it tried and how long it took. The levels found with the first eight settings are then measured in the four ways below and compared with the generator alone. The other settings cover every range three numbers wide that the fight slider offers, other limits for the coward and the runner, and the values of the two newer rules. For these, the search results are recorded, and E3 is also measured for the default of each newer rule.</p>
         <div class="table-wrap"><table class="small">
@@ -981,7 +957,7 @@ table.small .no { color: var(--ink-soft); }
         <span class="label aim">Aim</span>
         <p>Let a reader check every number in this chapter.</p>
         <span class="label method">Method</span>
-        <p>A level’s number fixes the level and its damage rolls, and the agents have no randomness, so every game can be played again. The level numbers of every measurement are given (3.1.4). The code includes the commands that make the measurements (Playtester.Tests --personas, --scales, --calibrate and --evaluate), and tests that compare the tool’s results with those of its earlier C++ version.</p>
+        <p>A level’s number fixes the level and its damage rolls, and the agents have no randomness, so every game can be played again. The level numbers of every measurement are given (3.1.5). The code includes the commands that make the measurements (Playtester.Tests --personas, --scales, --calibrate and --evaluate), and tests that compare the tool’s results with those of its earlier C++ version.</p>
       </div>
     </article>
     <article class="dec" id="d3-8-2">
@@ -1007,6 +983,20 @@ table.small .no { color: var(--ink-soft); }
     </article>
   </section>
 
+  <section class="stage" id="s3-9">
+    <header class="stage__head">
+      <div class="stage__num"><small>Section</small>3.9</div>
+      <div>
+        <h2 class="stage__title">Test run</h2>
+      </div>
+    </header>
+    <p class="stage__intro">The method was tried on the 300 development levels while it was built. This section collects what these trials measured, what went wrong and how the method changed. The evaluation of the finished tool is described in 3.7, and its results are in Chapter 4.</p>
+    <div class="sub" id="d3-9-1">
+      <h3 class="sub__title"><span>3.9.1</span>The search (3.1.4)</h3>
+      <p>The search of 3.1.4 was first tried with the fight goal on. Over 100 searches, a search tried 3.3 levels and took about 0.13 s on average, and every search found a level. So checking each level against a range keeps a search short, and no training is needed.</p>
+    </div>
+  </section>
+
   <section class="block future" id="future">
     <p class="label block__kicker">Future work</p>
     <h2 class="block__title">Left for later</h2>
@@ -1019,7 +1009,7 @@ table.small .no { color: var(--ink-soft); }
       <li><b>Which player ends ahead.</b> Example goal: “A careful player finishes this level in better shape than a reckless one”, or the other way round, or all players about even.<br><em>Motivation.</em> Green et al. (2022) call a level dominant for a persona when it ends with more HP than the other two, and submissive when it ends with less, and they generate such levels for tutorials. Each rule in 3.5 sets a range for each player on its own, so no rule can ask for an order between players.<br><em>Implementation.</em> This is a new kind of check. It takes a list of players, one named measure and an order, for example “the coward’s HP at the exit is at least 10 above the killer’s”. “Even” means that the difference stays within a set number. When the same players already play for another rule, the check needs no extra games, and it can reuse the kind of rule in 3.5.5, which takes any list of players.</li>
       <li><b>MCTS agents.</b> Holmgård et al. (2019) play MiniDungeons 2 with Monte Carlo tree search. The planner used here is fast enough for the generation loop (3.6), so it stays.</li>
       <li><b>A whole Roguelite run.</b> The agents play one level at a time. The tool can also make a run of 10 levels with the HP carried from level to level, and the agents do not play it yet.</li>
-      <li><b>A limit on the chance of death.</b> Each level is played once (3.1.4), so a rule cannot say how often an agent would die over many rolls.</li>
+      <li><b>A limit on the chance of death.</b> Each level is played once (3.1.5), so a rule cannot say how often an agent would die over many rolls.</li>
       <li><b>A rule that holds on most rolls.</b> A level is kept when it meets the goal with its own damage roll. Checking several rolls for each level would make a kept level meet the goal on more rolls, and the search about ten times slower (3.6.3).</li>
       <li><b>Levels with many monsters, reduced.</b> Low fight targets are rare because every level has 8 monsters (3.5.3). A generator that starts with more monsters and removes some could reach them.</li>
     </ul>
@@ -1029,10 +1019,13 @@ table.small .no { color: var(--ink-soft); }
     <p class="label block__kicker">Sources</p>
     <h2 class="block__title">Published work</h2>
     <ol>
+      <li><b>Ahlberg, Sestini, Tollmar and Gisslén (2023).</b> Generating Personas for Games with Multimodal Adversarial Imitation Learning. IEEE CoG 2023. <a href="https://arxiv.org/abs/2308.07598">arXiv</a></li>
       <li><b>Baldwin, Dahlskog, Font and Holmberg (2017).</b> Towards Pattern-Based Mixed-Initiative Dungeon Generation. FDG ’17. <a href="https://doi.org/10.1145/3102071.3110572">DOI</a></li>
       <li><b>Dahlskog, Björk and Togelius (2015).</b> Patterns, Dungeons and Generators. FDG 2015. <a href="http://www.fdg2015.org/papers/fdg2015_paper_30.pdf">PDF</a></li>
+      <li><b>Earle, Edwards, Khalifa, Bontrager and Togelius (2021).</b> Learning Controllable Content Generators. IEEE CoG 2021. <a href="https://doi.org/10.1109/CoG52621.2021.9619159">DOI</a></li>
       <li><b>Endrovski, B. (n.d.).</b> LevelScript. <a href="https://github.com/enci/levelscript">GitHub</a></li>
-      <li><b>Fernandes, Jørgensen and Poldervaart (2021).</b> Adapting Procedural Content Generation to Player Personas Through Evolution. <a href="https://arxiv.org/abs/2112.04406">arXiv</a></li>
+      <li><b>Fernandes, Jørgensen and Poldervaart (2021).</b> Adapting Procedural Content Generation to Player Personas Through Evolution. IEEE SSCI 2021. <a href="https://doi.org/10.1109/SSCI50451.2021.9659880">DOI</a></li>
+      <li><b>Green, Khalifa, Alsoughayer, Surana, Liapis and Togelius (2019).</b> Two-Step Constructive Approaches for Dungeon Generation. FDG ’19. <a href="https://doi.org/10.1145/3337722.3341847">DOI</a></li>
       <li><b>Green, Khalifa, Charity and Togelius (2022).</b> Persona-driven Dominant/Submissive Map (PDSM) Generation for Tutorials. FDG ’22. <a href="https://doi.org/10.1145/3555858.3555890">DOI</a></li>
       <li><b>Holmgård, Green, Liapis and Togelius (2019).</b> Automated Playtesting with Procedural Personas through MCTS with Evolved Heuristics. IEEE Transactions on Games. <a href="https://doi.org/10.1109/TG.2018.2808198">DOI</a></li>
       <li><b>Holmgård, Liapis, Togelius and Yannakakis (2014).</b> Evolving Personas for Player Decision Modeling. CIG 2014. <a href="https://mail.antoniosliapis.com/papers/evolving_personas_for_player_decision_modeling.pdf">PDF</a></li>
