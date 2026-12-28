@@ -185,6 +185,28 @@ namespace Playtester.Core
                 if (!Measures.Known(game, c.BottomMeasure)) Problem("check '" + c.Id + "' needs a known BottomMeasure, not '" + c.BottomMeasure + "'");
             }
 
+            foreach (var c in game.Goal.Checks)
+            {
+                if (c.Kind != CheckKind.Players) continue;
+                if (!c.NeedsAgents) Problem("check '" + c.Id + "' plays agents, so it must say NeedsAgents");
+                if (c.Players.Count == 0) Problem("check '" + c.Id + "' needs at least one player");
+                foreach (PlayerGoal p in c.Players)
+                {
+                    if (p.Scales.Count > 0)
+                    {
+                        if (p.Scales.Count != p.Handles.Count) Problem("check '" + c.Id + "': player '" + p.Name + "' needs one handle per scale");
+                        foreach (string s in p.Scales)
+                            if (game.FindSpectrum(s) == null) Problem("check '" + c.Id + "': player '" + p.Name + "' stands on an unknown scale '" + s + "'");
+                    }
+                    else if (game.FindPersona(p.Persona) == null)
+                        Problem("check '" + c.Id + "': player '" + p.Name + "' needs scales or a known persona, not '" + p.Persona + "'");
+                    if (!Measures.Known(game, p.Measure)) Problem("check '" + c.Id + "': player '" + p.Name + "' needs a known measure, not '" + p.Measure + "'");
+                    foreach (string id in new[] { p.MinSetting, p.MaxSetting })
+                        if (!string.IsNullOrEmpty(id) && !c.Settings.Exists(s => s.Id == id))
+                            Problem("check '" + c.Id + "': player '" + p.Name + "' names a setting it does not have, '" + id + "'");
+                }
+            }
+
             bool hpWatched = false;
             foreach (var c in game.Goal.Lose)
                 if (c.Kind == ConditionKind.StatAtMost && game.StatIndex(c.Stat) >= 0) hpWatched = true;

@@ -420,7 +420,72 @@ namespace Playtester.Core.Games
                 },
             };
 
-            g.Goal.Checks = new List<Check> { connectivity, distance, threats, survival, cases, fights, detour };
+            // The designer's rule for treasure that stays open to every kind
+            // of fighter (Methodology 3.5.5). It is the example goal of
+            // Chapter 2 (2.5.2): collecting treasure stays possible both for a
+            // player who avoids fights and for one who seeks them. Two players
+            // who mix the two scales play every new level once: the
+            // treasure-loving coward (fight 0, treasure 100) and the
+            // treasure-loving killer (fight 100, treasure 100). Both must reach
+            // the exit and take at least this many treasures.
+            //
+            // Measured on 300 levels: the treasure-loving coward takes fewer
+            // treasures than the treasure-loving killer in 195 of them, and its
+            // count spreads (7 in 88 levels, 6 in 89, 5 in 74, 4 or fewer in
+            // 49), so a treasure count works here, unlike for the hunter. Both
+            // reach the exit with at least 6 treasures in 169 of the 300
+            // levels, so 6 is the default.
+            var treasureForAll = new Check
+            {
+                Id = "treasure_for_all",
+                Label = "Treasure for cowards and killers",
+                Help = "A treasure-loving coward and a treasure-loving killer both reach the exit and take at least " +
+                       "this many treasures, so treasure is open to players who avoid fights and to players who seek them.",
+                Hint = "Ask for fewer treasures, or try again.",
+                Kind = CheckKind.Players,
+                NeedsAgents = true,
+                Players =
+                {
+                    new PlayerGoal { Name = "treasure-loving coward", Scales = { "fight", "treasure" }, Handles = { 0, 100 },
+                                     Measure = "taken:treasure", Unit = "treasure|treasures", MinSetting = "min" },
+                    new PlayerGoal { Name = "treasure-loving killer", Scales = { "fight", "treasure" }, Handles = { 100, 100 },
+                                     Measure = "taken:treasure", Unit = "treasure|treasures", MinSetting = "min" },
+                },
+                Settings =
+                {
+                    Toggle("enabled", "On", false),
+                    Number("min", "At least", 6, 1, 7, "Fewest treasures each of the two players takes."),
+                },
+            };
+
+            // The designer's close call (Methodology 3.5.6): the killer gets
+            // through, but only just. It must reach the exit with HP in the
+            // range, 1 to 5 by default. A close call is a win with very little
+            // HP left (Fernandes et al. 2021). Measured on 300 levels: the
+            // killer reaches the exit with 1 to 5 HP in 87 of them, with 6 to
+            // 10 in 116, and dies in 8.
+            var closeCall = new Check
+            {
+                Id = "close_call",
+                Label = "A close call for the killer",
+                Help = "The killer reaches the exit with this much HP left, so it gets through, but only just.",
+                Hint = "Widen the range of HP, or try again.",
+                Kind = CheckKind.Players,
+                NeedsAgents = true,
+                Players =
+                {
+                    new PlayerGoal { Name = "Monster Killer", Persona = "killer",
+                                     Measure = "stat_left", Unit = "HP|HP", MinSetting = "min", MaxSetting = "max" },
+                },
+                Settings =
+                {
+                    Toggle("enabled", "On", false),
+                    Number("min", "At least", 1, 1, 40, "Least HP the killer has at the exit."),
+                    Number("max", "At most", 5, 1, 40, "Most HP the killer has at the exit."),
+                },
+            };
+
+            g.Goal.Checks = new List<Check> { connectivity, distance, threats, survival, cases, fights, detour, treasureForAll, closeCall };
 
             // ── Personas ────────────────────────────────────────────────────
             // Every persona starts from one neutral player: it loses 0.01 a

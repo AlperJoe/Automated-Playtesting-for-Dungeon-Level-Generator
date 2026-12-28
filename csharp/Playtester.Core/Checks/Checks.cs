@@ -94,6 +94,7 @@ namespace Playtester.Core
                 case CheckKind.Survival:     return Survival(game, level, check, seed);
                 case CheckKind.Cases:        return Cases(game, level, check, seed);
                 case CheckKind.SpectrumEnds: return SpectrumEnds(game, level, check, seed, fast);
+                case CheckKind.Players:      return Players(game, level, check, seed, fast);
             }
             return NotRun(check, "Unknown kind of check.");
         }
@@ -451,6 +452,62 @@ namespace Playtester.Core
             r.Agents.Add(bottom);
             r.Passed = top.Passed && bottom.Passed;
             r.Reason = top.Reason + " " + bottom.Reason;
+            return r;
+        }
+
+        // A list of players play the level once each, with the amounts rolled
+        // from the level's seed like the real game. Each must reach the goal
+        // with its measure inside its range (PlayerGoal). A player is a point
+        // on one or more scales (Spectrum.Combine), so a player who mixes two
+        // preferences can decide whether a level is kept. In MiniDungeons the
+        // treasure-loving coward and the treasure-loving killer must both take
+        // treasure, and the killer can be asked for a close call.
+        //
+        // The players play in order. With `fast`, a later player plays only
+        // when the ones before it did what the check asks. Value is the
+        // measure of the first player and Cells its way.
+        static CheckResult Players(GameDefinition game, Level level, Check check, ulong seed, bool fast)
+        {
+            if (check.Players.Count == 0) return NotRun(check, "The check has no players.");
+            var r = new CheckResult { Id = check.Id, Label = check.Label, Ran = true, Passed = true };
+            int fewest = ThreatsOnWay(game, level, StartCell(game, level), WinCells(game, level));
+            if (fewest < 0)
+            {
+                r.Passed = false;
+                r.Reason = "The goal cannot be reached.";
+                return r;
+            }
+            int stat = LoseStat(game);
+            string goal = GoalName(game);
+            var reasons = new List<string>();
+            foreach (PlayerGoal pg in check.Players)
+            {
+                Persona persona = pg.Scales.Count > 0 ? Spectrum.Combine(game, pg.Scales, pg.Handles) : game.FindPersona(pg.Persona);
+                if (persona == null) return NotRun(check, "A player of the check is missing.");
+                double point = pg.Handles.Count > 0 ? pg.Handles[0] : -1;
+                AgentResult a = PlayEnd(game, level, seed, persona, point, pg.Name, fewest, stat);
+                a.Value = (int)Math.Round(Measures.Of(game, level, a.Game, pg.Measure));
+                int min = string.IsNullOrEmpty(pg.MinSetting) ? int.MinValue : Def.Setting(check, pg.MinSetting, int.MinValue);
+                int max = string.IsNullOrEmpty(pg.MaxSetting) ? int.MaxValue : Def.Setting(check, pg.MaxSetting, int.MaxValue);
+                bool within = a.Value >= min && a.Value <= max;
+                a.Passed = a.Won && within;
+                string asked = min == int.MinValue ? "at most " + max : max == int.MaxValue ? "at least " + min : min + " to " + max;
+                if (a.Won)
+                    a.Reason = "The " + a.Name + " reached " + goal + " with " + Unit(pg.Unit, a.Value) +
+                               (within ? "." : " (asked " + asked + ").");
+                else
+                    a.Reason = "The " + a.Name + (a.Died ? " died." : " did not reach " + goal + ".");
+                if (r.Agents.Count == 0)
+                {
+                    r.Value = a.Value;
+                    r.Cells = new List<int>(a.Game.Path);
+                }
+                r.Agents.Add(a);
+                reasons.Add(a.Reason);
+                if (!a.Passed) r.Passed = false;
+                if (fast && !r.Passed) break;
+            }
+            r.Reason = string.Join(" ", reasons);
             return r;
         }
 
