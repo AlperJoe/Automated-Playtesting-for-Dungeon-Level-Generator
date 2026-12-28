@@ -199,6 +199,24 @@ failed. The level that is shown is checked in full, and
 `GenerationLoop.AddRolls` checks each agent rule on it again with 10 other
 damage rolls (`CheckResult.RollsHeld`), which takes about 0.1 s a rule.
 
+A rule can also name a list of players (`CheckKind.Players`). Each player
+(`PlayerGoal`) is a point on one or more scales, or a persona by id, with a
+named measure and the ids of the settings that hold its range; it must
+reach the exit with its measure inside the range. The players play in
+order, and in the generation loop a later player plays only when the ones
+before it passed. A point on two scales is a combined player
+(`Spectrum.Combine`): it starts from the regular player and takes the move
+of each scale, weight by weight, so (50, 50) is the regular player and a
+player at 50 on one scale is the other scale's player. MiniDungeons has two
+such rules:
+
+- `treasure_for_all`, "Treasure for cowards and killers": the
+  treasure-loving coward (fight 0, treasure 100) and the treasure-loving
+  killer (fight 100, treasure 100) both reach the exit with `taken:treasure`
+  at least 6.
+- `close_call`, "A close call for the killer": the killer reaches the exit
+  with `stat_left` from 1 to 5.
+
 `--calibrate` skips the rules that play agents. Their limits were measured
 with the same method (a value is offered when 50 tries find a level for at
 least 70% of the numbers) by a separate program, and the numbers are in the
@@ -215,6 +233,22 @@ four ways: without agents (where the monsters and the treasures lie), by
 the players at 25, 50 and 75 on each scale, on 10 other damage rolls, and by
 the other scale's testers. It writes one JSON line per level to the file, or
 to the screen. The methodology's stage 11 is made from its output.
+
+## Measuring the combined players, the new limits and many settings
+
+    LS_BRIDGE_DIR=build dotnet run --project csharp/Playtester.Tests -- --corners [levels] [first number]
+    LS_BRIDGE_DIR=build dotnet run --project csharp/Playtester.Tests -- --limits [check ids]
+    LS_BRIDGE_DIR=build dotnet run --project csharp/Playtester.Tests -- --settings [first row] [last row]
+
+`--corners` lets the coward, the killer, the hunter and the two combined
+players play the 300 development levels and prints what each one does, how
+spread their treasures and HP are, and how many levels the shared treasure
+rule would pass for each number of treasures. `--limits` measures the
+slider limits of the player-list rules like `--calibrate`. `--settings`
+searches 100 times from the new level numbers for each of 34 settings and
+prints one table row per setting (found, tries, ms per search); for the
+default of each agent rule it also checks the delivered levels on 10 other
+damage rolls. The rows can be split between two runs.
 
 ## Measuring the personas
 

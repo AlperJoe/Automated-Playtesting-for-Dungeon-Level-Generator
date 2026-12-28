@@ -435,6 +435,10 @@ namespace Playtester.Core.Games
             // 49), so a treasure count works here, unlike for the hunter. Both
             // reach the exit with at least 6 treasures in 169 of the 300
             // levels, so 6 is the default.
+            //
+            // The limits are measured like the others (70% of searches of 50
+            // tries, Playtester.Tests --limits): every value from 1 to 7 finds
+            // a level in all 100 searches, so the slider offers them all.
             var treasureForAll = new Check
             {
                 Id = "treasure_for_all",
@@ -464,6 +468,13 @@ namespace Playtester.Core.Games
             // HP left (Fernandes et al. 2021). Measured on 300 levels: the
             // killer reaches the exit with 1 to 5 HP in 87 of them, with 6 to
             // 10 in 116, and dies in 8.
+            //
+            // The limits are measured like the others (Playtester.Tests
+            // --limits): with one end moved at a time, every value finds a
+            // level in at least 82% of searches (1 to 1 is the hardest), so
+            // the slider offers every value. The killer's HP depends on the
+            // damage roll: a level kept with 1 to 5 holds on 3.3 of 10 other
+            // rolls on average (Playtester.Tests --settings).
             var closeCall = new Check
             {
                 Id = "close_call",

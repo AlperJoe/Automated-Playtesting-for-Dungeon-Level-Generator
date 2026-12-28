@@ -354,7 +354,18 @@ namespace Playtester.Editor
                 lines.AddToClassList("vg-rule-result__lines");
                 lines.Add(Theme.Text(p != null ? ShortName(p) : a.Name.ToUpperInvariant(), "vg-stencil", "vg-rule-result__name"));
                 string end = a.Won ? "Reached " + goal : a.Died ? "Died" : "Did not reach " + goal;
-                if (i == 0)
+                if (check.Kind == CheckKind.Players && i < check.Players.Count)
+                {
+                    // A rule with a list of players: each player has its own
+                    // measure and range (Methodology 3.5.5 and 3.5.6).
+                    PlayerGoal pg = check.Players[i];
+                    int lo = string.IsNullOrEmpty(pg.MinSetting) ? int.MinValue : Def.Setting(check, pg.MinSetting, int.MinValue);
+                    int hi = string.IsNullOrEmpty(pg.MaxSetting) ? int.MaxValue : Def.Setting(check, pg.MaxSetting, int.MaxValue);
+                    string range = lo == int.MinValue ? "at most " + hi : hi == int.MaxValue ? "at least " + lo : lo + " to " + hi;
+                    lines.Add(RuleLine(a.Won, end));
+                    if (a.Won) lines.Add(RuleLine(a.Value >= lo && a.Value <= hi, Checks.Unit(pg.Unit, a.Value) + " (" + range + ")"));
+                }
+                else if (i == 0)
                 {
                     string asked = max == int.MaxValue ? "at least " + min : min + " to " + max;
                     lines.Add(RuleLine(a.Value >= min && a.Value <= max, TopLine(check, a) + " (" + asked + ")"));
