@@ -1253,6 +1253,25 @@ namespace Playtester.Tests
                 return 0;
             }
 
+            // --corners [levels] [first number] measures the combined players
+            // instead of running the tests (CornerReport.cs).
+            int corners = Array.IndexOf(args, "--corners");
+            if (corners >= 0)
+            {
+                string[] rest = args.Skip(corners + 1).ToArray();
+                root = FindRoot(args.Take(corners).ToArray());
+                SetupBridgeSearch();
+                if (!GeneratorSource.BridgeAvailable(out string missing))
+                {
+                    Console.WriteLine(missing);
+                    return 1;
+                }
+                int count = rest.Length > 0 && int.TryParse(rest[0], out int c) ? c : 300;
+                ulong first = rest.Length > 1 && ulong.TryParse(rest[1], out ulong f) ? f : 1000;
+                CornerReport.Run(ScriptDir, count, first);
+                return 0;
+            }
+
             // --evaluate [searches] [file] evaluates the designer's agent rules
             // instead of running the tests (Evaluation.cs).
             int evaluate = Array.IndexOf(args, "--evaluate");
@@ -1335,6 +1354,7 @@ namespace Playtester.Tests
             TestPlayRun();
             TestPersonas();
             TestSpectrum();
+            TestCombinedPlayer();
             TestAgentChoices();
             TestAgentsDoNotSeeDamage();
             TestAgentsOnPaperLevels();

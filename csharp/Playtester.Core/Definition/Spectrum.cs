@@ -26,6 +26,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace Playtester.Core
 {
@@ -143,6 +144,73 @@ namespace Playtester.Core
 
         // Written as two shares so that t = 0 gives a and t = 1 gives b exactly.
         static double Blend(double a, double b, double t) => a * (1 - t) + b * t;
+
+        // A player who stands on several scales at once, one handle for each
+        // scale (Methodology 3.4). Each scale moves a player away from its
+        // middle (the player at 50, the regular player in MiniDungeons) in
+        // its own direction. The combined player takes every one of these
+        // moves at once: it starts from the first scale's player and adds,
+        // for each other scale, how far that scale's player stands from that
+        // scale's middle, weight by weight. So a player at 50 on every scale
+        // but one is exactly that scale's player, and 50 on every scale is
+        // the middle. In MiniDungeons the fight and the treasure scale move
+        // different weights, except the damage expected (Risk), which both
+        // move on the runner's side: there the two moves add up too (a
+        // killer who is also a runner expects 14 - 1 - 3 = 10).
+        // Null when a scale is missing or a reference persona is missing.
+        public static Persona Combine(GameDefinition game, IList<Spectrum> scales, IList<double> handles)
+        {
+            if (scales == null || handles == null || scales.Count == 0 || scales.Count != handles.Count) return null;
+            if (scales.Any(s => s == null)) return null;
+            // Start from a scale whose handle is not at the middle, so that a
+            // player who moved on one scale only is that scale's player to the
+            // last digit (the other moves are then exactly 0).
+            int start = 0;
+            while (start < scales.Count - 1 && handles[start] == 50) ++start;
+            Persona p = scales[start].AtHandle(game, handles[start]);
+            if (p == null) return null;
+            var ids = new List<string>();
+            var names = new List<string>();
+            for (int k = 0; k < scales.Count; ++k)
+            {
+                Persona at = scales[k].AtHandle(game, handles[k]), middle = scales[k].AtHandle(game, 50);
+                if (at == null || middle == null) return null;
+                ids.Add(at.Id);
+                names.Add(at.Name);
+                if (k == start) continue;
+                p.Step += at.Step - middle.Step;
+                p.Death += at.Death - middle.Death;
+                p.Win += at.Win - middle.Win;
+                p.HpLeft += at.HpLeft - middle.HpLeft;
+                p.NearThreat += at.NearThreat - middle.NearThreat;
+                p.Risk += at.Risk - middle.Risk;
+                var objects = new List<string>();
+                foreach (ObjectWeight w in at.Takes) if (!objects.Contains(w.Object)) objects.Add(w.Object);
+                foreach (ObjectWeight w in middle.Takes) if (!objects.Contains(w.Object)) objects.Add(w.Object);
+                foreach (string id in objects)
+                {
+                    double move = at.WeightOf(id) - middle.WeightOf(id);
+                    if (move == 0) continue;
+                    ObjectWeight own = p.Takes.Find(w => w.Object == id);
+                    if (own != null) own.Weight += move;
+                    else p.Takes.Add(new ObjectWeight(id, move));
+                }
+                p.Takes.RemoveAll(w => w.Weight == 0);
+            }
+            p.Id = string.Join("+", ids);
+            p.Name = string.Join(" + ", names);
+            p.Nickname = "";
+            p.Description = "A player on several scales at once: " + string.Join(", ", names) + ".";
+            p.Active = true;
+            return p;
+        }
+
+        // The same, with the scales named by id ("fight", "treasure").
+        public static Persona Combine(GameDefinition game, IList<string> scaleIds, IList<double> handles)
+        {
+            if (scaleIds == null) return null;
+            return Combine(game, scaleIds.Select(id => game.FindSpectrum(id)).ToList(), handles);
+        }
 
         public Spectrum Clone()
         {
