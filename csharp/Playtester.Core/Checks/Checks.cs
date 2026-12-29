@@ -195,6 +195,41 @@ namespace Playtester.Core
             return best < 0 ? new List<int>() : PathTo(parent, best);
         }
 
+        // The shortest way that passes the most of the object `obj` (its
+        // index), with their number. When the way above passes as many as any
+        // other, it is that way. An empty list when the goal cannot be reached.
+        public static List<int> ShortestWayWithMost(GameDefinition game, Level level, int obj, out int most)
+        {
+            int n = level.Ground.Length;
+            var order = new List<int>();
+            int[] dist = Bfs(game, level, StartCell(game, level), null, order);
+            // passed[c] is the most of the object on any shortest way to c.
+            // The tiles are visited by distance, so every shortest way into c
+            // is known before c is visited.
+            var passed = new int[n];
+            var parent = new int[n];
+            for (int i = 0; i < n; ++i) { passed[i] = -1; parent[i] = -1; }
+            foreach (int c in order)
+            {
+                passed[c] = Math.Max(0, passed[c]) + (level.Thing[c] == obj ? 1 : 0);
+                int x = c % level.Width, y = c / level.Width;
+                for (int d = 0; d < 4; ++d)
+                {
+                    int nx = x + Dx[d], ny = y + Dy[d];
+                    if (!level.Inside(nx, ny)) continue;
+                    int nb = level.Cell(nx, ny);
+                    if (dist[nb] != dist[c] + 1 || passed[c] <= passed[nb]) continue;
+                    passed[nb] = passed[c];
+                    parent[nb] = c;
+                }
+            }
+            int best = -1;
+            foreach (int t in WinCells(game, level))
+                if (dist[t] >= 0 && (best < 0 || dist[t] < dist[best] || (dist[t] == dist[best] && passed[t] > passed[best]))) best = t;
+            most = best < 0 ? -1 : passed[best];
+            return best < 0 ? new List<int>() : PathTo(parent, best);
+        }
+
         // The fewest Threat objects the hero must step on to reach any tile in
         // `targets`, with the path when `path` is given. Returns -1 when no
         // target can be reached.
@@ -265,7 +300,9 @@ namespace Playtester.Core
 
         // ── The checks ──────────────────────────────────────────────────────
 
-        static int[] Bfs(GameDefinition game, Level level, int from, int[] parent)
+        // The steps from `from` to every tile, -1 where the hero cannot get.
+        // `order` gets the tiles in the order they were visited.
+        static int[] Bfs(GameDefinition game, Level level, int from, int[] parent, List<int> order = null)
         {
             int n = level.Ground.Length;
             var dist = new int[n];
@@ -279,6 +316,7 @@ namespace Playtester.Core
             while (open.Count > 0)
             {
                 int c = open.Dequeue();
+                order?.Add(c);
                 int x = c % level.Width, y = c / level.Width;
                 for (int d = 0; d < 4; ++d)
                 {

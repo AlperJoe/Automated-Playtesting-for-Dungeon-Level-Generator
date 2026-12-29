@@ -119,10 +119,24 @@ namespace Playtester.Tests
             CheckEq(cautious.Values.Find(v => v.Measure.Id == "treasures_left").Value, 1.0, "so caution leaves one");
         }
 
+        // The most of the object on any shortest way, found by walking every
+        // shortest way there is.
+        static int MostByWalking(Level level, int[] toExit, int cell, int obj)
+        {
+            int here = level.Thing[cell] == obj ? 1 : 0;
+            if (toExit[cell] == 0) return here;
+            int best = -1, x = cell % level.Width, y = cell / level.Width;
+            foreach (var (nx, ny) in new[] { (x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1) })
+                if (level.Inside(nx, ny) && toExit[level.Cell(nx, ny)] == toExit[cell] - 1)
+                    best = Math.Max(best, MostByWalking(level, toExit, level.Cell(nx, ny), obj));
+            return best + here;
+        }
+
         static void TestMapFacts()
         {
             Console.WriteLine("map facts are read without agents and agree with the checks");
             GameDefinition game = MiniDungeons.Create();
+            int treasure = game.ObjectIndex("treasure");
             Level level = LevelFile.Parse(game, "Er.mX\n.###.\n.....\n").Level;
             CheckEq(MapFacts.Of(game, level, "shortest_way").Value, 4, "the shortest way is 4 steps");
             CheckEq(MapFacts.Of(game, level, "on_shortest_way:treasure").Value, 1, "one treasure lies on it");
@@ -133,6 +147,23 @@ namespace Playtester.Tests
                 CheckEq(MapFacts.Of(game, closed, f).Value, -1, f + ": -1 when the exit cannot be reached");
             Check(MapFacts.Of(game, level, "on_shortest_way:dragon") == null, "an unknown object has no fact");
 
+            // Two ways of 4 steps, and only one of them passes a treasure. The
+            // fact finds it on either side, also when the distance check's way
+            // is the other one.
+            int drawnWithout = 0;
+            foreach (string map in new[] { ".r.\nE#X\n...\n", "...\nE#X\n.r.\n" })
+            {
+                Level ring = LevelFile.Parse(game, map).Level;
+                MapFact most = MapFacts.Of(game, ring, "on_shortest_way:treasure");
+                CheckEq(most.Value, 1, "the most treasures any shortest way passes");
+                CheckEq(most.Cells.Count, 5, "its way is a shortest way");
+                CheckEq(most.Cells.Count(c => ring.Thing[c] == treasure), 1, "and passes that treasure");
+                if (Checks.ShortestWay(game, ring).All(c => ring.Thing[c] != treasure)) ++drawnWithout;
+            }
+            CheckEq(drawnWithout, 1, "on one of the two sides the distance check's way misses the treasure");
+            // A longer way with more treasures does not count.
+            CheckEq(MapFacts.Of(game, LevelFile.Parse(game, "E.X\nrrr\n").Level, "on_shortest_way:treasure").Value, 0, "only shortest ways count");
+
             Check distance = game.Goal.Checks.Find(c => c.Kind == CheckKind.Distance), threats = game.Goal.Checks.Find(c => c.Kind == CheckKind.ThreatsOnWay);
             for (int i = 0; i <= 10; ++i)
             {
@@ -141,6 +172,14 @@ namespace Playtester.Tests
                 CheckEq(way.Value, Checks.Measure(game, paper, distance).Value, "map" + i + ": the distance check's length");
                 CheckList(way.Cells, Checks.Measure(game, paper, distance).Cells, "map" + i + ": the distance check's way");
                 CheckEq(MapFacts.Of(game, paper, "threats_on_way").Value, Checks.Measure(game, paper, threats).Value, "map" + i + ": the monsters you must fight");
+
+                MapFact on = MapFacts.Of(game, paper, "on_shortest_way:treasure");
+                int[] toExit = Checks.Distances(game, paper, Checks.WinCells(game, paper)[0]);
+                CheckEq(on.Value, MostByWalking(paper, toExit, Checks.StartCell(game, paper), treasure), "map" + i + ": the most over every shortest way");
+                CheckEq(on.Cells.Count(c => paper.Thing[c] == treasure), on.Value, "map" + i + ": its way passes that many");
+                CheckEq(on.Cells.Count, way.Cells.Count, "map" + i + ": and is as short");
+                if (way.Cells.Count(c => paper.Thing[c] == treasure) == on.Value)
+                    CheckList(on.Cells, way.Cells, "map" + i + ": the distance check's way when it passes as many");
             }
         }
 
@@ -190,7 +229,9 @@ namespace Playtester.Tests
             Check(MiniDungeons.Create().Clone().Square.Measures.Count == q.Measures.Count, "a copy keeps the square");
             GameDefinition copy = game.Clone();
             copy.Square.Measures[0].Sides[0] = ScaleSide.Below;
+            copy.Square.Facts[1].Range[1].Value = 5;
             CheckEq(q.Measures[0].Sides[0], ScaleSide.Above, "copies are independent");
+            CheckEq(q.Facts[1].Range[1].Value, 1, "with their ranges");
 
             GameDefinition broken = MiniDungeons.Create();
             broken.Square.Measures[0].Measure = "luck";
@@ -198,7 +239,8 @@ namespace Playtester.Tests
             broken.Square.Measures[2].Scale = "speed";
             broken.Square.Measures[6].Scale = "fight";      // it is picked at fight 50, where there is no such wish
             broken.Square.Facts[0].Fact = "beauty";
-            CheckEq(Def.Validate(broken).Count, 5, "the validator finds the five problems of the square");
+            broken.Square.Facts[1].Sides.Clear();           // a range that no side uses
+            CheckEq(Def.Validate(broken).Count, 6, "the validator finds the six problems of the square");
         }
 
         // Every price of a point, worked out here by hand from the games of the
@@ -257,6 +299,32 @@ namespace Playtester.Tests
                     }
             }
             Check(twoZeros, "a point with two wishes can have two different counterparts");
+        }
+
+        static void TestFactRange()
+        {
+            Console.WriteLine("the treasures on the shortest way have a range on the runner's side");
+            GameDefinition game = MiniDungeons.Create();
+            PointFact fact = game.Square.Facts.Find(f => f.Fact == "on_shortest_way:treasure");
+            Check(fact.InRange(0) && fact.InRange(1) && !fact.InRange(2), "at most 1 by default");
+            Check(!fact.InRange(-1), "a level without a way lies in no range");
+            Check(game.Square.Facts.Find(f => f.Fact == "shortest_way").InRange(99), "a fact without a range allows everything");
+
+            Level one = LevelFile.Parse(game, "Er.X\n").Level, two = LevelFile.Parse(game, "ErrX\n").Level;
+            foreach (double fight in new[] { 0.0, 50, 100 })
+            {
+                Check(PointPlay.Play(game, one, 1, new[] { fight, 0.0 }).FactsInRange, "(" + fight + ", 0): one treasure is in the range");
+                Check(!PointPlay.Play(game, two, 1, new[] { fight, 0.0 }).FactsInRange, "(" + fight + ", 0): two are not");
+                foreach (double treasure in new[] { 50.0, 100 })
+                    Check(PointPlay.Play(game, two, 1, new[] { fight, treasure }).FactsInRange, "(" + fight + ", " + treasure + "): the range is not asked there");
+            }
+
+            // It is a designer value, so it is kept like the others.
+            fact.Range.Find(p => p.Id == "max").Value = 2;
+            Check(PointPlay.Play(game, two, 1, new[] { 50.0, 0.0 }).FactsInRange, "a range of at most 2 lets it in");
+            GameDefinition fresh = MiniDungeons.Create();
+            DesignerValues.Apply(fresh, DesignerValues.Capture(game));
+            CheckEq(fresh.Square.Facts.Find(f => f.Fact == fact.Fact).Range.Find(p => p.Id == "max").Value, 2, "the designer's range comes back");
         }
     }
 }

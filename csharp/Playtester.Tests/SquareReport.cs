@@ -8,7 +8,8 @@
 // quartiles and in how many levels the point's player differs from its
 // counterpart: the same point with the handle at 50 on the scale whose wish
 // the measure prices, on the same levels with the same damage. The map facts
-// come first, on their own, because no agent plays for them.
+// come first, on their own, because no agent plays for them, with how many
+// levels lie in a fact's default range.
 //
 // The screen shows each point with the measures its sides pick. The file gets
 // every measure at every point as comma-separated values, with a column that
@@ -102,13 +103,15 @@ namespace Playtester.Tests
             Console.WriteLine();
             Console.WriteLine("Map facts (read from the map, no agent plays):");
             Console.WriteLine();
-            Console.WriteLine("| fact | average | quarter | middle | three quarters |");
-            Console.WriteLine("|---|---|---|---|---|");
+            Console.WriteLine("| fact | average | quarter | middle | three quarters | levels in the default range |");
+            Console.WriteLine("|---|---|---|---|---|---|");
             for (int k = 0; k < game.Square.Facts.Count; ++k)
             {
                 PointFact fact = game.Square.Facts[k];
                 Row r = Summary(facts.Select(f => (double)f[k].Value).ToArray(), null);
-                Console.WriteLine("| " + fact.Label + " | " + F(r.Average) + " | " + F(r.Quarter) + " | " + F(r.Middle) + " | " + F(r.ThreeQuarters) + " |");
+                string range = fact.Range.Count == 0 ? "no range"
+                    : facts.Count(f => fact.InRange(f[k].Value)) + " of " + n + " (" + string.Join(", ", fact.Range.Select(p => p.Label.ToLowerInvariant() + " " + p.Value)) + ")";
+                Console.WriteLine("| " + fact.Label + " | " + F(r.Average) + " | " + F(r.Quarter) + " | " + F(r.Middle) + " | " + F(r.ThreeQuarters) + " | " + range + " |");
             }
 
             Console.WriteLine();

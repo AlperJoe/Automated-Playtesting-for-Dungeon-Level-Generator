@@ -15,6 +15,7 @@ namespace Playtester.Core
     // One value. Path says where it lives:
     //   "object/<object id>/<param id>"  a property or placement value
     //   "check/<check id>/<param id>"    a check setting
+    //   "square/<fact>/<param id>"       the range of a map fact of the square
     //   "generator/<param id>"           the generation loop's try limit
     [Serializable]
     public class ValueEntry
@@ -81,6 +82,7 @@ namespace Playtester.Core
         // Where a value lives, as a path (see ValueEntry).
         public static string ObjectPath(ObjectDef o, Param p) => "object/" + o.Id + "/" + p.Id;
         public static string CheckPath(Check c, Param p) => "check/" + c.Id + "/" + p.Id;
+        public static string SquarePath(PointFact f, Param p) => "square/" + f.Fact + "/" + p.Id;
         public static string GeneratorPath(Param p) => "generator/" + p.Id;
 
         // Every value the designer can change, by its path. The window uses it
@@ -118,6 +120,10 @@ namespace Playtester.Core
             foreach (Check c in game.Goal.Checks)
                 foreach (Param p in c.Settings)
                     if (p.Editable) yield return (CheckPath(c, p), p);
+            if (game.Square != null)
+                foreach (PointFact f in game.Square.Facts)
+                    foreach (Param p in f.Range)
+                        if (p.Editable) yield return (SquarePath(f, p), p);
             Param tries = game.Generator.TryLimit;
             if (tries != null && tries.Editable) yield return (GeneratorPath(tries), tries);
         }

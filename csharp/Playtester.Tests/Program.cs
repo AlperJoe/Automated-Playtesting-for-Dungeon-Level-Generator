@@ -1423,6 +1423,7 @@ namespace Playtester.Tests
             TestMapFacts();
             TestSquare();
             TestCounterparts();
+            TestFactRange();
 
             if (failures == 0)
             {

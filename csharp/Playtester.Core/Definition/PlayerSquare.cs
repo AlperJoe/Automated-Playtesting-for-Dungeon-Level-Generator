@@ -62,11 +62,24 @@ namespace Playtester.Core
         public string Fact = "";                        // a map fact's name (MapFacts)
         public string Label = "", Unit = "";
         public List<ScaleSide> Sides = new List<ScaleSide>();     // empty: information only
+        // The range the designer asks for on those sides: "min" and "max",
+        // like a check's limits. Empty when the fact has no range.
+        public List<Param> Range = new List<Param>();
+
+        // True when `value` lies in the range, or when there is no range. A
+        // level whose goal cannot be reached (-1) lies in no range.
+        public bool InRange(int value)
+        {
+            if (Range.Count == 0) return true;
+            Param min = Range.Find(p => p.Id == "min"), max = Range.Find(p => p.Id == "max");
+            return value >= (min == null ? 0 : min.Value) && value <= (max == null ? int.MaxValue : max.Value);
+        }
 
         public PointFact Clone()
         {
             var f = (PointFact)MemberwiseClone();
             f.Sides = new List<ScaleSide>(Sides);
+            f.Range = Def.CloneParams(Range);
             return f;
         }
     }

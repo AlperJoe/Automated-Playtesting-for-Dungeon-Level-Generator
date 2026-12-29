@@ -258,15 +258,20 @@ steps to it.
 Map facts (`Checks/MapFacts.cs`) are read from the map without agents:
 `shortest_way`, `on_shortest_way:<object>` and `threats_on_way` (monsters you
 must fight). `PointResult.Facts` keeps them apart from the agents' values.
-When several ways are equally short, they use the one the distance check
-measures.
+When several ways are equally short, `on_shortest_way` gives the most that any
+of them passes. On the runner's side the treasures on the shortest way have a
+range, at most 1 by default (`PointFact.Range`), so then no shortest way
+passes more. `PointResult.FactsInRange` says whether a level lies in it. The
+range is a designer value like a check's limits, but no screen shows it yet
+and the generation loop does not use it.
 
     LS_BRIDGE_DIR=build dotnet run --project csharp/Playtester.Tests -- --square [levels] [first number] [file]
 
 lets the player at every point of the square, in steps of 10, play the 300
 development levels and prints each measure's average, its quartiles and in
 how many levels it differs from the counterpart, with the map facts in a
-table of their own. The file gets every measure at every point as
+table of their own. That table also counts the levels in
+a fact's default range. The file gets every measure at every point as
 comma-separated values, with the counterpart and a column that says whether
 the point picks it. It takes a few minutes.
 

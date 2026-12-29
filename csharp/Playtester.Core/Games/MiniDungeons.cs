@@ -671,7 +671,9 @@ namespace Playtester.Core.Games
             //     it leaves. The HP it keeps is what its caution buys.
             //   - A treasure lover pays with a detour and with HP.
             //   - A player in a hurry has almost no price on these levels, so
-            //     its side uses two map facts instead.
+            //     its side uses two map facts instead. The treasures on the
+            //     shortest way have a range, because treasure is a choice only
+            //     when it does not lie on the way.
             g.Square = new PlayerSquare
             {
                 Scales = { "fight", "treasure" },
@@ -697,7 +699,12 @@ namespace Playtester.Core.Games
                     new PointFact { Fact = "shortest_way", Label = "Length of the shortest way", Unit = "step|steps",
                                     Sides = { ScaleSide.Any, ScaleSide.Below } },
                     new PointFact { Fact = "on_shortest_way:treasure", Label = "Treasures on the shortest way", Unit = "treasure|treasures",
-                                    Sides = { ScaleSide.Any, ScaleSide.Below } },
+                                    Sides = { ScaleSide.Any, ScaleSide.Below },
+                                    Range =
+                                    {
+                                        Number("min", "At least", 0, 0, 7, "Lowest number of treasures allowed on the shortest way."),
+                                        Number("max", "At most", 1, 0, 7, "Highest number of treasures allowed on the shortest way. Every shortest way has to stay under it."),
+                                    } },
                     new PointFact { Fact = "threats_on_way", Label = "Monsters you must fight", Unit = "monster|monsters" },
                 },
             };

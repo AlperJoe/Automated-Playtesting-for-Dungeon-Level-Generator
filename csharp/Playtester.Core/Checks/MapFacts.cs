@@ -3,13 +3,15 @@
 // as information beside the agents' results and never as an agent's result.
 //
 //   "shortest_way"          the steps of the shortest way to the goal
-//   "on_shortest_way:<id>"  how many of the object <id> lie on that way
+//   "on_shortest_way:<id>"  the most of the object <id> that any shortest way
+//                           to the goal passes
 //   "threats_on_way"        the fewest threats the hero must take on any way
 //                           to the goal (monsters you must fight)
 //
-// A level can have several ways of the same, shortest length. The facts use
-// the one that the distance check measures and the tool draws
-// (Checks.ShortestWay).
+// A level can have several ways of the same, shortest length, and they can
+// pass different things. A player who only wants the shortest way may walk
+// any of them, so "on_shortest_way" looks at all of them and gives the most.
+// "At most 1" then holds on every shortest way.
 
 using System;
 using System.Collections.Generic;
@@ -48,17 +50,13 @@ namespace Playtester.Core
                 f.Value = Checks.ThreatsOnWay(game, level, Checks.StartCell(game, level), Checks.WinCells(game, level), f.Cells);
                 return f;
             }
-            f.Cells = Checks.ShortestWay(game, level);
-            if (f.Cells.Count == 0) return f;
             if (name == ShortestWay)
             {
-                f.Value = f.Cells.Count - 1;
+                f.Cells = Checks.ShortestWay(game, level);
+                f.Value = f.Cells.Count - 1;   // -1 without a way
                 return f;
             }
-            int o = game.ObjectIndex(name.Substring(OnShortestWay.Length));
-            f.Value = 0;
-            foreach (int c in f.Cells)
-                if (level.Thing[c] == o) ++f.Value;
+            f.Cells = Checks.ShortestWayWithMost(game, level, game.ObjectIndex(name.Substring(OnShortestWay.Length)), out f.Value);
             return f;
         }
     }

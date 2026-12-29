@@ -291,6 +291,7 @@ namespace Playtester.Core
                 {
                     if (!MapFacts.Known(game, f.Fact)) Problem("the square names unknown map fact '" + f.Fact + "'");
                     if (f.Sides.Count != 0 && f.Sides.Count != q.Scales.Count) Problem("the square's fact '" + f.Fact + "' needs one side per scale, or none");
+                    if (f.Range.Count > 0 && f.Sides.Count == 0) Problem("the square's fact '" + f.Fact + "' has a range, but no side uses it");
                 }
             }
 

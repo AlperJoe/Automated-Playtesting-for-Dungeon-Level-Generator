@@ -30,6 +30,7 @@ namespace Playtester.Core
         public List<PointValue> Values = new List<PointValue>();       // the measures the point's sides pick
         public List<MapFact> Facts = new List<MapFact>();              // every fact of the level, as information
         public List<string> FactsInPlace = new List<string>();         // the names of the facts the point uses in place of an agent's result
+        public bool FactsInRange = true;                               // each of those facts lies in its range
     }
 
     public static class PointPlay
@@ -63,7 +64,12 @@ namespace Playtester.Core
                 }
                 r.Values.Add(Read(game, level, m, r.Game, counterpart));
             }
-            foreach (PointFact f in game.Square.FactsAt(handles)) r.FactsInPlace.Add(f.Fact);
+            foreach (PointFact f in game.Square.FactsAt(handles))
+            {
+                r.FactsInPlace.Add(f.Fact);
+                MapFact fact = r.Facts.Find(x => x.Name == f.Fact);
+                r.FactsInRange &= fact != null && f.InRange(fact.Value);
+            }
             return r;
         }
 
