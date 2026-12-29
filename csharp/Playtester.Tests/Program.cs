@@ -1272,6 +1272,25 @@ namespace Playtester.Tests
                 return 0;
             }
 
+            // --square [levels] [first number] [file] measures the points of the
+            // square instead of running the tests (SquareReport.cs).
+            int square = Array.IndexOf(args, "--square");
+            if (square >= 0)
+            {
+                string[] rest = args.Skip(square + 1).ToArray();
+                root = FindRoot(args.Take(square).ToArray());
+                SetupBridgeSearch();
+                if (!GeneratorSource.BridgeAvailable(out string missing))
+                {
+                    Console.WriteLine(missing);
+                    return 1;
+                }
+                int count = rest.Length > 0 && int.TryParse(rest[0], out int c) ? c : 300;
+                ulong first = rest.Length > 1 && ulong.TryParse(rest[1], out ulong f) ? f : 1000;
+                SquareReport.Run(ScriptDir, count, first, rest.Length > 2 ? rest[2] : "");
+                return 0;
+            }
+
             // --limits [check ids] measures the slider limits of the player-list
             // rules instead of running the tests (LimitsReport.cs).
             int limits = Array.IndexOf(args, "--limits");

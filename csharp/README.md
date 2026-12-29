@@ -181,9 +181,9 @@ number. The rule names its measures in the definition (`TopMeasure` and
 `TopUnit` for the high end, `BottomMeasure`, `BottomUnit` and
 `BottomAtMost` for the low end), and `Agents/Measures.cs` reads them from a
 game: `steps`, `extra_steps` (steps beyond the shortest way to the exit),
-`extra_threats` (fights beyond the fewest needed), `stat_left` (the main
-stat at the end, 0 when lost) and `taken:<object>`. MiniDungeons has two
-such rules:
+`extra_threats` (fights beyond the fewest needed), `threats_left` (monsters
+left alive), `stat_left` (the main stat at the end, 0 when lost) and
+`taken:<object>`. MiniDungeons has two such rules:
 
 - `fights`, "Monsters for a monster killer": the killer's `extra_threats`
   from 3 to 5 and the exit reached, and the coward's `stat_left` at least 30
@@ -221,6 +221,46 @@ such rules:
 with the same method (a value is offered when 50 tries find a level for at
 least 70% of the numbers) by a separate program, and the numbers are in the
 comments of the two rules in `Games/MiniDungeons.cs`.
+
+## The square
+
+A point on both scales is a player (`Spectrum.Combine`). What it is measured
+by is the price of its wish on a level: what it has to leave, risk or lose.
+`GameDefinition.Square` (`Definition/PlayerSquare.cs`) names the two scales,
+the neutral player (the regular player, the zero point of every price), the
+measures, and the side of each scale that picks each measure. `PointPlay.Play`
+plays a point on a level beside the regular player with the same damage and
+returns the values of its measures. Some measures need a second game
+(`Agents/Measures.cs`):
+
+- against the regular player (`Measures.Against`): `steps_added`, `stat_kept`
+  (HP kept) and `stat_given_up` (HP given up, the same number with the other
+  sign);
+- between two players (`Measures.Between`): `left:<object>`, the things the
+  other player takes and this one leaves, compared thing by thing.
+
+| Where the point stands | Measures |
+|---|---|
+| fight above 50 | HP at the exit (not with treasure above 50), monsters left alive |
+| fight below 50 | steps added, HP kept |
+| treasure above 50 | HP given up |
+| fight below 50 and treasure above 50 | also the treasures the treasure-loving killer (100, 100) takes and the point's player leaves |
+| treasure below 50 | map facts in place of an agent's result: length of the shortest way, treasures on it |
+
+Map facts (`Checks/MapFacts.cs`) are read from the map without agents:
+`shortest_way`, `on_shortest_way:<object>` and `threats_on_way` (monsters you
+must fight). `PointResult.Facts` keeps them apart from the agents' values.
+When several ways are equally short, they use the one the distance check
+measures.
+
+    LS_BRIDGE_DIR=build dotnet run --project csharp/Playtester.Tests -- --square [levels] [first number] [file]
+
+lets the player at every point of the square, in steps of 10, play the 300
+development levels and prints each measure's average, its quartiles and in
+how many levels it differs from the regular player, with the map facts in a
+table of their own. The file gets every measure at every point as
+comma-separated values, with a column that says whether the point picks it.
+It takes a few minutes.
 
 ## Evaluating the rules
 
