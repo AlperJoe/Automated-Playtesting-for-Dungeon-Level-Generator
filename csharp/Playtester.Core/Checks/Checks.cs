@@ -182,6 +182,19 @@ namespace Playtester.Core
             return cells;
         }
 
+        // The shortest way from the hero's start to the goal, both tiles
+        // included, or an empty list when the goal cannot be reached. When
+        // several ways are equally short, it is always the same one.
+        public static List<int> ShortestWay(GameDefinition game, Level level)
+        {
+            var parent = new int[level.Ground.Length];
+            int[] dist = Bfs(game, level, StartCell(game, level), parent);
+            int best = -1;
+            foreach (int t in WinCells(game, level))
+                if (dist[t] >= 0 && (best < 0 || dist[t] < dist[best])) best = t;
+            return best < 0 ? new List<int>() : PathTo(parent, best);
+        }
+
         // The fewest Threat objects the hero must step on to reach any tile in
         // `targets`, with the path when `path` is given. Returns -1 when no
         // target can be reached.
@@ -321,20 +334,15 @@ namespace Playtester.Core
             var r = new CheckResult { Id = check.Id, Label = check.Label, Ran = true };
             int min = Def.Setting(check, "min", 0);
             int max = Def.Setting(check, "max", int.MaxValue);
-            int start = StartCell(game, level);
-            var parent = new int[level.Ground.Length];
-            int[] dist = Bfs(game, level, start, parent);
-            int best = -1;
-            foreach (int t in WinCells(game, level))
-                if (dist[t] >= 0 && (best < 0 || dist[t] < dist[best])) best = t;
-            if (best < 0)
+            List<int> way = ShortestWay(game, level);
+            if (way.Count == 0)
             {
                 r.Passed = false;
                 r.Reason = "The goal cannot be reached.";
                 return r;
             }
-            r.Value = dist[best];
-            r.Cells = PathTo(parent, best);
+            r.Value = way.Count - 1;
+            r.Cells = way;
             r.Passed = r.Value >= min && r.Value <= max;
             r.Reason = "Shortest path: " + Plural(r.Value, "step", "steps") +
                        (max == int.MaxValue ? " (needs at least " + min + ")." : " (allowed " + min + " to " + max + ").");
