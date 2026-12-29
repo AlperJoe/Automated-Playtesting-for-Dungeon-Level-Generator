@@ -5,9 +5,10 @@
 // numbers first, first + 97, ...) and lets the player at every point of the
 // square, in steps of 10 on both scales, play each level once with the damage
 // rolled like the real game. For every measure it prints the average, the
-// quartiles and in how many levels the point's player differs from the
-// regular player, who plays the same levels with the same damage. The map
-// facts come first, on their own, because no agent plays for them.
+// quartiles and in how many levels the point's player differs from its
+// counterpart: the same point with the handle at 50 on the scale whose wish
+// the measure prices, on the same levels with the same damage. The map facts
+// come first, on their own, because no agent plays for them.
 //
 // The screen shows each point with the measures its sides pick. The file gets
 // every measure at every point as comma-separated values, with a column that
@@ -17,8 +18,10 @@
 //   - Every level counts, a lost game too: it leaves 0 HP and ends early.
 //   - The quartiles are the values a quarter, half and three quarters of the
 //     way along the sorted levels.
-//   - "Differs" compares with the regular player measured in the same way. For
-//     treasures only a fighter gets, that is what the regular player leaves.
+//   - "Differs" compares with the counterpart measured in the same way. For
+//     a price the counterpart's number is 0. HP at the exit and the monsters
+//     left alive are the point's own numbers, so there it is the
+//     counterpart's own number.
 
 using System;
 using System.Collections.Generic;
@@ -68,6 +71,14 @@ namespace Playtester.Tests
                 for (int t = 0; t <= 100; t += Step) points.Add(new double[] { f, t });
             List<PointMeasure> measures = game.Square.Measures;
 
+            // counterparts[point][measure]: where its counterpart stands in
+            // `points`. The steps pass through 50, so it is always there.
+            int[][] counterparts = points.Select(at => measures.Select(m =>
+            {
+                List<double> c = game.Square.Counterpart(at, m.Scale);
+                return points.FindIndex(p => p.SequenceEqual(c));
+            }).ToArray()).ToArray();
+
             // values[point][measure][level]
             var values = points.Select(_ => measures.Select(m => new PointValue[n]).ToArray()).ToArray();
             var died = points.Select(_ => new bool[n]).ToArray();
@@ -77,19 +88,17 @@ namespace Playtester.Tests
                 GameDefinition g = game.Clone();   // each thread reads its own copy
                 var (level, seed) = levels[i];
                 facts[i] = PointPlay.Facts(g, level);
-                Playtrace neutral = Agents.Play(g, level, seed, g.FindPersona(g.Square.Neutral));
-                Playtrace[] others = measures.Select(m => m.Other.Count > 0 ? Agents.Play(g, level, seed, PointPlay.Player(g, m.Other)) : null).ToArray();
+                Playtrace[] games = points.Select(at => Agents.Play(g, level, seed, PointPlay.Player(g, at))).ToArray();
                 for (int p = 0; p < points.Count; ++p)
                 {
-                    Playtrace t = Agents.Play(g, level, seed, PointPlay.Player(g, points[p]));
-                    died[p][i] = t.Result == PlayResult.Lost;
+                    died[p][i] = games[p].Result == PlayResult.Lost;
                     for (int m = 0; m < measures.Count; ++m)
-                        values[p][m][i] = PointPlay.Read(g, level, measures[m], t, neutral, others[m]);
+                        values[p][m][i] = PointPlay.Read(g, level, measures[m], games[p], games[counterparts[p][m]]);
                 }
             });
 
             Console.WriteLine(n + " generated levels, numbers " + first + " + i * 97. The player at each point plays each level once, " +
-                              "beside the regular player with the same damage.");
+                              "with the same damage for all of them.");
             Console.WriteLine();
             Console.WriteLine("Map facts (read from the map, no agent plays):");
             Console.WriteLine();
@@ -97,16 +106,19 @@ namespace Playtester.Tests
             Console.WriteLine("|---|---|---|---|---|");
             for (int k = 0; k < game.Square.Facts.Count; ++k)
             {
+                PointFact fact = game.Square.Facts[k];
                 Row r = Summary(facts.Select(f => (double)f[k].Value).ToArray(), null);
-                Console.WriteLine("| " + game.Square.Facts[k].Label + " | " + F(r.Average) + " | " + F(r.Quarter) + " | " + F(r.Middle) + " | " + F(r.ThreeQuarters) + " |");
+                Console.WriteLine("| " + fact.Label + " | " + F(r.Average) + " | " + F(r.Quarter) + " | " + F(r.Middle) + " | " + F(r.ThreeQuarters) + " |");
             }
 
             Console.WriteLine();
-            Console.WriteLine("Agent results (the measures each point picks):");
+            Console.WriteLine("Agent results (the measures each point picks). The counterpart is the same point with the handle at 50 on the scale " +
+                              "whose wish the measure prices; (50, 50) is the regular player. HP at the exit and Monsters left alive are the point's " +
+                              "own numbers, and the other measures are differences from the counterpart.");
             Console.WriteLine();
-            Console.WriteLine("| fight | treasure | deaths | measure | average | quarter | middle | three quarters | differs from the regular player |");
-            Console.WriteLine("|---|---|---|---|---|---|---|---|---|");
-            var csv = new StringBuilder("fight,treasure,deaths,measure,picked,average,quarter,middle,three_quarters,differs,levels\n");
+            Console.WriteLine("| fight | treasure | deaths | measure | counterpart | average | quarter | middle | three quarters | differs from the counterpart |");
+            Console.WriteLine("|---|---|---|---|---|---|---|---|---|---|");
+            var csv = new StringBuilder("fight,treasure,deaths,measure,picked,counterpart_fight,counterpart_treasure,average,quarter,middle,three_quarters,differs,levels\n");
             for (int p = 0; p < points.Count; ++p)
             {
                 List<PointMeasure> picked = game.Square.MeasuresAt(points[p]);
@@ -116,16 +128,17 @@ namespace Playtester.Tests
                 {
                     Row r = Summary(values[p][m].Select(v => v.Value).ToArray(), values[p][m]);
                     bool on = picked.Contains(measures[m]);
+                    double[] c = points[counterparts[p][m]];
                     if (on)
-                        Console.WriteLine(at + measures[m].Label + " | " + F(r.Average) + " | " + F(r.Quarter) + " | " + F(r.Middle) + " | " +
+                        Console.WriteLine(at + measures[m].Label + " | (" + F(c[0]) + ", " + F(c[1]) + ") | " + F(r.Average) + " | " + F(r.Quarter) + " | " + F(r.Middle) + " | " +
                                           F(r.ThreeQuarters) + " | " + r.Differs + " of " + n + " |");
-                    csv.Append(string.Join(",", F(points[p][0]), F(points[p][1]), died[p].Count(d => d), measures[m].Id, on ? 1 : 0, F(r.Average),
+                    csv.Append(string.Join(",", F(points[p][0]), F(points[p][1]), died[p].Count(d => d), measures[m].Id, on ? 1 : 0, F(c[0]), F(c[1]), F(r.Average),
                                            F(r.Quarter), F(r.Middle), F(r.ThreeQuarters), r.Differs, n)).Append('\n');
                 }
                 if (inPlace.Count > 0)
-                    Console.WriteLine(at + "map facts: " + string.Join(", ", inPlace.Select(f => f.Label.ToLowerInvariant())) + " | | | | | |");
+                    Console.WriteLine(at + "map facts: " + string.Join(", ", inPlace.Select(f => f.Label.ToLowerInvariant())) + " | | | | | | |");
                 else if (picked.Count == 0)
-                    Console.WriteLine(at + "none, the regular player | | | | | |");
+                    Console.WriteLine(at + "none, the regular player | | | | | | |");
             }
             if (string.IsNullOrEmpty(file)) return;
             File.WriteAllText(file, csv.ToString());

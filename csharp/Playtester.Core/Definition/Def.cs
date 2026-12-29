@@ -275,17 +275,17 @@ namespace Playtester.Core
                 if (q.Scales.Count == 0) Problem("the square needs at least one scale");
                 foreach (string s in q.Scales)
                     if (game.FindSpectrum(s) == null) Problem("the square names unknown scale '" + s + "'");
-                if (game.FindPersona(q.Neutral) == null) Problem("the square names unknown neutral persona '" + q.Neutral + "'");
                 var measureIds = new HashSet<string>();
                 foreach (PointMeasure m in q.Measures)
                 {
                     if (string.IsNullOrEmpty(m.Id) || !measureIds.Add(m.Id)) Problem("the square's measure id '" + m.Id + "' is empty or used twice");
-                    bool between = Measures.IsBetween(game, m.Measure);
-                    if (!between && !Measures.Known(game, m.Measure) && !Measures.IsCompared(m.Measure))
+                    if (!Measures.Known(game, m.Measure) && !Measures.IsCompared(game, m.Measure))
                         Problem("the square's measure '" + m.Id + "' needs a known measure, not '" + m.Measure + "'");
+                    int priced = q.Scales.IndexOf(m.Scale);
+                    if (priced < 0) Problem("the square's measure '" + m.Id + "' prices a wish on unknown scale '" + m.Scale + "'");
                     if (m.Sides.Count != q.Scales.Count) Problem("the square's measure '" + m.Id + "' needs one side per scale");
-                    if (m.Other.Count != (between ? q.Scales.Count : 0))
-                        Problem("the square's measure '" + m.Id + "' " + (between ? "needs one handle per scale for the other player" : "has no other player"));
+                    else if (priced >= 0 && (m.Sides[priced] & ScaleSide.Middle) != 0)
+                        Problem("the square's measure '" + m.Id + "' prices a wish at the middle of '" + m.Scale + "', where there is none");
                 }
                 foreach (PointFact f in q.Facts)
                 {

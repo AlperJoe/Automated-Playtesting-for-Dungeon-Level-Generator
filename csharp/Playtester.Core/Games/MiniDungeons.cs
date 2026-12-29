@@ -658,39 +658,39 @@ namespace Playtester.Core.Games
             // ── The square ──────────────────────────────────────────────────
             // The designer chooses a point on the fight scale and the treasure
             // scale. The point is a player, and it is measured by the price of
-            // its wish on the level: what it has to leave, risk or lose (the
-            // decisions of 29 December). The regular player is the zero point
-            // of every price. How much a level contains is a map fact.
-            //   - A fighter pays with HP, and has to give up fights. With a
-            //     wish for treasure too, HP at the exit would mix the two
-            //     prices, so there the fighter is measured by the monsters it
-            //     leaves alive only.
-            //   - A cautious player pays with a detour. The HP it keeps is what
-            //     its caution buys.
-            //   - A treasure lover pays with HP.
-            //   - A cautious treasure lover also leaves the treasures that only
-            //     a fighter gets: those the treasure-loving killer takes and it
-            //     does not.
+            // its wishes on the level: what it has to leave, risk or lose (the
+            // decisions of 29 December). Each measure names the scale whose
+            // wish it prices. A price is read against the same point with that
+            // handle at 50, so only that wish differs between the two players,
+            // and a point with two wishes has two counterparts. How much a
+            // level contains is a map fact.
+            //   - A fighter pays with HP, and has to give up fights. Both are
+            //     read from its own game: the HP it has at the exit and the
+            //     monsters it leaves alive.
+            //   - A cautious player pays with a detour and with the treasures
+            //     it leaves. The HP it keeps is what its caution buys.
+            //   - A treasure lover pays with a detour and with HP.
             //   - A player in a hurry has almost no price on these levels, so
             //     its side uses two map facts instead.
             g.Square = new PlayerSquare
             {
                 Scales = { "fight", "treasure" },
-                Neutral = "regular",
                 Measures =
                 {
-                    new PointMeasure { Id = "hp_at_exit", Label = "HP at the exit", Unit = "HP|HP", Measure = "stat_left",
-                                       Sides = { ScaleSide.Above, ScaleSide.Below | ScaleSide.Middle } },
-                    new PointMeasure { Id = "monsters_left", Label = "Monsters left alive", Unit = "monster|monsters", Measure = "threats_left",
+                    new PointMeasure { Id = "hp_at_exit", Label = "HP at the exit", Unit = "HP|HP", Scale = "fight", Measure = "stat_left",
                                        Sides = { ScaleSide.Above, ScaleSide.Any } },
-                    new PointMeasure { Id = "steps_added", Label = "Steps added", Unit = "step|steps", Measure = "steps_added",
+                    new PointMeasure { Id = "monsters_left", Label = "Monsters left alive", Unit = "monster|monsters", Scale = "fight", Measure = "threats_left",
+                                       Sides = { ScaleSide.Above, ScaleSide.Any } },
+                    new PointMeasure { Id = "caution_steps", Label = "Steps added by caution", Unit = "step|steps", Scale = "fight", Measure = "steps_added",
                                        Sides = { ScaleSide.Below, ScaleSide.Any } },
-                    new PointMeasure { Id = "hp_kept", Label = "HP kept", Unit = "HP|HP", Measure = "stat_kept",
+                    new PointMeasure { Id = "treasures_left", Label = "Treasures left", Unit = "treasure|treasures", Scale = "fight", Measure = "left:treasure",
                                        Sides = { ScaleSide.Below, ScaleSide.Any } },
-                    new PointMeasure { Id = "hp_given_up", Label = "HP given up", Unit = "HP|HP", Measure = "stat_given_up",
+                    new PointMeasure { Id = "hp_kept", Label = "HP kept", Unit = "HP|HP", Scale = "fight", Measure = "stat_kept",
+                                       Sides = { ScaleSide.Below, ScaleSide.Any } },
+                    new PointMeasure { Id = "treasure_steps", Label = "Steps added for treasure", Unit = "step|steps", Scale = "treasure", Measure = "steps_added",
                                        Sides = { ScaleSide.Any, ScaleSide.Above } },
-                    new PointMeasure { Id = "treasures_left", Label = "Treasures only a fighter gets", Unit = "treasure|treasures", Measure = "left:treasure",
-                                       Sides = { ScaleSide.Below, ScaleSide.Above }, Other = { 100, 100 } },
+                    new PointMeasure { Id = "hp_given_up", Label = "HP given up", Unit = "HP|HP", Scale = "treasure", Measure = "stat_given_up",
+                                       Sides = { ScaleSide.Any, ScaleSide.Above } },
                 },
                 Facts =
                 {

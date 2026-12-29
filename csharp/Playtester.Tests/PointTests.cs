@@ -1,7 +1,8 @@
 // Tests for the point on the square (PlayerSquare, PointPlay), the measures it
 // is read by (Measures) and the map facts (MapFacts). See the decisions of
-// 29 December: a persona's goal measures the price of its preference, against
-// the regular player on the same level with the same damage.
+// 29 December: a persona's goal measures the price of its preference. A price
+// is read against the same point with that wish taken away (its counterpart),
+// on the same level with the same damage.
 
 using System;
 using System.Collections.Generic;
@@ -16,7 +17,7 @@ namespace Playtester.Tests
     {
         static void TestPriceMeasures()
         {
-            Console.WriteLine("a price is read against the regular player on the same level with the same damage");
+            Console.WriteLine("a price is read against another player on the same level with the same damage");
             GameDefinition game = FixedDamage(9);
             Persona regular = game.FindPersona("regular");
             Playtrace As(GameDefinition g, Level l, string id, ulong seed = 1) => Agents.Play(g, l, seed, g.FindPersona(id));
@@ -70,32 +71,34 @@ namespace Playtester.Tests
 
             // Each name belongs to one way of reading.
             Check(Measures.Known(game, "threats_left"), "monsters left alive is read from one game");
-            Check(!Measures.Known(game, "steps_added") && Measures.IsCompared("steps_added"), "steps added needs the regular player");
+            Check(!Measures.Known(game, "steps_added") && Measures.IsCompared(game, "steps_added"), "steps added needs a counterpart");
+            Check(!Measures.Known(game, "left:treasure") && Measures.IsCompared(game, "left:treasure"), "treasures left needs one too");
+            Check(!Measures.IsCompared(game, "left:dragon"), "an unknown object has no measure");
             Check(double.IsNaN(Measures.Of(game, side, hunter, "steps_added")), "one game alone has no steps added");
             Check(double.IsNaN(Measures.Against(game, side, hunter, zero, "steps")), "a plain measure is not compared");
         }
 
         static void TestTreasuresLeft()
         {
-            Console.WriteLine("treasures one player takes and another leaves are counted treasure by treasure");
+            Console.WriteLine("treasures the counterpart takes and the player leaves are counted treasure by treasure");
             GameDefinition game = FixedDamage(9);
             // Three treasures. Each player takes two, and they share one.
             Level row = LevelFile.Parse(game, "rErrX\n").Level;
             int treasure = game.ObjectIndex("treasure");
             var takes = new Playtrace { Path = { 1, 2, 3, 4 } };
             var leaves = new Playtrace { Path = { 1, 0, 1, 2 } };
-            CheckEq(Measures.Between(game, row, leaves, takes, "left:treasure"), 1.0, "it leaves the one at tile 3");
-            CheckEq(Measures.Between(game, row, takes, leaves, "left:treasure"), 1.0, "the other way round, the one at tile 0");
-            CheckEq(Measures.Between(game, row, takes, takes, "left:treasure"), 0.0, "a player leaves nothing it takes itself");
+            CheckEq(Measures.Against(game, row, leaves, takes, "left:treasure"), 1.0, "it leaves the one at tile 3");
+            CheckEq(Measures.Against(game, row, takes, leaves, "left:treasure"), 1.0, "the other way round, the one at tile 0");
+            CheckEq(Measures.Against(game, row, takes, takes, "left:treasure"), 0.0, "a player leaves nothing it takes itself");
             CheckEq(Measures.TakenCells(row, leaves, treasure).Count, 2, "stepping on a tile twice takes one thing");
-            Check(double.IsNaN(Measures.Between(game, row, takes, leaves, "left:dragon")), "an unknown object has no measure");
+            Check(double.IsNaN(Measures.Against(game, row, takes, leaves, "left:dragon")), "an unknown object has no measure");
 
             // The tiles agree with the count the game keeps.
             GameDefinition real = MiniDungeons.Create();
             for (int i = 0; i <= 10; ++i)
             {
                 Level level = LevelFile.Load(real, PaperLevel(i)).Level;
-                foreach (double[] at in new[] { new[] { 0.0, 100.0 }, new[] { 100.0, 100.0 } })
+                foreach (double[] at in new[] { new[] { 0.0, 100.0 }, new[] { 50.0, 100.0 } })
                 {
                     Playtrace t = Agents.Play(real, level, (ulong)i, PointPlay.Player(real, at));
                     foreach (string id in new[] { "treasure", "monster" })
@@ -104,17 +107,16 @@ namespace Playtester.Tests
             }
 
             // A treasure behind a monster of 14, and one on the way to the
-            // exit. The treasure-loving killer takes both. For the
-            // treasure-loving coward the fight costs more than the treasure
-            // gives, so it takes only the free one.
+            // exit. The hunter takes both. For the treasure-loving coward the
+            // fight costs more than the treasure gives, so it takes only the
+            // free one. Its counterpart is the hunter, the same point with
+            // fight at 50.
             GameDefinition deadly = FixedDamage(14);
             Level guarded = LevelFile.Parse(deadly, "rmE.rX\n").Level;
             PointResult cautious = PointPlay.Play(deadly, guarded, 1, new[] { 0.0, 100.0 });
-            PointValue left = cautious.Values.Find(v => v.Measure.Id == "treasures_left");
             CheckEq(cautious.Game.TakenOf(deadly, "treasure"), 1, "the treasure-loving coward takes the free treasure");
-            CheckEq(Agents.Play(deadly, guarded, 1, PointPlay.Player(deadly, new[] { 100.0, 100.0 })).TakenOf(deadly, "treasure"), 2,
-                    "the treasure-loving killer takes both");
-            CheckEq(left.Value, 1.0, "so the coward leaves one that only a fighter gets");
+            CheckEq(cautious.Counterparts["fight"].TakenOf(deadly, "treasure"), 2, "the hunter takes both");
+            CheckEq(cautious.Values.Find(v => v.Measure.Id == "treasures_left").Value, 1.0, "so caution leaves one");
         }
 
         static void TestMapFacts()
@@ -148,46 +150,42 @@ namespace Playtester.Tests
             GameDefinition game = MiniDungeons.Create();
             PlayerSquare q = game.Square;
             string[] facts = { "shortest_way", "on_shortest_way:treasure" };
+            string[] fighter = { "hp_at_exit", "monsters_left" }, cautious = { "caution_steps", "treasures_left", "hp_kept" };
+            string[] lover = { "treasure_steps", "hp_given_up" }, none = { };
             var expected = new List<(double Fight, double Treasure, string[] Measures, bool Facts)>
             {
-                (100, 50, new[] { "hp_at_exit", "monsters_left" }, false),                               // killer
-                (100, 0, new[] { "hp_at_exit", "monsters_left" }, true),                                 // killer and runner
-                (100, 100, new[] { "monsters_left", "hp_given_up" }, false),                             // killer and hunter
-                (0, 50, new[] { "steps_added", "hp_kept" }, false),                                      // coward
-                (0, 0, new[] { "steps_added", "hp_kept" }, true),                                        // coward and runner
-                (0, 100, new[] { "steps_added", "hp_kept", "hp_given_up", "treasures_left" }, false),    // coward and hunter
-                (50, 100, new[] { "hp_given_up" }, false),                                               // hunter
-                (50, 0, new string[0], true),                                                            // runner
-                (50, 50, new string[0], false),                                                          // the regular player
+                (100, 50, fighter, false),                               // killer
+                (100, 0, fighter, true),                                 // killer and runner
+                (100, 100, fighter.Concat(lover).ToArray(), false),      // killer and hunter
+                (0, 50, cautious, false),                                // coward
+                (0, 0, cautious, true),                                  // coward and runner
+                (0, 100, cautious.Concat(lover).ToArray(), false),       // coward and hunter
+                (50, 100, lover, false),                                 // hunter
+                (50, 0, none, true),                                     // runner
+                (50, 50, none, false),                                   // the regular player
             };
             foreach (var (f, t, measures, usesFacts) in expected)
             {
                 CheckList(q.MeasuresAt(new[] { f, t }).Select(m => m.Id).ToList(), measures, "(" + f + ", " + t + "): its measures");
-                CheckList(q.FactsAt(new[] { f, t }).Select(x => x.Fact).ToList(), usesFacts ? facts : new string[0], "(" + f + ", " + t + "): its map facts");
+                CheckList(q.FactsAt(new[] { f, t }).Select(x => x.Fact).ToList(), usesFacts ? facts : none, "(" + f + ", " + t + "): its map facts");
             }
             // Every point inside a quarter is measured like its corner.
             CheckList(q.MeasuresAt(new[] { 51.0, 49.0 }).Select(m => m.Id).ToList(), expected[1].Measures, "just inside the killer and runner quarter");
             CheckList(q.MeasuresAt(new[] { 10.0, 60.0 }).Select(m => m.Id).ToList(), expected[5].Measures, "inside the coward and hunter quarter");
 
-            // The chosen point is the combined player, played beside the
-            // regular player with the same damage.
+            // The chosen point is the combined player.
             Level level = LevelFile.Load(game, PaperLevel(3)).Level;
             foreach (var (f, t, measures, usesFacts) in expected)
             {
                 PointResult r = PointPlay.Play(game, level, 7, new[] { f, t });
                 string at = "(" + f + ", " + t + ")";
                 Check(SameWeights(r.Player, Spectrum.Combine(game, BothScales, new[] { f, t })), at + ": the combined player");
-                Check(r.NeutralGame.Path.SequenceEqual(Agents.Play(game, level, 7, game.FindPersona("regular")).Path), at + ": beside the regular player");
                 CheckList(r.Values.Select(v => v.Measure.Id).ToList(), measures, at + ": the values of its measures");
-                Check(r.Values.All(v => !double.IsNaN(v.Value) && !double.IsNaN(v.Neutral)), at + ": every value is a number");
+                Check(r.Values.All(v => !double.IsNaN(v.Value) && !double.IsNaN(v.Counterpart)), at + ": every value is a number");
                 CheckEq(r.Facts.Count, 3, at + ": the three map facts are there as information");
-                CheckList(r.FactsInPlace, usesFacts ? facts : new string[0], at + ": the facts used in place of an agent's result");
+                CheckList(r.FactsInPlace, usesFacts ? facts : none, at + ": the facts used in place of an agent's result");
                 Check(r.Values.All(v => !r.Facts.Any(x => x.Name == v.Measure.Measure)), at + ": no fact among the agent's results");
             }
-            // The regular player pays nothing for a wish it does not have.
-            PointValue Of(double f, double t, string id) => PointPlay.Play(game, level, 7, new[] { f, t }).Values.Find(v => v.Measure.Id == id);
-            CheckEq(Of(0, 50, "steps_added").Neutral, 0.0, "the regular player adds no steps");
-            CheckEq(Of(50, 100, "hp_given_up").Neutral, 0.0, "and gives up no HP");
 
             Check(MiniDungeons.Create().Clone().Square.Measures.Count == q.Measures.Count, "a copy keeps the square");
             GameDefinition copy = game.Clone();
@@ -195,12 +193,70 @@ namespace Playtester.Tests
             CheckEq(q.Measures[0].Sides[0], ScaleSide.Above, "copies are independent");
 
             GameDefinition broken = MiniDungeons.Create();
-            broken.Square.Neutral = "ghost";
             broken.Square.Measures[0].Measure = "luck";
             broken.Square.Measures[1].Sides.RemoveAt(0);
-            broken.Square.Measures[5].Other.Clear();
+            broken.Square.Measures[2].Scale = "speed";
+            broken.Square.Measures[6].Scale = "fight";      // it is picked at fight 50, where there is no such wish
             broken.Square.Facts[0].Fact = "beauty";
             CheckEq(Def.Validate(broken).Count, 5, "the validator finds the five problems of the square");
+        }
+
+        // Every price of a point, worked out here by hand from the games of the
+        // point and of the point with that handle at 50.
+        static void TestCounterparts()
+        {
+            Console.WriteLine("each wish is priced against the same point with that handle at 50");
+            GameDefinition game = MiniDungeons.Create();
+            PlayerSquare q = game.Square;
+            CheckList(q.Counterpart(new[] { 0.0, 100.0 }, "fight"), new[] { 50.0, 100.0 }, "without its wish on fight");
+            CheckList(q.Counterpart(new[] { 0.0, 100.0 }, "treasure"), new[] { 0.0, 50.0 }, "without its wish on treasure");
+            Check(q.Counterpart(new[] { 0.0, 100.0 }, "speed") == null, "none on a scale the square does not have");
+
+            bool twoZeros = false;
+            for (int i = 0; i <= 10; ++i)
+            {
+                Level level = LevelFile.Load(game, PaperLevel(i)).Level;
+                ulong seed = (ulong)(20 + i);
+                Playtrace At(double f, double t) => Agents.Play(game, level, seed, PointPlay.Player(game, new[] { f, t }));
+                double Hp(Playtrace t) => Measures.Of(game, level, t, "stat_left");
+                double Alive(Playtrace t) => Measures.Of(game, level, t, "threats_left");
+                List<int> regular = Agents.Play(game, level, seed, game.FindPersona("regular")).Path;
+
+                foreach (double f in new[] { 0.0, 30, 50, 70, 100 })
+                    foreach (double t in new[] { 0.0, 30, 50, 70, 100 })
+                    {
+                        PointResult r = PointPlay.Play(game, level, seed, new[] { f, t });
+                        string at = "map" + i + " (" + f + ", " + t + "): ";
+                        double Value(string id) => r.Values.Find(v => v.Measure.Id == id).Value;
+                        Playtrace own = At(f, t), noFight = At(50, t), noTreasure = At(f, 50);
+                        if (f > 50)
+                        {
+                            CheckEq(Value("hp_at_exit"), Hp(own), at + "HP at the exit is the point's own");
+                            CheckEq(Value("monsters_left"), Alive(own), at + "and so are the monsters left alive");
+                        }
+                        if (f < 50)
+                        {
+                            CheckEq(Value("caution_steps"), (double)(own.Steps - noFight.Steps), at + "steps added by caution");
+                            CheckEq(Value("hp_kept"), Hp(own) - Hp(noFight), at + "HP kept");
+                            int[] left = noFight.Path.Except(own.Path).Where(c => level.Thing[c] == game.ObjectIndex("treasure")).ToArray();
+                            CheckEq(Value("treasures_left"), (double)left.Length, at + "treasures left");
+                        }
+                        if (t > 50)
+                        {
+                            CheckEq(Value("treasure_steps"), (double)(own.Steps - noTreasure.Steps), at + "steps added for treasure");
+                            CheckEq(Value("hp_given_up"), Hp(noTreasure) - Hp(own), at + "HP given up");
+                        }
+                        // One counterpart for each wish that has a measure.
+                        CheckEq(r.Counterparts.Count, (f != 50 ? 1 : 0) + (t > 50 ? 1 : 0), at + "its counterparts");
+                        if (f == 50 || t == 50)
+                            Check(r.Counterparts.Values.All(c => c.Path.SequenceEqual(regular)), at + "on an axis it is the regular player");
+                        else if (r.Counterparts.Count == 2)
+                            twoZeros |= !r.Counterparts["fight"].Path.SequenceEqual(r.Counterparts["treasure"].Path);
+                        Check(r.Values.All(v => v.Measure.Measure == "stat_left" || v.Measure.Measure == "threats_left" || v.Counterpart == 0),
+                              at + "a counterpart pays nothing for the wish it does not have");
+                    }
+            }
+            Check(twoZeros, "a point with two wishes can have two different counterparts");
         }
     }
 }

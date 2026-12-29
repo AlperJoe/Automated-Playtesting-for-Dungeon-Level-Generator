@@ -3,10 +3,16 @@
 // by.
 //
 // A point is one handle from 0 to 100 on each scale. It is a player
-// (Spectrum.Combine). What the point is measured by is the price of its wish
-// on a level: what the player has to leave, risk or lose. A price is read
-// against the neutral player, who has no wish (the regular player in
-// MiniDungeons), or against another player who gives nothing up.
+// (Spectrum.Combine). A handle away from 50 is a wish, and the point is
+// measured by the price of its wishes on a level: what the player has to
+// leave, risk or lose.
+//
+// A point can have a wish on each scale, and each wish has its own price. So
+// each measure names the scale whose wish it prices, and it is read against
+// the point's counterpart on that scale: the same point with that handle at
+// 50. Only that wish differs between the two, so the difference is its
+// price. On an axis the counterpart is the player at 50 on every scale (the
+// regular player in MiniDungeons).
 //
 // Where the point stands picks its measures. Each measure names the side of
 // each scale it belongs to, so in MiniDungeons a point above 50 on the fight
@@ -36,17 +42,14 @@ namespace Playtester.Core
     {
         public string Id = "";
         public string Label = "", Unit = "";            // for the designer; the unit is "one|many"
-        public string Measure = "";                     // a named measure (Measures): of one game, against the neutral player, or between two players
+        public string Scale = "";                       // the scale whose wish it prices, so the counterpart has this handle at 50
+        public string Measure = "";                     // a named measure (Measures): of the point's own game, or against its counterpart
         public List<ScaleSide> Sides = new List<ScaleSide>();     // per scale of the square, in its order
-        // A measure between two players: the handles of the other player, the
-        // one who takes what this one leaves.
-        public List<double> Other = new List<double>();
 
         public PointMeasure Clone()
         {
             var m = (PointMeasure)MemberwiseClone();
             m.Sides = new List<ScaleSide>(Sides);
-            m.Other = new List<double>(Other);
             return m;
         }
     }
@@ -72,11 +75,23 @@ namespace Playtester.Core
     public class PlayerSquare
     {
         public List<string> Scales = new List<string>();    // the scales' ids, in the order of a point's handles
-        public string Neutral = "";                         // the id of the persona without a wish
         public List<PointMeasure> Measures = new List<PointMeasure>();
         public List<PointFact> Facts = new List<PointFact>();
 
-        public static ScaleSide SideOf(double handle) => handle < 50 ? ScaleSide.Below : handle > 50 ? ScaleSide.Above : ScaleSide.Middle;
+        // The handle without a wish, on every scale.
+        public const double Middle = 50;
+
+        public static ScaleSide SideOf(double handle) => handle < Middle ? ScaleSide.Below : handle > Middle ? ScaleSide.Above : ScaleSide.Middle;
+
+        // The handles of the point's counterpart on `scale`: the same point
+        // with that scale's handle at 50. Null for a scale the square does
+        // not have.
+        public List<double> Counterpart(IList<double> handles, string scale)
+        {
+            int k = Scales.IndexOf(scale);
+            if (k < 0 || handles == null || k >= handles.Count) return null;
+            return new List<double>(handles) { [k] = Middle };
+        }
 
         // The measures of the point, in the square's order. None at a point
         // where no side has one.

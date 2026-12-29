@@ -1,8 +1,8 @@
-// Plays a point on the square (PlayerSquare) and reads what its wish costs on
-// a level. The point's player, the neutral player and, for a measure between
-// two players, the other player all play the same level with the same seed,
-// so every monster deals them the same damage and a difference between them
-// comes from how they play.
+// Plays a point on the square (PlayerSquare) and reads what its wishes cost
+// on a level. The point's player plays beside its counterparts, one for each
+// scale whose wish a measure prices. All of them play the same level with
+// the same seed, so every monster deals them the same damage and a
+// difference between two of them comes from how they play.
 
 using System.Collections.Generic;
 
@@ -12,9 +12,9 @@ namespace Playtester.Core
     public class PointValue
     {
         public PointMeasure Measure;
-        public double Value;       // what the point's player got
-        public double Neutral;     // what the neutral player gets when it is measured the same way
-        public bool Differs => Value != Neutral;
+        public double Value;           // what the point's player got
+        public double Counterpart;     // what its counterpart gets when it is measured the same way (0 for a price)
+        public bool Differs => Value != Counterpart;
     }
 
     // A point's game on one level, with its measures. The map facts stand
@@ -23,7 +23,10 @@ namespace Playtester.Core
     {
         public List<double> Handles = new List<double>();
         public Persona Player;
-        public Playtrace Game, NeutralGame;
+        public Playtrace Game;
+        // The counterparts' games, by the scale whose handle is at 50. Only
+        // the scales that one of the point's measures names.
+        public Dictionary<string, Playtrace> Counterparts = new Dictionary<string, Playtrace>();
         public List<PointValue> Values = new List<PointValue>();       // the measures the point's sides pick
         public List<MapFact> Facts = new List<MapFact>();              // every fact of the level, as information
         public List<string> FactsInPlace = new List<string>();         // the names of the facts the point uses in place of an agent's result
@@ -42,44 +45,37 @@ namespace Playtester.Core
         // facts. Null when the point has no player.
         public static PointResult Play(GameDefinition game, Level level, ulong seed, IList<double> handles)
         {
-            Persona player = Player(game, handles), neutral = game.Square == null ? null : game.FindPersona(game.Square.Neutral);
-            if (player == null || neutral == null) return null;
+            Persona player = Player(game, handles);
+            if (player == null) return null;
             var r = new PointResult
             {
                 Handles = new List<double>(handles),
                 Player = player,
                 Game = Agents.Play(game, level, seed, player),
-                NeutralGame = Agents.Play(game, level, seed, neutral),
                 Facts = Facts(game, level),
             };
             foreach (PointMeasure m in game.Square.MeasuresAt(handles))
             {
-                Playtrace other = m.Other.Count > 0 ? Agents.Play(game, level, seed, Player(game, m.Other)) : null;
-                r.Values.Add(Read(game, level, m, r.Game, r.NeutralGame, other));
+                if (!r.Counterparts.TryGetValue(m.Scale, out Playtrace counterpart))
+                {
+                    counterpart = Agents.Play(game, level, seed, Player(game, game.Square.Counterpart(handles, m.Scale)));
+                    r.Counterparts[m.Scale] = counterpart;
+                }
+                r.Values.Add(Read(game, level, m, r.Game, counterpart));
             }
             foreach (PointFact f in game.Square.FactsAt(handles)) r.FactsInPlace.Add(f.Fact);
             return r;
         }
 
-        // Reads one measure from games that were already played, all on
-        // `level` with the same seed. `other` is needed only for a measure
-        // between two players.
-        public static PointValue Read(GameDefinition game, Level level, PointMeasure m, Playtrace t, Playtrace neutral,
-                                      Playtrace other = null)
+        // Reads one measure from two games that were already played on
+        // `level` with the same seed: the point's and its counterpart's on
+        // the measure's scale.
+        public static PointValue Read(GameDefinition game, Level level, PointMeasure m, Playtrace t, Playtrace counterpart)
         {
-            return new PointValue
-            {
-                Measure = m,
-                Value = Number(game, level, m.Measure, t, neutral, other),
-                Neutral = Number(game, level, m.Measure, neutral, neutral, other),
-            };
-        }
-
-        static double Number(GameDefinition game, Level level, string name, Playtrace t, Playtrace neutral, Playtrace other)
-        {
-            if (Measures.IsCompared(name)) return Measures.Against(game, level, t, neutral, name);
-            if (Measures.IsBetween(game, name)) return other == null ? double.NaN : Measures.Between(game, level, t, other, name);
-            return Measures.Of(game, level, t, name);
+            double Number(Playtrace of) => Measures.IsCompared(game, m.Measure)
+                ? Measures.Against(game, level, of, counterpart, m.Measure)
+                : Measures.Of(game, level, of, m.Measure);
+            return new PointValue { Measure = m, Value = Number(t), Counterpart = Number(counterpart) };
         }
 
         // The square's map facts for a level, with their words. No agent plays.

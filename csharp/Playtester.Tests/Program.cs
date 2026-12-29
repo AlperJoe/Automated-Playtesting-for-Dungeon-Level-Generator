@@ -1422,6 +1422,7 @@ namespace Playtester.Tests
             TestTreasuresLeft();
             TestMapFacts();
             TestSquare();
+            TestCounterparts();
 
             if (failures == 0)
             {

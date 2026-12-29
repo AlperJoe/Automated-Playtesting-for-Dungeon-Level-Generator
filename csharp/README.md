@@ -224,28 +224,36 @@ comments of the two rules in `Games/MiniDungeons.cs`.
 
 ## The square
 
-A point on both scales is a player (`Spectrum.Combine`). What it is measured
-by is the price of its wish on a level: what it has to leave, risk or lose.
-`GameDefinition.Square` (`Definition/PlayerSquare.cs`) names the two scales,
-the neutral player (the regular player, the zero point of every price), the
-measures, and the side of each scale that picks each measure. `PointPlay.Play`
-plays a point on a level beside the regular player with the same damage and
-returns the values of its measures. Some measures need a second game
-(`Agents/Measures.cs`):
+A point on both scales is a player (`Spectrum.Combine`). A handle away from
+50 is a wish, and the point is measured by the price of its wishes on a
+level: what it has to leave, risk or lose. `GameDefinition.Square`
+(`Definition/PlayerSquare.cs`) names the two scales, the measures, and the
+side of each scale that picks each measure.
 
-- against the regular player (`Measures.Against`): `steps_added`, `stat_kept`
-  (HP kept) and `stat_given_up` (HP given up, the same number with the other
-  sign);
-- between two players (`Measures.Between`): `left:<object>`, the things the
-  other player takes and this one leaves, compared thing by thing.
+Each measure names the scale whose wish it prices. A price is read against
+the point's counterpart on that scale: the same point with that handle at 50,
+on the same level with the same damage. So (0, 100) has two counterparts,
+(50, 100) for its caution and (0, 50) for its wish for treasure. On an axis
+the counterpart is the regular player. `PointPlay.Play` plays a point beside
+its counterparts and returns the values of its measures. These measures need
+the counterpart's game (`Measures.Against` in `Agents/Measures.cs`):
 
-| Where the point stands | Measures |
-|---|---|
-| fight above 50 | HP at the exit (not with treasure above 50), monsters left alive |
-| fight below 50 | steps added, HP kept |
-| treasure above 50 | HP given up |
-| fight below 50 and treasure above 50 | also the treasures the treasure-loving killer (100, 100) takes and the point's player leaves |
-| treasure below 50 | map facts in place of an agent's result: length of the shortest way, treasures on it |
+- `steps_added`: the steps beyond the counterpart's;
+- `stat_kept` (HP kept) and `stat_given_up` (HP given up): the difference in
+  HP at the exit, the same number with opposite signs;
+- `left:<object>`: the things the counterpart takes and the point's player
+  leaves, compared thing by thing.
+
+| Where the point stands | Measures | Read against |
+|---|---|---|
+| fight above 50 | HP at the exit, monsters left alive | the point's own game |
+| fight below 50 | steps added, treasures left, HP kept | the point with fight at 50 |
+| treasure above 50 | steps added, HP given up | the point with treasure at 50 |
+| treasure below 50 | map facts in place of an agent's result: length of the shortest way, treasures on the shortest way | no agent |
+
+A point with two wishes gets the measures of both rows. The steps added can
+be below 0: a cautious treasure lover that leaves a treasure also saves the
+steps to it.
 
 Map facts (`Checks/MapFacts.cs`) are read from the map without agents:
 `shortest_way`, `on_shortest_way:<object>` and `threats_on_way` (monsters you
@@ -257,10 +265,10 @@ measures.
 
 lets the player at every point of the square, in steps of 10, play the 300
 development levels and prints each measure's average, its quartiles and in
-how many levels it differs from the regular player, with the map facts in a
+how many levels it differs from the counterpart, with the map facts in a
 table of their own. The file gets every measure at every point as
-comma-separated values, with a column that says whether the point picks it.
-It takes a few minutes.
+comma-separated values, with the counterpart and a column that says whether
+the point picks it. It takes a few minutes.
 
 ## Evaluating the rules
 

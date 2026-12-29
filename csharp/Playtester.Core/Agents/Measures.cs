@@ -12,19 +12,18 @@
 //                    0 when the game was lost
 //   "taken:<id>"     how many of the object <id> it took ("taken:treasure")
 //
-// Read against the neutral player's game of the same level with the same
-// damage (Against). The neutral player has no wish of its own (the regular
-// player in MiniDungeons), so it marks the zero point of every price:
-//   "steps_added"    the steps beyond the neutral player's
-//   "stat_kept"      the HP it has left beyond the neutral player's
-//   "stat_given_up"  the HP the neutral player has left beyond its own
-// Each is a difference with a sign, so it is below 0 when the player moved
-// the other way. "stat_given_up" is "stat_kept" with the other sign.
-//
-// Read between two players' games of the same level with the same damage
-// (Between):
-//   "left:<id>"      how many of the object <id> the other player takes and
-//                    this one leaves, counted thing by thing
+// Read against a counterpart's game of the same level with the same damage
+// (Against). The counterpart is the same player without the wish that is
+// priced (PlayerSquare.Counterpart), so it marks the zero point of that
+// price:
+//   "steps_added"    the steps beyond the counterpart's
+//   "stat_kept"      the HP it has left beyond the counterpart's
+//   "stat_given_up"  the HP the counterpart has left beyond its own
+//   "left:<id>"      how many of the object <id> the counterpart takes and
+//                    this player leaves, counted thing by thing
+// The first three are differences with a sign, so they are below 0 when the
+// player moved the other way. "stat_given_up" is "stat_kept" with the other
+// sign.
 //
 // A scale uses them to measure how its players differ (Spectrum.LowMeasure
 // and HighMeasure), and so to bend its handle (Spectrum.Bend). A point on
@@ -51,14 +50,13 @@ namespace Playtester.Core
                    game.ObjectIndex(name.Substring(TakenPrefix.Length)) >= 0;
         }
 
-        // True when `name` is read against the neutral player's game.
-        public static bool IsCompared(string name) => Array.IndexOf(Compared, name) >= 0;
-
-        // True when `name` is read between two players' games, for an object
-        // this game has.
-        public static bool IsBetween(GameDefinition game, string name)
+        // True when `name` is a measure this game can read against a
+        // counterpart's game.
+        public static bool IsCompared(GameDefinition game, string name)
         {
-            return !string.IsNullOrEmpty(name) && name.StartsWith(LeftPrefix, StringComparison.Ordinal) &&
+            if (string.IsNullOrEmpty(name)) return false;
+            if (Array.IndexOf(Compared, name) >= 0) return true;
+            return name.StartsWith(LeftPrefix, StringComparison.Ordinal) &&
                    game.ObjectIndex(name.Substring(LeftPrefix.Length)) >= 0;
         }
 
@@ -102,32 +100,25 @@ namespace Playtester.Core
             return double.NaN;
         }
 
-        // The compared measure `name` of the game `t`, against `neutral`: the
-        // neutral player's game of the same level with the same seed. NaN for
-        // a name that is not compared.
-        public static double Against(GameDefinition game, Level level, Playtrace t, Playtrace neutral, string name)
+        // The measure `name` of the game `t`, against `counterpart`: the
+        // counterpart's game of the same level with the same seed. NaN for a
+        // name that is not compared.
+        public static double Against(GameDefinition game, Level level, Playtrace t, Playtrace counterpart, string name)
         {
+            if (!IsCompared(game, name)) return double.NaN;
             switch (name)
             {
                 case "steps_added":
-                    return Of(game, level, t, "steps") - Of(game, level, neutral, "steps");
+                    return Of(game, level, t, "steps") - Of(game, level, counterpart, "steps");
                 case "stat_kept":
-                    return Of(game, level, t, "stat_left") - Of(game, level, neutral, "stat_left");
+                    return Of(game, level, t, "stat_left") - Of(game, level, counterpart, "stat_left");
                 case "stat_given_up":
-                    return Of(game, level, neutral, "stat_left") - Of(game, level, t, "stat_left");
+                    return Of(game, level, counterpart, "stat_left") - Of(game, level, t, "stat_left");
             }
-            return double.NaN;
-        }
-
-        // The measure `name` between two games of the same level with the same
-        // seed: how many of an object the `other` player takes and `t` leaves.
-        // It compares the things and not the counts, so a thing only `t` takes
-        // makes up for nothing. NaN for a name that is not read between two.
-        public static double Between(GameDefinition game, Level level, Playtrace t, Playtrace other, string name)
-        {
-            if (!IsBetween(game, name)) return double.NaN;
+            // "left:<id>" compares the things and not the counts, so a thing
+            // only `t` takes makes up for nothing.
             int o = game.ObjectIndex(name.Substring(LeftPrefix.Length));
-            HashSet<int> left = TakenCells(level, other, o);
+            HashSet<int> left = TakenCells(level, counterpart, o);
             left.ExceptWith(TakenCells(level, t, o));
             return left.Count;
         }
