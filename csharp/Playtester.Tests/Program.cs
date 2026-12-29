@@ -1399,6 +1399,10 @@ namespace Playtester.Tests
             TestFightRule();
             TestTreasureRule();
             TestPlayersRules();
+            TestPriceMeasures();
+            TestTreasuresLeft();
+            TestMapFacts();
+            TestSquare();
 
             if (failures == 0)
             {

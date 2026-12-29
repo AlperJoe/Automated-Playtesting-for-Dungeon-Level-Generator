@@ -34,6 +34,10 @@ namespace Playtester.Core
         // made from reference personas (Spectrum.cs).
         public List<Spectrum> Spectra = new List<Spectrum>();
 
+        // The points a designer can choose on two scales at once, and what
+        // each is measured by (PlayerSquare.cs). Null when the game has none.
+        public PlayerSquare Square;
+
         public string LevelDir = "";                          // ready-made level files, relative to the levels folder
         public List<string> LevelFiles = new List<string>();
 
@@ -140,6 +144,7 @@ namespace Playtester.Core
             foreach (var p in Personas) g.Personas.Add(p.Clone());
             g.Spectra = new List<Spectrum>();
             foreach (var s in Spectra) g.Spectra.Add(s.Clone());
+            g.Square = Square?.Clone();
             g.LevelFiles = new List<string>(LevelFiles);
             g.PartLines = new Dictionary<Category, string>(PartLines);
             return g;

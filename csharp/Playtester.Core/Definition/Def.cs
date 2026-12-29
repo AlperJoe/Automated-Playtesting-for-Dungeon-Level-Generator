@@ -269,6 +269,31 @@ namespace Playtester.Core
                 }
             }
 
+            if (game.Square != null)
+            {
+                PlayerSquare q = game.Square;
+                if (q.Scales.Count == 0) Problem("the square needs at least one scale");
+                foreach (string s in q.Scales)
+                    if (game.FindSpectrum(s) == null) Problem("the square names unknown scale '" + s + "'");
+                if (game.FindPersona(q.Neutral) == null) Problem("the square names unknown neutral persona '" + q.Neutral + "'");
+                var measureIds = new HashSet<string>();
+                foreach (PointMeasure m in q.Measures)
+                {
+                    if (string.IsNullOrEmpty(m.Id) || !measureIds.Add(m.Id)) Problem("the square's measure id '" + m.Id + "' is empty or used twice");
+                    bool between = Measures.IsBetween(game, m.Measure);
+                    if (!between && !Measures.Known(game, m.Measure) && !Measures.IsCompared(m.Measure))
+                        Problem("the square's measure '" + m.Id + "' needs a known measure, not '" + m.Measure + "'");
+                    if (m.Sides.Count != q.Scales.Count) Problem("the square's measure '" + m.Id + "' needs one side per scale");
+                    if (m.Other.Count != (between ? q.Scales.Count : 0))
+                        Problem("the square's measure '" + m.Id + "' " + (between ? "needs one handle per scale for the other player" : "has no other player"));
+                }
+                foreach (PointFact f in q.Facts)
+                {
+                    if (!MapFacts.Known(game, f.Fact)) Problem("the square names unknown map fact '" + f.Fact + "'");
+                    if (f.Sides.Count != 0 && f.Sides.Count != q.Scales.Count) Problem("the square's fact '" + f.Fact + "' needs one side per scale, or none");
+                }
+            }
+
             if (game.HeroStartObject() < 0) Problem("no object marks where the hero starts");
             if (game.LevelFiles.Count > 0 && game.DefaultGround() < 0)
                 Problem("level files need a default ground object");
