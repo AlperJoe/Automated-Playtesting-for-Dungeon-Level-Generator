@@ -68,8 +68,8 @@ persona expects from a monster it has not fought (`Persona.Risk`):
 |---|---|---|---|---|---|---|---|---|---|
 | Coward (Otto) | fight, 0 | −0.01 | −0.1 | | −10 | 0.5 | 0.05 | −0.3 | 14 |
 | Regular Player | both, 50 | −0.01 | | | −10 | 0.5 | 0.003 | | 14 |
-| Monster Killer (Bruno) | fight, 100 | −0.01 | 0.75 | | −10 | 0.5 | 0.003 | | 13 |
-| Shortcut Runner (Rosa) | treasure, 0 | −0.03 | | | −10 | 0.5 | 0.003 | | 11 |
+| Monster Killer (Bruno) | fight, 100 | −0.01 | 0.75 | | −10 | 0.5 | 0.003 | | 14 |
+| Shortcut Runner (Rosa) | treasure, 0 | −0.03 | | | −10 | 0.5 | 0.003 | | 14 |
 | Treasure Hunter (Greta) | treasure, 100 | −0.01 | | 0.75 | −10 | 0.5 | 0.003 | | 14 |
 
 Each end sits where turning its want up changes nothing more: 0.75 a kill,
@@ -85,8 +85,8 @@ weight on HP left, a potion's 10 HP are worth 0.03. That is more than a
 detour of one tile (2 steps) costs the base (0.02) and less than it costs
 the runner (0.06), so a hurt persona drinks a potion next to its way and
 the runner keeps its hurry. A fight costs the HP it is expected to take, as
-much as about 4 steps for the base and about one step for the runner, which
-hurries and expects 11.
+much as about 4 steps for the base and about 1.4 steps for the runner, which
+hurries.
 
 All personas use the same agent (`Agents/Agent.cs`). It sees the whole map
 and the hero's stats, but not the damage rolled for a monster. It picks a
@@ -100,9 +100,9 @@ share of the way from the best case to the worst case (`Rules.AtShare`): 0
 is the best case (5), 0.5 the middle (9), 1 the worst case (14), and more
 than 1 assumes more than the worst. When two plans score the same, it
 takes the one where the hero loses less HP (a potion drunk later does not
-undo the damage), and then the one that leaves more HP. Most MiniDungeons
-personas assume the worst case (Risk 1), so they keep a margin of HP; the
-killer assumes 13 and the runner 11. When
+undo the damage), and then the one that leaves more HP. Every MiniDungeons
+persona assumes the worst case (Risk 1, 14 damage). It is how a player
+decides under hidden information and not a wish, so no scale moves it. When
 every plan ends in death with that damage, the hero is cornered. It then
 asks the solver for a way from where it stands to the exit that it survives
 with the same damage (`Solver.SolveFrom`), and walks that way to the next

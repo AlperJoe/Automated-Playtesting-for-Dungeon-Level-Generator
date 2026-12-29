@@ -51,7 +51,6 @@ namespace Playtester.Tests
             p.Step = regular.Step + (fight.Step - regular.Step) + (treasure.Step - regular.Step);
             p.HpLeft = regular.HpLeft + (fight.HpLeft - regular.HpLeft) + (treasure.HpLeft - regular.HpLeft);
             p.NearThreat = regular.NearThreat + (fight.NearThreat - regular.NearThreat) + (treasure.NearThreat - regular.NearThreat);
-            p.Risk = regular.Risk + (fight.Risk - regular.Risk) + (treasure.Risk - regular.Risk);
             p.Death = regular.Death + (fight.Death - regular.Death) + (treasure.Death - regular.Death);
             p.Win = regular.Win + (fight.Win - regular.Win) + (treasure.Win - regular.Win);
             var objects = new HashSet<string>();

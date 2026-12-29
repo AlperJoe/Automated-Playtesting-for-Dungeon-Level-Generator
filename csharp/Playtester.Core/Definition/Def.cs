@@ -236,6 +236,7 @@ namespace Playtester.Core
                 else if (s.Points[0].At != 0 || s.Points[s.Points.Count - 1].At != 100)
                     Problem("spectrum '" + s.Id + "' must have reference personas at 0 and at 100");
                 int depth = -1;
+                double risk = double.NaN;
                 for (int i = 0; i < s.Points.Count; ++i)
                 {
                     if (i > 0 && !(s.Points[i].At > s.Points[i - 1].At))
@@ -249,6 +250,9 @@ namespace Playtester.Core
                     if (depth >= 0 && r.Depth != depth)
                         Problem("spectrum '" + s.Id + "' mixes personas that plan to different depths");
                     depth = r.Depth;
+                    if (!double.IsNaN(risk) && r.Risk != risk)
+                        Problem("spectrum '" + s.Id + "' mixes personas that expect different damage");
+                    risk = r.Risk;
                 }
                 foreach (string m in new[] { s.LowMeasure, s.HighMeasure })
                     if (!string.IsNullOrEmpty(m) && !Measures.Known(game, m))

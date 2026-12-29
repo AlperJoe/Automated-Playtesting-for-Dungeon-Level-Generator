@@ -11,8 +11,8 @@
 // every weight, the value halfway between the references at 0 and at 50.
 //
 // The references are ordinary personas in GameDefinition.Personas, named
-// here by id. They plan equally far ahead (Depth), so only the weights and
-// Risk are blended.
+// here by id. They plan equally far ahead (Depth) and assume the same damage
+// (Risk), so only the weights are blended.
 //
 // The designer's handle can be bent (Bend). A straight mix changes the play
 // unevenly: on the fight scale most of the change in fights comes between 50
@@ -129,7 +129,6 @@ namespace Playtester.Core
             p.Win = Blend(a.Win, b.Win, t);
             p.HpLeft = Blend(a.HpLeft, b.HpLeft, t);
             p.NearThreat = Blend(a.NearThreat, b.NearThreat, t);
-            p.Risk = Blend(a.Risk, b.Risk, t);
             p.Takes = new List<ObjectWeight>();
             var ids = new List<string>();
             foreach (ObjectWeight w in a.Takes) if (!ids.Contains(w.Object)) ids.Add(w.Object);
@@ -153,10 +152,9 @@ namespace Playtester.Core
         // for each other scale, how far that scale's player stands from that
         // scale's middle, weight by weight. So a player at 50 on every scale
         // but one is exactly that scale's player, and 50 on every scale is
-        // the middle. In MiniDungeons the fight and the treasure scale move
-        // different weights, except the damage expected (Risk), which both
-        // move on the runner's side: there the two moves add up too (a
-        // killer who is also a runner expects 14 - 1 - 3 = 10).
+        // the middle. The damage expected (Risk) is shared by every player,
+        // so no scale moves it. In MiniDungeons the fight and the treasure
+        // scale move different weights.
         // Null when a scale is missing or a reference persona is missing.
         public static Persona Combine(GameDefinition game, IList<Spectrum> scales, IList<double> handles)
         {
@@ -183,7 +181,6 @@ namespace Playtester.Core
                 p.Win += at.Win - middle.Win;
                 p.HpLeft += at.HpLeft - middle.HpLeft;
                 p.NearThreat += at.NearThreat - middle.NearThreat;
-                p.Risk += at.Risk - middle.Risk;
                 var objects = new List<string>();
                 foreach (ObjectWeight w in at.Takes) if (!objects.Contains(w.Object)) objects.Add(w.Object);
                 foreach (ObjectWeight w in middle.Takes) if (!objects.Contains(w.Object)) objects.Add(w.Object);

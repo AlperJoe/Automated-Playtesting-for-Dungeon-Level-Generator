@@ -496,6 +496,10 @@ namespace Playtester.Core.Games
                 },
             };
 
+            // The numbers measured for the four rules that play agents, and
+            // their limits, are from before 29 December, when the killer
+            // expected 13 damage and the runner 11. They were not measured
+            // again since every persona expects 14.
             g.Goal.Checks = new List<Check> { connectivity, distance, threats, survival, cases, fights, detour, treasureForAll, closeCall };
 
             // ── Personas ────────────────────────────────────────────────────
@@ -516,12 +520,14 @@ namespace Playtester.Core.Games
             // 0.03: more than a detour of one tile (2 steps, 0.02) for the
             // base, less than that detour for the runner (0.06), so a hurt
             // persona takes a potion next to its way and the runner keeps
-            // its hurry. A fight costs the runner (11 HP assumed, 0.033)
+            // its hurry. A fight costs the runner (14 HP assumed, 0.042)
             // less than 2 steps, so it cuts through. This weight is not in
-            // the papers. The personas assume
-            // the worst damage (Risk 1: 14) for monsters they have not
-            // fought, so they keep a margin of HP like a careful player, and
-            // plan two targets ahead. Only the killer assumes less.
+            // the papers. Every persona assumes the worst damage (Risk 1: 14)
+            // for monsters it has not fought, and plans two targets ahead.
+            // The damage assumed is how a player decides under hidden
+            // information. It is the same for all of them and not a wish, so
+            // no scale moves it, and a death means that the level left the
+            // persona's wish no safe choice.
             //
             // The fight spectrum describes how a player feels about
             // monsters, from fear (0, the coward) through none (50, the
@@ -537,21 +543,17 @@ namespace Playtester.Core.Games
             //     is the neutral base. It fights what is on its way when a
             //     way around costs more than the fight.
             //   - The killer seeks monsters. It gets 0.75 a kill, where more
-            //     changes nothing, and assumes 13 damage, the least before
-            //     its deaths jump (8 in 300 generated levels; 12 gives 27).
+            //     changes nothing.
             // The treasure spectrum describes how far a player goes out of
             // its way, from hurry (0, the runner) through none (50, the
             // regular player) to desire for treasure (100, the hunter).
-            // Measured on 300 generated levels (10 December):
+            // Measured on 300 generated levels (10 December, the runner again on
+            // 29 December):
             //   - The runner wants the exit. Hurry stops changing anything at
             //     -0.03 a step (-0.03 to -0.3 give the same games): it skips
-            //     the potion detours the regular player takes. It also
-            //     assumes 11 damage, so it cuts through monsters it expects
-            //     to survive; assuming less changes nothing more. It walks
-            //     another way than the regular player in 76 of 300 levels
-            //     (1.2 fewer steps, 1.04 potions instead of 1.27) and dies
-            //     once. A runner is a player who saves steps, so taking a
-            //     hit to save them is part of the same want.
+            //     the potion detours the regular player takes. It
+            //     walks another way than the regular player in 45 of 300
+            //     levels (0.4 fewer steps, 1.13 potions instead of 1.27).
             //   - The hunter gets 0.75 a treasure, where more changes
             //     nothing (0.75, 1, 2 and 4 give the same games), like the
             //     killer's 0.75 a kill.
@@ -571,8 +573,7 @@ namespace Playtester.Core.Games
                     Id = "runner", Name = "Shortcut Runner", Nickname = "Rosa",
                     Description = "Wants the exit in as few steps as possible.",
                     Active = false,
-                    Step = -0.03, Death = -10, Win = 0.5, HpLeft = 0.003, Depth = 2,
-                    Risk = 6.0 / 9,   // 11 damage: 6 of the 9 steps from 5 to 14
+                    Step = -0.03, Death = -10, Win = 0.5, HpLeft = 0.003, Depth = 2, Risk = 1,
                 },
                 new Persona
                 {
@@ -593,8 +594,7 @@ namespace Playtester.Core.Games
                 {
                     Id = "killer", Name = "Monster Killer", Nickname = "Bruno",
                     Description = "Wants to kill monsters, and drinks potions to keep fighting.",
-                    Step = -0.01, Death = -10, Win = 0.5, HpLeft = 0.003, Depth = 2,
-                    Risk = 8.0 / 9,   // 13 damage: 8 of the 9 steps from 5 to 14
+                    Step = -0.01, Death = -10, Win = 0.5, HpLeft = 0.003, Depth = 2, Risk = 1,
                     Takes = { new ObjectWeight("monster", 0.75) },
                 },
                 new Persona
@@ -639,8 +639,11 @@ namespace Playtester.Core.Games
                     // treasure came by 70. The play changes in jumps that no
                     // bend can split: a treasure becomes worth a detour of 2
                     // more steps about every 1.33 points above 50, and below 50
-                    // the expected damage moves in whole steps, at 8.3, 25 and
+                    // the expected damage moved in whole steps, at 8.3, 25 and
                     // 41.7. So on the runner's half some steps change nothing.
+                    // Both bends were measured while the killer expected 13
+                    // damage and the runner 11, and not again since every
+                    // persona expects 14 (29 December).
                     Bend = { 0, 8.34, 25.01, 25.01, 25.01, 37.49, 37.49, 41.66, 41.66, 41.66, 50,
                              51.34, 51.99, 52.66, 53.93, 54.66, 55.66, 57.46, 59.46, 64.07, 100 },
                     Points =

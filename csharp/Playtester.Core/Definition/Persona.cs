@@ -75,9 +75,9 @@ namespace Playtester.Core
         // the way from the best end of each random range to the worst end
         // (Rules.AtShare): 0 is the best case (a MiniDungeons monster hits 5),
         // 0.5 the middle, 1 the worst case (14). More than 1 assumes more
-        // than the worst, like a player who fears the monsters. A fearful
-        // persona sits higher, a fearless one lower. It is a guess, so it
-        // never reads the numbers rolled for the level.
+        // than the worst. It is a guess, so it never reads the numbers rolled
+        // for the level. The personas on a spectrum all have the same Risk: it
+        // says how a player decides under hidden information, not what it wants.
         public double Risk = 1;
 
         // How many targets ahead it plans: 1 is "one target, then the win",

@@ -68,7 +68,7 @@ namespace Playtester.Tests
             CheckEq(quarter.NearThreat, -0.15, "at 25: keep-away halfway");
             Persona threeQuarters = fight.At(game, 75);
             CheckEq(threeQuarters.WeightOf("monster"), 0.375, "at 75: halfway between the regular player and the killer");
-            CheckEq(threeQuarters.Risk, (1 + 8.0 / 9) / 2, "at 75: risk halfway");
+            CheckEq(threeQuarters.Risk, 1.0, "at 75: the scale does not move the damage expected");
             CheckEq(fight.At(game, -20).WeightOf("monster"), -0.1, "a point below 0 is the coward");
             CheckEq(fight.At(game, 140).WeightOf("monster"), 0.75, "a point above 100 is the killer");
             Check(game.Clone().FindSpectrum("fight").Points.Count == 3, "a copy keeps the spectrum");
@@ -80,7 +80,7 @@ namespace Playtester.Tests
                       "its references are the runner, the regular player and the hunter");
             CheckEq(treasure.At(game, 0).Step, -0.03, "at 0: the runner's hurry");
             CheckEq(treasure.At(game, 25).Step, -0.02, "at 25: hurry halfway");
-            CheckEq(treasure.At(game, 25).Risk, (6.0 / 9 + 1) / 2, "at 25: risk halfway");
+            CheckEq(treasure.At(game, 25).Risk, 1.0, "at 25: the scale does not move the damage expected");
             CheckEq(treasure.At(game, 75).WeightOf("treasure"), 0.375, "at 75: half the hunter's treasure weight");
             CheckEq(treasure.At(game, 100).WeightOf("treasure"), 0.75, "at 100: the hunter");
             foreach (Spectrum s in game.Spectra)
@@ -132,20 +132,17 @@ namespace Playtester.Tests
                 CheckEq(p.Win, 0.5, p.Id + " gets 0.5 for the exit");
                 CheckEq(p.Death, -10.0, p.Id + " loses more for dying than a level can give");
                 CheckEq(p.Depth, 2, p.Id + " plans two targets ahead");
-                if (p.Id != "killer" && p.Id != "runner") CheckEq(p.Risk, 1.0, p.Id + " assumes the worst damage");
+                CheckEq(p.Risk, 1.0, p.Id + " assumes the worst damage");
+                CheckEq(Rules.AtShare(game.FindParam("monster", "damage"), -1, p.Risk), 14, p.Id + " assumes 14 damage");
                 if (p.Id != "coward") CheckEq(p.HpLeft, 0.003, p.Id + " gets 0.003 for each HP left at the exit");
                 if (p.Id != "coward") CheckEq(p.NearThreat, 0.0, p.Id + " does not mind walking beside monsters");
             }
             CheckEq(game.FindPersona("runner").Step, -0.03, "the runner loses three times as much for a step");
-            CheckEq(Rules.AtShare(game.FindParam("monster", "damage"), -1, game.FindPersona("runner").Risk), 11,
-                    "the runner assumes 11 damage");
             CheckEq(game.FindPersona("coward").WeightOf("monster"), -0.1, "the coward pays 0.1 a fight");
             CheckEq(game.FindPersona("coward").HpLeft, 0.05, "the coward gets 0.05 for each HP left: it heals when hurt");
             CheckEq(game.FindPersona("coward").NearThreat, -0.3, "the coward keeps away from monsters");
             CheckEq(game.FindPersona("regular").Takes.Count, 0, "the regular player has no wish about monsters");
             CheckEq(game.FindPersona("killer").WeightOf("monster"), 0.75, "the killer gets 0.75 a monster");
-            CheckEq(Rules.AtShare(game.FindParam("monster", "damage"), -1, game.FindPersona("killer").Risk), 13,
-                    "the killer assumes 13 damage");
             CheckEq(game.FindPersona("hunter").WeightOf("treasure"), 0.75, "the hunter gets 0.75 a treasure");
             CheckEq(game.FindPersona("hunter").WeightOf("potion"), 0.0, "potions have no weight");
             CheckList(game.ActivePersonas().Select(p => p.Id).ToList(), new[] { "killer", "hunter" },
@@ -166,8 +163,9 @@ namespace Playtester.Tests
             broken.FindPersona("killer").Takes[0].Object = "dragon";       // no such object
             broken.FindPersona("hunter").Depth = 0;
             // The hunter that plans 0 ahead also breaks the treasure spectrum,
-            // whose references must plan equally far.
-            CheckEq(Def.Validate(broken).Count, 6, "problems in the broken personas");
+            // whose references must plan equally far, and the coward's risk the
+            // fight spectrum, whose references must expect the same damage.
+            CheckEq(Def.Validate(broken).Count, 7, "problems in the broken personas");
         }
 
         static void TestAgentChoices()
@@ -249,10 +247,10 @@ namespace Playtester.Tests
             }
             CheckEq(PlayAs(game, twin, "killer").TakenOf(game, "monster"), 1, "the killer takes the way with the monster");
 
-            // The runner assumes 11 damage, worth 0.033 in HP left: less than
-            // 2 of its steps (0.06). So it cuts through a monster when the way
-            // around is 2 steps longer. The regular player assumes 14, worth
-            // 0.042, more than its 2 steps (0.02), so it walks around.
+            // Both assume 14 damage, worth 0.042 in HP left. For the runner
+            // that is less than 2 of its steps (0.06), so it cuts through a
+            // monster when the way around is 2 steps longer. For the regular
+            // player it is more than 2 steps (0.02), so it walks around.
             GameDefinition hard = FixedDamage(14);
             Level shortcut = LevelFile.Parse(hard, "EmX\n...\n").Level;
             Playtrace near = Agents.Play(hard, shortcut, 1, hard.FindPersona("runner"));

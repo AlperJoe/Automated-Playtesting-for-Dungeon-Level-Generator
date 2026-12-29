@@ -58,13 +58,18 @@ namespace Playtester.Tests
             CheckEq(killer.NearThreat, 0.0, "treasure-loving killer: no keep-away");
             CheckEq(killer.HpLeft, 0.003, "treasure-loving killer: the regular HP left");
             CheckEq(killer.WeightOf("treasure"), 0.75, "treasure-loving killer: the hunter's treasure weight");
-            CheckEq(killer.Risk, 8.0 / 9, "treasure-loving killer: the killer's risk, expects 13");
+            CheckEq(killer.Risk, 1.0, "treasure-loving killer: expects 14");
 
-            // On the runner's side both scales move the damage expected, and
-            // the two moves add up: the killer expects 1 less, the runner 3 less.
-            Persona boldRunner = Spectrum.Combine(game, BothScales, new[] { 100.0, 0.0 });
-            Check(Math.Abs(boldRunner.Risk - 5.0 / 9) < 1e-12, "a killer who is also a runner expects 14 - 1 - 3 = 10");
-            CheckEq(boldRunner.Step, -0.03, "and keeps the runner's hurry");
+            // The hurried killer takes the killer's wish and the runner's
+            // hurry, and no scale moves the damage expected: every point of
+            // the square expects 14.
+            Persona hurriedKiller = Spectrum.Combine(game, BothScales, new[] { 100.0, 0.0 });
+            CheckEq(hurriedKiller.WeightOf("monster"), 0.75, "hurried killer: the killer's fight weight");
+            CheckEq(hurriedKiller.Step, -0.03, "hurried killer: the runner's hurry");
+            for (int f = 0; f <= 100; f += 10)
+                for (int t = 0; t <= 100; t += 10)
+                    CheckEq(Spectrum.Combine(game, BothScales, new[] { (double)f, (double)t }).Risk, 1.0,
+                            "(" + f + ", " + t + ") expects 14");
 
             // A copy of the game gives the same player, and a missing scale gives none.
             Check(SameWeights(Spectrum.Combine(game.Clone(), BothScales, new[] { 0.0, 100.0 }), coward), "a copy gives the same player");
