@@ -327,6 +327,9 @@ namespace Playtester.Editor
         readonly List<Color32> colors = new List<Color32>();
         readonly bool vertical;
         readonly int segments;
+        // A vertical bar runs from 0 at the top; with Flip it runs from 0 at
+        // the bottom, like the up axis of a chart (the square's treasure scale).
+        public bool Flip;
         float litFrom, litTo = 100f;
         bool dimOutside;
 
@@ -410,7 +413,8 @@ namespace Playtester.Editor
                 Color32 c = ColorAt(at, colors, middle);
                 bool lit = !dimOutside || (middle > litFrom && middle < litTo);
                 if (!lit) c.a = Dim;
-                float a0 = k * (size + Gap), a1 = a0 + size;
+                int place = Flip ? n - 1 - k : k;
+                float a0 = place * (size + Gap), a1 = a0 + size;
                 Vector3 p0, p1, p2, p3;   // like the manual: lower left, upper left, upper right, lower right
                 if (vertical)
                 {

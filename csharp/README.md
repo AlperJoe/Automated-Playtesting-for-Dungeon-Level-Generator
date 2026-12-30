@@ -249,7 +249,7 @@ The designer's goal is one point on the square (`Checks/SquareGoal.cs`). The
 player at that point plays every new level, and the level is kept when the
 player reaches the exit and pays its prices within the ranges. The goal is
 the check `square` (`CheckKind.Square`). It is off until
-`SquareGoal.Pick` sets a point. No screen picks one yet.
+`SquareGoal.Pick` sets a point. In Unity the designer picks it on the square page after ONE LEVEL (`unity/Assets/Playtester/Editor/SquarePage.cs`), and the level page shows the side card beside the map (`SideCardPanel.cs`).
 
 Each side of the point has one deciding price:
 

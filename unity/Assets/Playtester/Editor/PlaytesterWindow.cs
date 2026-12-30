@@ -11,10 +11,12 @@
 // picks, and WATCH lets it play the level inside the window. What the designer changes, the rules for new
 // levels, sits under the posters on the expedition page (RulesPanel).
 //
-// The right side (Pages) has two pages. The first asks for the expedition:
-// One level or Roguelite, as two posters. A click on a poster makes the
-// level; the poster rises and becomes the banner of the second page, which
-// shows the level's name and number, the map, a big PLAY and a way back.
+// The right side (Pages) has three pages. The first asks for the expedition:
+// One level or Roguelite, as two posters. ONE LEVEL opens the square page
+// (SquarePage), where the designer picks the player the level is made for and
+// what it must pay; GENERATE there makes the level. ROGUELITE makes its run at
+// once. The level page shows the level's name and number, the map, a big
+// PLAY, a way back and, for a player on the square, its side card.
 // Everything is drawn from the game definition, so a new game needs no
 // change here.
 //
@@ -606,8 +608,9 @@ namespace Playtester.Editor
             ValueChanged("Reset filters", true);
         }
 
-        // A poster was clicked: it rises, and the level page takes its place
-        // with a new level (One level) or run (Roguelite).
+        // A poster was clicked: it rises. ROGUELITE: the level page takes its
+        // place with a new run. ONE LEVEL: the square page comes first, where
+        // the designer picks the player the level is made for (SquarePage).
         public void ChooseExpedition(ToolMode newMode, VisualElement poster)
         {
             if (rising) return;
@@ -617,15 +620,81 @@ namespace Playtester.Editor
             {
                 rising = false;
                 State.Mode = newMode;
-                State.Seed = Random.Range(0, 100000);   // short numbers are easier to read and type
                 State.RunLevel = 0;
+                State.HoverCheck = "";
+                if (newMode == ToolMode.Solo && State.Game.Square != null && State.Game.Square.Table != null)
+                {
+                    if (SquareGoal.Picked(State.Game) == null) SquareGoal.Pick(State.Game, StoredPoint());
+                    KeepUndoStateInStep();
+                    State.Page = ToolPage.Square;
+                    Refresh();
+                    return;
+                }
+                // The player on the square is for One level: a run is made
+                // with the other rules, as before. Its point stays stored.
+                if (newMode == ToolMode.Roguelite && SquareGoal.Picked(State.Game) != null)
+                {
+                    SquareGoal.Clear(State.Game);
+                    KeepUndoStateInStep();
+                }
+                State.Seed = Random.Range(0, 100000);   // short numbers are easier to read and type
                 State.Page = ToolPage.Level;
                 State.Tab = LeftTab.Scout;              // the report is what the designer wants next
-                State.HoverCheck = "";
                 State.Generate();
                 bannerEnters = true;
                 Refresh();
             }).StartingIn(RiseMs);
+        }
+
+        // The point last picked on the square, or, the first time, a player
+        // who wants something on both scales, so the page shows a mix and two
+        // prices.
+        List<double> StoredPoint()
+        {
+            Check check = SquareGoal.CheckOf(State.Game);
+            var at = new List<double>();
+            bool moved = false;
+            foreach (string scale in State.Game.Square.Scales)
+            {
+                int h = check != null ? Def.Setting(check, scale, (int)PlayerSquare.Middle) : (int)PlayerSquare.Middle;
+                at.Add(h);
+                if (h != (int)PlayerSquare.Middle) moved = true;
+            }
+            return moved ? at : new List<double> { 80, 80 };
+        }
+
+        // GENERATE on the square page: a new level for the player there.
+        public void GenerateForPlayer()
+        {
+            State.Mode = ToolMode.Solo;
+            State.Seed = Random.Range(0, 100000);
+            State.RunLevel = 0;
+            State.Page = ToolPage.Level;
+            State.Tab = LeftTab.Scout;
+            State.HoverCheck = "";
+            State.Generate();
+            bannerEnters = true;
+            QueueRefresh();
+        }
+
+        // Back to the square page from the level, to pick another player or
+        // change the ranges. The level goes, like on the way back to the
+        // expeditions.
+        public void BackToSquare()
+        {
+            State.Page = ToolPage.Square;
+            State.Tab = LeftTab.Elements;
+            State.HoverCheck = "";
+            State.ClearLevel();
+            QueueRefresh();
+        }
+
+        // BACK on the level page: One level with a player on the square goes
+        // back to the square, everything else to the expeditions.
+        public void BackFromLevel()
+        {
+            if (!State.Roguelite && SquareGoal.Picked(State.Game) != null) BackToSquare();
+            else BackToGenerate();
         }
 
         public void BackToGenerate()
@@ -986,12 +1055,14 @@ namespace Playtester.Editor
                 return;
             }
             if (State == null || onStartScreen || InTextField(e.target as VisualElement)) return;
-            // Esc steps back: from the level to the expeditions, and from
-            // there to all games.
+            // Esc steps back: from the level to the square (One level) or the
+            // expeditions, from the square to the expeditions, and from there
+            // to all games.
             if (e.keyCode == KeyCode.Escape)
             {
                 e.StopPropagation();
-                if (State.Page == ToolPage.Level) BackToGenerate();
+                if (State.Page == ToolPage.Level) BackFromLevel();
+                else if (State.Page == ToolPage.Square) BackToGenerate();
                 else ShowStart();
                 return;
             }

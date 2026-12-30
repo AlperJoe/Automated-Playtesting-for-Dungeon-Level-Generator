@@ -1,20 +1,21 @@
-// Part 5 in Unity, the right side of Vanguard: two pages.
+// Part 5 in Unity, the right side of Vanguard: three pages.
 //
 // Page 1, the expedition, headed by the game's name with the almanac (a book
 // button, AlmanacScreen) beside it: two posters, and under them the RULES FOR
-// EVERY NEW LEVEL (RulesPanel). ONE LEVEL (red) makes one level; ROGUELITE
-// (bone) makes a run of levels played one after another, with the HP carried
-// from floor to floor. A click on a poster makes the
-// level: the poster rises (the window waits for it), and page 2 opens with
-// the same poster as its banner, landing from below.
+// EVERY NEW LEVEL (RulesPanel). ONE LEVEL (red) opens the square page
+// (SquarePage), where the designer picks the player the level is made for;
+// its GENERATE makes the level. ROGUELITE (bone) makes a run of levels played
+// one after another, with the HP carried from floor to floor. A click on a
+// poster lets it rise (the window waits for it) before the next page opens.
 //
-// Page 2, the level: its name, and under it its number ("THE DROWNED VAULT
+// The level page: its name, and under it its number ("THE DROWNED VAULT
 // #42"; the same number always gives the same level) with a small GO button
 // that makes the level of a typed number, and a small patch for the
 // expedition; on the right two square buttons, PLAY IN UNITY (Unity's Game
 // view) and BACK (to page 1), and a big red PLAY that plays the level inside
 // the window (GameScreen), in the order BACK, PLAY IN UNITY, PLAY. The map
-// gets all the space under them. In
+// gets the space under them, beside the side card of the player on the
+// square (SideCardPanel) when the level was made for one. In
 // Roguelite a row of floors picks which level of the run the map shows. How
 // the Scout and the agents do on the level is on the VANGUARD tab on the
 // left (ScoutPanel). The G key makes another level.
@@ -44,6 +45,11 @@ namespace Playtester.Editor
             if (window.State.Page == ToolPage.Expedition)
             {
                 Expedition(window, right);
+                return null;
+            }
+            if (window.State.Page == ToolPage.Square)
+            {
+                SquarePage.Build(window, right);
                 return null;
             }
             return LevelPage(window, right, bannerEnters);
@@ -219,8 +225,11 @@ namespace Playtester.Editor
             {
                 unityIcon = new Glyph(Glyph.Kind.Play, 22f);
             }
-            actions.Add(IconButton(new Glyph(Glyph.Kind.Back, 22f), "BACK", window.BackToGenerate,
-                                   "Back to the expeditions and the rules for new levels (Esc).", "vg-icon-button--square"));
+            bool onSquare = !state.Roguelite && SquareGoal.Picked(state.Game) != null;
+            actions.Add(IconButton(new Glyph(Glyph.Kind.Back, 22f), "BACK", window.BackFromLevel,
+                                   onSquare ? "Back to the square, to pick another player or change what it must pay (Esc)."
+                                            : "Back to the expeditions and the rules for new levels (Esc).",
+                                   "vg-icon-button--square"));
             var unity = IconButton(unityIcon, "PLAY IN UNITY", window.Play, "Plays it in Unity's Game view.", "vg-icon-button--square");
             unity.SetEnabled(hasLevel && (state.Roguelite || state.Report.Passed));
             actions.Add(unity);
@@ -271,7 +280,20 @@ namespace Playtester.Editor
                 map = new MapView();
                 holder.Add(map);
             }
-            page.Add(holder);
+            // One level made for a player on the square: its side card on the
+            // right of the map (SideCardPanel).
+            VisualElement card = !noneFound && !state.Roguelite ? SideCardPanel.Build(window) : null;
+            if (card != null)
+            {
+                var body = Widgets.Row("vg-level__body");
+                body.Add(holder);
+                body.Add(card);
+                page.Add(body);
+            }
+            else
+            {
+                page.Add(holder);
+            }
             right.Add(page);
             if (noneFound) right.Add(NoLevelFound(window));
             // After a poster rose, the landing badge is the entrance; a fade
@@ -398,8 +420,18 @@ namespace Playtester.Editor
             again.RegisterCallback<ClickEvent>(e => window.NewLevel());
             Widgets.Pressable(again);
             buttons.Add(again);
-            buttons.Add(IconButton(new Glyph(Glyph.Kind.Back, 20f), "CHANGE THE RULES", window.OpenRules,
-                                   "Back to the posters, with the rules open.", "vg-icon-button--wide"));
+            // When the player on the square kept no level, its ranges are the
+            // first thing to loosen.
+            bool squareFailed = false;
+            Check square = SquareGoal.CheckOf(state.Game);
+            foreach (CheckFailures f in state.Report.Failures)
+                if (square != null && f.Id == square.Id) squareFailed = true;
+            if (squareFailed && !state.Roguelite)
+                buttons.Add(IconButton(new Glyph(Glyph.Kind.Back, 20f), "CHANGE THE PLAYER", window.BackToSquare,
+                                       "Back to the square, to pick another player or widen what it must pay.", "vg-icon-button--wide"));
+            else
+                buttons.Add(IconButton(new Glyph(Glyph.Kind.Back, 20f), "CHANGE THE RULES", window.OpenRules,
+                                       "Back to the posters, with the rules open.", "vg-icon-button--wide"));
             box.Add(buttons);
             veil.Add(box);
             return veil;

@@ -3805,3 +3805,578 @@
     width: 150px;
     height: 76px;
 }
+
+/* ── The square page (SquarePage) ────────────────────────────────────── */
+
+.vg-page--square {
+    flex-direction: column;
+}
+
+.vg-square__head {
+    align-items: center;
+    margin-bottom: 6px;
+}
+
+.vg-square__head .vg-heading {
+    margin-bottom: 0;
+}
+
+.vg-square__body {
+    flex-grow: 1;
+    min-height: 0;
+}
+
+/* Left: the square on a dark stage, with the player's portrait and rays
+   behind it. */
+.vg-square__stage {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    overflow: hidden;
+    background-color: var(--ink-deep);
+}
+
+.vg-square__backdrop {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    opacity: 0.2;
+}
+
+.vg-rays {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+.vg-square__veil {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgba(10, 9, 12, 0.5);
+}
+
+.vg-square__board {
+    position: absolute;
+}
+
+.vg-square__bar {
+    position: absolute;
+}
+
+.vg-square__axis {
+    position: absolute;
+    font-size: 12px;
+    letter-spacing: 3px;
+    color: var(--faint);
+    -unity-text-align: middle-center;
+}
+
+/* A portrait mixed from the reference players (BlendFace). */
+.vg-blend {
+    overflow: hidden;
+    background-color: var(--raised);
+}
+
+.vg-blend__layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    -unity-background-scale-mode: scale-and-crop;
+}
+
+/* The square itself (SquarePad). */
+.vg-pad {
+    position: absolute;
+}
+
+.vg-pad__corner {
+    position: absolute;
+    padding: 2px 6px;
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--bone);
+    background-color: rgba(10, 9, 12, 0.78);
+    white-space: nowrap;
+}
+
+.vg-pad__corner--tl { left: 6px; top: 6px; }
+.vg-pad__corner--tr { right: 6px; top: 6px; }
+.vg-pad__corner--bl { left: 6px; bottom: 6px; }
+.vg-pad__corner--br { right: 6px; bottom: 6px; }
+
+.vg-pad__opposite {
+    position: absolute;
+    width: 26px;
+    height: 26px;
+    border-radius: 13px;
+    border-width: 2px;
+    border-color: rgba(237, 227, 207, 0.75);
+}
+
+.vg-pad__face {
+    position: absolute;
+    width: 52px;
+    height: 52px;
+    border-radius: 26px;
+    border-width: 3px;
+    border-color: var(--bone);
+}
+
+.vg-pad:focus .vg-pad__face {
+    border-color: var(--brass);
+}
+
+/* The reference players on the axes. */
+.vg-medal {
+    position: absolute;
+    width: 96px;
+    align-items: center;
+    cursor: link;
+}
+
+.vg-medal__face {
+    width: 44px;
+    height: 44px;
+    border-radius: 22px;
+    border-width: 2px;
+    border-color: var(--line);
+    overflow: hidden;
+    background-color: var(--raised);
+    -unity-background-scale-mode: scale-and-crop;
+}
+
+.vg-medal__shade {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-color: var(--ink-deep);
+}
+
+.vg-medal__name {
+    margin-top: 4px;
+    font-size: 15px;
+    letter-spacing: 2px;
+    color: var(--bone);
+    -unity-text-align: middle-center;
+}
+
+.vg-medal__role {
+    font-size: 11px;
+    letter-spacing: 2px;
+    -unity-text-align: middle-center;
+}
+
+/* Right: what the tool knows about the player at the point. */
+.vg-square__info {
+    width: 470px;
+    flex-shrink: 0;
+    margin-left: 24px;
+    background-color: var(--soot);
+}
+
+.vg-square__info > .unity-scroll-view__content-viewport > .unity-scroll-view__content-container {
+    padding: 20px 24px 24px;
+}
+
+.vg-square__who {
+    align-items: center;
+    margin-bottom: 4px;
+}
+
+.vg-square__portrait {
+    width: 120px;
+    height: 144px;
+    flex-shrink: 0;
+    margin-right: 18px;
+    border-width: 2px;
+}
+
+.vg-square__who-words {
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
+.vg-square__name {
+    font-size: 34px;
+    color: var(--bone);
+    margin-bottom: 4px;
+}
+
+.vg-square__point {
+    font-size: 14px;
+    letter-spacing: 2px;
+    color: var(--muted);
+}
+
+.vg-square__says {
+    margin-top: 6px;
+    font-size: 14px;
+    color: var(--bone);
+}
+
+.vg-square__section {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top-width: 1px;
+    border-color: var(--raised);
+}
+
+.vg-square__section-head {
+    align-items: center;
+    margin-bottom: 6px;
+}
+
+.vg-square__section-title {
+    font-size: 15px;
+    letter-spacing: 3px;
+    color: var(--brass);
+}
+
+.vg-square__note {
+    font-size: 12px;
+    color: var(--faint);
+    margin-top: 4px;
+}
+
+.vg-square__section-head .vg-square__note {
+    margin-top: 0;
+    margin-left: 10px;
+}
+
+/* WHAT IT WANTS: the regular player's points, each scale's part, the sum. */
+.vg-wants__head,
+.vg-wants__row {
+    padding: 4px 0;
+    border-bottom-width: 1px;
+    border-color: var(--raised);
+}
+
+.vg-wants__head {
+    font-size: 12px;
+    letter-spacing: 1px;
+    border-color: var(--line);
+}
+
+.vg-wants__label {
+    width: 160px;
+    flex-shrink: 0;
+    font-size: 13px;
+    color: var(--bone);
+}
+
+.vg-wants__cell {
+    flex-grow: 1;
+    flex-basis: 0;
+    font-size: 13px;
+    -unity-text-align: middle-right;
+    white-space: nowrap;
+}
+
+.vg-wants__sum {
+    color: var(--bone);
+    font-size: 15px;
+}
+
+/* WHAT IT MUST PAY, and WHAT IT PAID on the side card. */
+.vg-price {
+    margin-bottom: 10px;
+}
+
+.vg-price--off {
+    opacity: 0.45;
+}
+
+.vg-price__top {
+    align-items: flex-end;
+}
+
+.vg-price__label {
+    font-size: 14px;
+    color: var(--bone);
+}
+
+.vg-price__vs {
+    margin-left: 6px;
+    margin-right: 8px;
+    font-size: 12px;
+    color: var(--faint);
+}
+
+.vg-price__range {
+    font-size: 20px;
+    letter-spacing: 1px;
+    color: var(--bone);
+}
+
+.vg-price__range--out {
+    color: var(--blood-hi);
+}
+
+.vg-price-range {
+    height: 58px;
+    margin-top: 4px;
+}
+
+.vg-price-range--edit {
+    cursor: resize-horizontal;
+}
+
+.vg-price__ends {
+    margin-top: 2px;
+}
+
+.vg-price__end {
+    font-size: 11px;
+    color: var(--faint);
+}
+
+/* The opposite player and the guard switch. */
+.vg-square__guard {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top-width: 1px;
+    border-color: var(--raised);
+}
+
+.vg-square__guard-row {
+    align-items: center;
+}
+
+.vg-square__guard-face {
+    width: 40px;
+    height: 40px;
+    border-radius: 20px;
+    border-width: 2px;
+    border-color: var(--muted);
+    margin-right: 10px;
+    flex-shrink: 0;
+}
+
+.vg-square__guard-words {
+    flex-shrink: 1;
+}
+
+.vg-square__guard-name {
+    font-size: 16px;
+    letter-spacing: 1px;
+    color: var(--bone);
+}
+
+/* How many development levels keep the ranges, and GENERATE. */
+.vg-square__passing {
+    align-items: center;
+    margin-top: 14px;
+}
+
+.vg-square__passing-number {
+    font-size: 32px;
+    color: var(--bone);
+    margin-right: 12px;
+    min-width: 48px;
+}
+
+.vg-square__passing-words {
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
+.vg-square__passing-track {
+    height: 6px;
+    background-color: var(--raised);
+}
+
+.vg-square__passing-fill {
+    height: 6px;
+    background-color: var(--alive);
+}
+
+.vg-square__passing-fill--few {
+    background-color: var(--blood);
+}
+
+.vg-square__go {
+    margin-top: 18px;
+    height: 58px;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--blood);
+    border-width: 1px;
+    border-color: var(--blood-dark);
+    cursor: link;
+}
+
+.vg-square__go:hover {
+    background-color: var(--blood-hi);
+}
+
+.vg-square__go-text {
+    font-size: 30px;
+    letter-spacing: 4px;
+    color: var(--bone);
+}
+
+/* ── The side card on the level page (SideCardPanel) ─────────────────── */
+
+.vg-level__body {
+    flex-grow: 1;
+    min-height: 0;
+}
+
+.vg-level__body > .vg-map-holder {
+    flex-grow: 1;
+    margin: 0;
+}
+
+.vg-sidecard {
+    width: 420px;
+    flex-shrink: 0;
+    margin-left: 24px;
+    background-color: var(--soot);
+}
+
+.vg-sidecard > .unity-scroll-view__content-viewport > .unity-scroll-view__content-container {
+    padding: 18px 20px 20px;
+}
+
+.vg-sidecard__who {
+    align-items: center;
+}
+
+.vg-sidecard__portrait {
+    width: 90px;
+    height: 108px;
+    flex-shrink: 0;
+    margin-right: 14px;
+    border-width: 2px;
+}
+
+.vg-sidecard__who-words {
+    flex-shrink: 1;
+}
+
+.vg-sidecard__name {
+    font-size: 28px;
+    color: var(--bone);
+    margin-bottom: 2px;
+}
+
+.vg-sidecard__mix {
+    margin-top: 4px;
+}
+
+.vg-sidecard__share {
+    font-size: 13px;
+    letter-spacing: 1px;
+    margin-right: 10px;
+}
+
+.vg-sidecard__stamp {
+    font-size: 20px;
+    letter-spacing: 3px;
+    border-width: 3px;
+    padding: 2px 10px;
+    rotate: -6deg;
+    flex-shrink: 0;
+}
+
+.vg-sidecard__stamp--kept {
+    color: var(--alive);
+    border-color: var(--alive);
+}
+
+.vg-sidecard__stamp--not {
+    color: var(--blood-hi);
+    border-color: var(--blood-hi);
+}
+
+.vg-sidecard__way {
+    flex-wrap: wrap;
+}
+
+.vg-sidecard__tile {
+    min-width: 84px;
+    padding: 8px 10px;
+    margin: 0 6px 6px 0;
+    background-color: var(--raised);
+}
+
+.vg-sidecard__tile-top {
+    align-items: center;
+}
+
+.vg-sidecard__tile-value {
+    font-size: 22px;
+    color: var(--bone);
+    margin-left: 4px;
+}
+
+.vg-sidecard__tile-of {
+    font-size: 13px;
+    color: var(--faint);
+}
+
+.vg-sidecard__tile-what {
+    font-size: 11px;
+    color: var(--muted);
+}
+
+.vg-sidecard__box {
+    padding: 10px 12px;
+    margin-bottom: 8px;
+    background-color: var(--raised);
+}
+
+.vg-sidecard__box-title {
+    font-size: 12px;
+    letter-spacing: 2px;
+    color: var(--faint);
+    margin-bottom: 4px;
+}
+
+.vg-sidecard__opposite {
+    align-items: center;
+    margin-bottom: 4px;
+}
+
+.vg-sidecard__state {
+    font-size: 12px;
+}
+
+.vg-sidecard__state--alive {
+    color: var(--alive);
+}
+
+.vg-sidecard__state--dead {
+    color: var(--blood-hi);
+}
+
+.vg-sidecard__line {
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 6px;
+}
+
+.vg-sidecard__reading {
+    padding: 2px 0;
+}
+
+.vg-sidecard__reading-label {
+    font-size: 13px;
+    color: var(--bone);
+}
+
+.vg-sidecard__reading-value {
+    font-size: 15px;
+    color: var(--bone);
+}

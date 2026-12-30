@@ -9,9 +9,10 @@
 // carried from level to level; the map shows one level of the run at a time.
 // Playing happens in Unity's Game view, not here.
 //
-// The screen has two pages on the right (choose the expedition, then the
-// level) and two tabs on the left (the game's elements, and the Vanguard: the
-// Scout and the agents, with their report on the level).
+// The screen has pages on the right (choose the expedition, pick the player
+// on the square for One level, then the level) and two tabs on the left (the
+// game's elements, and the Vanguard: the Scout and the agents, with their
+// report on the level).
 //
 // The agents: each active persona plays the level on the map once, with the
 // damage counted the way the Scout counts it (ScoutMode), when the screen
@@ -41,9 +42,11 @@ namespace Playtester.Editor
     // the agents.
     public enum LeftTab { Elements, Scout }
 
-    // The right side's two pages: choosing the expedition (One level or
-    // Roguelite), and the level made for it.
-    public enum ToolPage { Expedition, Level }
+    // The right side's pages: choosing the expedition (One level or
+    // Roguelite), the level made for it, and, for One level, picking the
+    // player on the square before the level is made (SquarePage). The window
+    // keeps the page as a number, so new pages go at the end.
+    public enum ToolPage { Expedition, Level, Square }
 
     public class ToolState : IDisposable
     {

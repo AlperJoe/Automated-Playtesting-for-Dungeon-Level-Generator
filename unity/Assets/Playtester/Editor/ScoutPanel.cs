@@ -801,7 +801,7 @@ namespace Playtester.Editor
 
         // A thing on the map the hero can step on and take: not a wall, not
         // where it starts, not the goal.
-        static bool Takeable(GameDefinition game, ObjectDef o)
+        internal static bool Takeable(GameDefinition game, ObjectDef o)
         {
             if (o.Layer != Layer.Thing || o.HeroStart || o.Blocks) return false;
             foreach (Condition c in game.Goal.Win)
