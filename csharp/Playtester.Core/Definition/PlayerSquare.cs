@@ -91,6 +91,12 @@ namespace Playtester.Core
         public List<PointMeasure> Measures = new List<PointMeasure>();
         public List<PointFact> Facts = new List<PointFact>();
 
+        // The point table's file, relative to the levels folder, and the
+        // table once PointTable.LoadFor has read it. The table never changes,
+        // so every copy of the game shares it.
+        public string TableFile = "";
+        [NonSerialized] public PointTable Table;
+
         // The handle without a wish, on every scale.
         public const double Middle = 50;
 

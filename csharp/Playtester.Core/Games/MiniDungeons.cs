@@ -519,6 +519,7 @@ namespace Playtester.Core.Games
             g.Square = new PlayerSquare
             {
                 Scales = { "fight", "treasure" },
+                TableFile = "minidungeons/point-table.txt",
                 Measures =
                 {
                     new PointMeasure { Id = "hp_at_exit", Label = "HP at the exit", Unit = "HP|HP", Scale = "fight", Measure = "stat_left",

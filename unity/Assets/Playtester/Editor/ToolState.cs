@@ -106,7 +106,14 @@ namespace Playtester.Editor
         public ToolState()
         {
             Games = GameList.All();
-            foreach (var g in Games) Defaults.Add(g.Clone());
+            foreach (var g in Games)
+            {
+                // What the player at every point of the square paid on the
+                // development levels. Everything else works without it.
+                string problem = PointTable.LoadFor(g, Path.Combine(RepoRoot, "levels"));
+                if (problem.Length > 0) Debug.LogWarning(problem);
+                Defaults.Add(g.Clone());
+            }
         }
 
         public void Dispose()

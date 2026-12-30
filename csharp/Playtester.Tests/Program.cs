@@ -1272,6 +1272,25 @@ namespace Playtester.Tests
                 return 0;
             }
 
+            // --table [levels] [first number] [file] makes the point table of the
+            // square instead of running the tests (SquareTable.cs).
+            int table = Array.IndexOf(args, "--table");
+            if (table >= 0)
+            {
+                string[] rest = args.Skip(table + 1).ToArray();
+                root = FindRoot(args.Take(table).ToArray());
+                SetupBridgeSearch();
+                if (!GeneratorSource.BridgeAvailable(out string missing))
+                {
+                    Console.WriteLine(missing);
+                    return 1;
+                }
+                int count = rest.Length > 0 && int.TryParse(rest[0], out int c) ? c : 300;
+                ulong first = rest.Length > 1 && ulong.TryParse(rest[1], out ulong f) ? f : 1000;
+                SquareTable.Make(ScriptDir, LevelDir, count, first, rest.Length > 2 ? rest[2] : "");
+                return 0;
+            }
+
             // --evaluate [searches] [file] measures the generator's levels on new
             // numbers instead of running the tests (Evaluation.cs).
             int evaluate = Array.IndexOf(args, "--evaluate");
@@ -1366,6 +1385,7 @@ namespace Playtester.Tests
             TestSquare();
             TestCounterparts();
             TestFactRange();
+            TestPointTable();
 
             if (failures == 0)
             {

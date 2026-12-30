@@ -244,6 +244,20 @@ a fact's default range. The file gets every measure at every point as
 comma-separated values, with the counterpart and a column that says whether
 the point picks it. It takes a few minutes.
 
+## The point table
+
+`levels/minidungeons/point-table.txt` (`Checks/PointTable.cs`) holds what the
+player at every point of the square, in steps of 5, paid on the 300
+development levels: whether it reached the exit and each measure the point
+picks. The map facts of each level are in it once. `PointTable.LoadFor` puts
+it on the game, so the editor does not play these games itself.
+
+    LS_BRIDGE_DIR=build dotnet run --project csharp/Playtester.Tests -- --table [levels] [first number] [file]
+
+makes it again (6 to 10 minutes on 2 cores). Run it after a change to the
+generator, a persona, a bend or a measure; a test fails when the table is out
+of date.
+
 ## Measuring the generator's levels
 
     LS_BRIDGE_DIR=build dotnet run --project csharp/Playtester.Tests -- --evaluate [searches] [file]
