@@ -171,7 +171,7 @@ namespace Playtester.Editor
                         "The regular player is the neutral player of stage 3 with the care of stage 4, so dying costs it 10 and each HP left gives it 0.003. The scale runs from fear to desire, so its middle wants neither, and each want of the axis is at 0. It has 0.08 extra fights per game and walks the runner's way in 262 of 300 levels. In these levels, a player who wants nothing else already takes short ways."),
                     new Decision("6.6",
                         "The killer hunts almost every monster, far ones too (0.75 a kill). It drinks potions to keep fighting, and it expects 14 damage.",
-                        "0.75 is where fighting stops growing (6.3). Without a value for HP left, the killer drank fewer potions and fought less, because a potion is worth something only through HP left. So it keeps 0.003. Expecting 13 fits a fearless player, who expects less (4.3). It halves the games where the killer is cornered, from 42 to 21. The killer then dies in 8 of 300 levels. At 12 it would die in 27."),
+                        "0.75 is where fighting stops growing (6.3). Without a value for HP left, the killer drank fewer potions and fought less, because a potion is worth something only through HP left. So it keeps 0.003. It expects 14, like every persona, so the scales differ only in what each player wants. How bold a player is could become a scale of its own later. The killer then dies in 2 of 300 levels."),
                     new Decision("6.7",
                         "On the Vanguard tab, the killer's report has the fight scale. The player at any point from 0 to 100 plays the level, with its own report, its way on the map and WATCH.",
                         "The Vanguard tab is where the agents already play the level, so a designer can see in the same place how a more careful or a braver player gets through. Between two reference players the portrait shows both of them, split where the player stands. The player plays the level when the handle is let go, so dragging stays smooth."),
@@ -216,7 +216,7 @@ namespace Playtester.Editor
                     new Decision("8.2",
                         "The runner loses 0.03 a step and expects 14 damage. Its other weights are the regular player's.",
                         "Hurry stops changing anything at -0.03 a step, because -0.03 to -0.3 gave the same games. At -0.03 the runner skips the potion detours the regular player takes. Valuing HP left at 0 gave exactly the same games, so healing is not a separate want.\n\n" +
-                        "Expecting less damage makes the runner cut through monsters it expects to survive. Expecting 11 and expecting 9 gave the same games, so the runner stops at 11. A runner is a player who saves steps, so taking a hit to save them belongs to the same want. The boldness also belongs to the fight axis, and the researchers' panel can separate the two later.\n\n" +
+                        "It expects 14, like every persona, so it does not cut through monsters to save steps. How bold a player is could become a scale of its own later.\n\n" +
                         "[runner]"),
                     new Decision("8.3",
                         "The hunter gets 0.75 a treasure.",
@@ -507,14 +507,14 @@ namespace Playtester.Editor
                     new[] { "Both, 3 to 5 and 30 to 60", "100", "6.4", "234" },
                 });
             if (text == "[runner]")
-                return Table(new[] { "", "REGULAR", "HURRY ONLY", "CHOSEN" }, new[]
+                return Table(new[] { "", "REGULAR", "CHOSEN" }, new[]
                 {
-                    new[] { "Steps per game", "22.1", "21.7", "20.9" },
-                    new[] { "Potions per game", "1.27", "1.13", "1.04" },
-                    new[] { "HP at the exit", "29.4", "27.6", "26.6" },
-                    new[] { "Extra fights per game", "0.08", "0.14", "0.17" },
-                    new[] { "Deaths (of 300)", "0", "0", "1" },
-                    new[] { "Same way as the regular player (of 300)", "300", "255", "224" },
+                    new[] { "Steps per game", "22.1", "21.7" },
+                    new[] { "Potions per game", "1.27", "1.13" },
+                    new[] { "HP at the exit", "29.4", "27.6" },
+                    new[] { "Extra fights per game", "0.08", "0.14" },
+                    new[] { "Deaths (of 300)", "0", "0" },
+                    new[] { "Same way as the regular player (of 300)", "300", "255" },
                 });
             if (text.StartsWith("[chart-", System.StringComparison.Ordinal))
             {

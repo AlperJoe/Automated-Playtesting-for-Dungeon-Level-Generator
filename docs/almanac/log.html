@@ -682,7 +682,7 @@ table.small .no { color: var(--ink-soft); }
         <span class="label">Decision</span>
         <p class="dec__text">The killer hunts almost every monster, far ones too (0.75 a kill). It drinks potions to keep fighting, and it expects 14 damage.</p>
         <span class="label why">Why</span>
-        <p>0.75 is where fighting stops growing (6.3). Without a value for HP left, the killer drank fewer potions and fought less, because a potion is worth something only through HP left. So it keeps 0.003. Expecting 13 fits a fearless player, who expects less (4.3). It halves the games where the killer is cornered, from 42 to 21. The killer then dies in 8 of 300 levels. At 12 it would die in 27.</p>
+        <p>0.75 is where fighting stops growing (6.3). Without a value for HP left, the killer drank fewer potions and fought less, because a potion is worth something only through HP left. So it keeps 0.003. It expects 14, like every persona, so the scales differ only in what each player wants. How bold a player is could become a scale of its own later. The killer then dies in 2 of 300 levels.</p>
       </div>
     </article>
     <article class="dec" id="d6-7">
@@ -792,10 +792,10 @@ table.small .no { color: var(--ink-soft); }
         <p class="dec__text">The runner loses 0.03 a step and expects 14 damage. Its other weights are the regular player’s.</p>
         <span class="label why">Why</span>
         <p>Hurry stops changing anything at −0.03 a step, because −0.03 to −0.3 gave the same games. At −0.03 the runner skips the potion detours the regular player takes. Valuing HP left at 0 gave exactly the same games, so healing is not a separate want.</p>
-        <p>Expecting less damage makes the runner cut through monsters it expects to survive. Expecting 11 and expecting 9 gave the same games, so the runner stops at 11. A runner is a player who saves steps, so taking a hit to save them belongs to the same want. The boldness also belongs to the fight axis, and the researchers’ panel can separate the two later.</p>
+        <p>It expects 14, like every persona, so it does not cut through monsters to save steps. How bold a player is could become a scale of its own later.</p>
         <div class="table-wrap"><table class="small">
-          <thead><tr><th scope="col"></th><th scope="col" class="num">Regular</th><th scope="col" class="num">Hurry only (−0.03)</th><th scope="col" class="num">Chosen (−0.03, expects 11)</th></tr></thead>
-          <tbody><tr><td>Steps per game</td><td class="num">22.1</td><td class="num">21.7</td><td class="num">20.9</td></tr><tr><td>Potions per game</td><td class="num">1.27</td><td class="num">1.13</td><td class="num">1.04</td></tr><tr><td>HP at the exit</td><td class="num">29.4</td><td class="num">27.6</td><td class="num">26.6</td></tr><tr><td>Extra fights per game</td><td class="num">0.08</td><td class="num">0.14</td><td class="num">0.17</td></tr><tr><td>Deaths (of 300)</td><td class="num">0</td><td class="num">0</td><td class="num">1</td></tr><tr><td>Same way as the regular player (of 300)</td><td class="num">300</td><td class="num">255</td><td class="num">224</td></tr></tbody>
+          <thead><tr><th scope="col"></th><th scope="col" class="num">Regular</th><th scope="col" class="num">Chosen (−0.03)</th></tr></thead>
+          <tbody><tr><td>Steps per game</td><td class="num">22.1</td><td class="num">21.7</td></tr><tr><td>Potions per game</td><td class="num">1.27</td><td class="num">1.13</td></tr><tr><td>HP at the exit</td><td class="num">29.4</td><td class="num">27.6</td></tr><tr><td>Extra fights per game</td><td class="num">0.08</td><td class="num">0.14</td></tr><tr><td>Deaths (of 300)</td><td class="num">0</td><td class="num">0</td></tr><tr><td>Same way as the regular player (of 300)</td><td class="num">300</td><td class="num">255</td></tr></tbody>
         </table></div>
       </div>
     </article>
