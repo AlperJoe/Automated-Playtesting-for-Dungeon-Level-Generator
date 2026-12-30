@@ -1,19 +1,19 @@
-// Evaluates the designer's agent rules (Playtester.Tests --evaluate [searches] [file]).
+// Measures the generator's levels on new level numbers
+// (Playtester.Tests --evaluate [searches] [file]).
 //
-// For each setting below, the generation loop searches from new level
-// numbers (200000 + i*97, not the 300 levels the rules and scales were
-// measured on), and every level it delivers is measured four ways:
+// The generation loop searches from the numbers 200000 + i*97, not the 300
+// levels the scales and the square were measured on, and every level it
+// delivers is measured two ways:
 //   E1  without agents: the monsters the hero must fight, the monsters near
 //       and far from the shortest way, the treasures on it, and how far the
-//       other treasures lie from it. These show whether the levels change,
-//       and the proof does not rest on the agents that tested them.
-//   E2  by other players: the players at 25, 50 and 75 on each scale play
-//       the level, so a rule's effect can be seen beyond its two testers.
-//   E3  on other rolls: each rule that is on is checked again with 10 other
-//       damage rolls, to see how often its promise holds when chance differs.
-//   E4  across axes: the measures of the other scale's testers, to see that
-//       a rule leaves the other axis alone.
+//       other treasures lie from it.
+//   E2  by the players at 0, 25, 50, 75 and 100 on each scale.
 // It writes one JSON line per level to the file (or the screen).
+//
+// It used to compare the generator alone with settings of the four goals of
+// the thesis draft, which the square goal replaced (30 December). What is
+// left is the baseline. The settings of the square goal come with the new
+// evaluation.
 
 using System;
 using System.Collections.Generic;
@@ -29,26 +29,6 @@ namespace Playtester.Tests
     static class Evaluation
     {
         const ulong First = 200000, Step = 97;
-        const int Rolls = 10;
-
-        // A setting: which rules are on, with their ranges.
-        class Setting
-        {
-            public string Name;
-            public int[] Fight, Treasure;   // { min, max } or null when the rule is off
-        }
-
-        static readonly Setting[] Settings =
-        {
-            new Setting { Name = "generator" },
-            new Setting { Name = "fight 0-3", Fight = new[] { 0, 3 } },
-            new Setting { Name = "fight 3-5", Fight = new[] { 3, 5 } },
-            new Setting { Name = "fight 6-8", Fight = new[] { 6, 8 } },
-            new Setting { Name = "treasure 25-40", Treasure = new[] { 25, 40 } },
-            new Setting { Name = "treasure 30-60", Treasure = new[] { 30, 60 } },
-            new Setting { Name = "treasure 60-80", Treasure = new[] { 60, 80 } },
-            new Setting { Name = "both", Fight = new[] { 3, 5 }, Treasure = new[] { 30, 60 } },
-        };
 
         public static void Run(string scriptDir, int searches, string file)
         {
@@ -61,48 +41,34 @@ namespace Playtester.Tests
                     Console.WriteLine("cannot load the script: " + source.Error);
                     return;
                 }
-                foreach (Setting s in Settings)
+                int found = 0, tries = 0;
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                var reports = new List<GenerationReport>();
+                for (int i = 0; i < searches; ++i)
                 {
-                    GameDefinition game = MiniDungeons.Create();
-                    Set(game, "fights", s.Fight);
-                    Set(game, "treasure_detour", s.Treasure);
-                    int found = 0, tries = 0;
-                    var clock = System.Diagnostics.Stopwatch.StartNew();
-                    var reports = new List<GenerationReport>();
-                    for (int i = 0; i < searches; ++i)
-                    {
-                        GenerationReport r = GenerationLoop.GenerateUntilPass(game, source, First + (ulong)i * Step);
-                        tries += r.Tries;
-                        if (!r.Passed) continue;
-                        ++found;
-                        reports.Add(r);
-                    }
-                    double ms = clock.Elapsed.TotalMilliseconds / searches;
-                    foreach (GenerationReport r in reports) output.AppendLine(Line(game, s, r));
-                    Console.WriteLine(s.Name + ": found " + found + " of " + searches + ", " +
-                                      F(tries / (double)searches) + " tries and " + F(ms) + " ms per search");
+                    GenerationReport r = GenerationLoop.GenerateUntilPass(probe, source, First + (ulong)i * Step);
+                    tries += r.Tries;
+                    if (!r.Passed) continue;
+                    ++found;
+                    reports.Add(r);
                 }
+                double ms = clock.Elapsed.TotalMilliseconds / searches;
+                foreach (GenerationReport r in reports) output.AppendLine(Line(probe, r));
+                Console.WriteLine("generator: found " + found + " of " + searches + ", " + F(tries / (double)searches) + " tries and " +
+                                  F(ms) + " ms per search");
             }
             if (string.IsNullOrEmpty(file)) Console.Write(output);
             else File.WriteAllText(file, output.ToString());
         }
 
-        static void Set(GameDefinition game, string rule, int[] range)
-        {
-            game.CheckSetting(rule, "enabled").Value = range != null ? 1 : 0;
-            if (range == null) return;
-            game.CheckSetting(rule, "min").Value = range[0];
-            game.CheckSetting(rule, "max").Value = range[1];
-        }
-
         // One delivered level as a JSON line.
-        static string Line(GameDefinition game, Setting s, GenerationReport r)
+        static string Line(GameDefinition game, GenerationReport r)
         {
             Level level = r.Level;
             ulong seed = r.Seed;
             var v = new List<string>
             {
-                Q("setting") + ":" + Q(s.Name),
+                Q("setting") + ":" + Q("generator"),
                 Q("seed") + ":" + seed,
                 Q("tries") + ":" + r.Tries,
             };
@@ -136,7 +102,7 @@ namespace Playtester.Tests
             v.Add(Q("treasure_distance") + ":" + F(treasureDistances.Count > 0 ? treasureDistances.Average() : 0));
             v.Add(Q("shortest") + ":" + Math.Max(0, way.Count - 1));
 
-            // The four testers, and E2: the players at 25, 50 and 75 on each scale.
+            // E2: the players at 0, 25, 50, 75 and 100 on each scale.
             foreach (Spectrum sp in game.Spectra)
                 foreach (int h in new[] { 0, 25, 50, 75, 100 })
                 {
@@ -147,16 +113,6 @@ namespace Playtester.Tests
                           "," + Q("won") + ":" + (t.Result == PlayResult.Won ? 1 : 0) + "}");
                 }
 
-            // E3: each rule that is on, checked again with other rolls.
-            foreach (string id in new[] { "fights", "treasure_detour" })
-            {
-                Check rule = game.Goal.Checks.Find(c => c.Id == id);
-                if (Def.Setting(rule, "enabled", 0) == 0) continue;
-                int held = 0;
-                for (int k = 1; k <= Rolls; ++k)
-                    if (Checks.Measure(game, level, rule, unchecked(seed + (ulong)k * 7919UL)).Passed) ++held;
-                v.Add(Q("rolls_" + id) + ":" + held);
-            }
             return "{" + string.Join(",", v) + "}";
         }
 

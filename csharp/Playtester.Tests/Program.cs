@@ -1234,25 +1234,6 @@ namespace Playtester.Tests
                 return 0;
             }
 
-            // --screen-sim [levels] [first number] is a dry run of the planned
-            // persona screen (ScreenSim.cs).
-            int screenSim = Array.IndexOf(args, "--screen-sim");
-            if (screenSim >= 0)
-            {
-                string[] rest = args.Skip(screenSim + 1).ToArray();
-                root = FindRoot(args.Take(screenSim).ToArray());
-                SetupBridgeSearch();
-                if (!GeneratorSource.BridgeAvailable(out string missing))
-                {
-                    Console.WriteLine(missing);
-                    return 1;
-                }
-                int count = rest.Length > 0 && int.TryParse(rest[0], out int c) ? c : 300;
-                ulong first = rest.Length > 1 && ulong.TryParse(rest[1], out ulong f) ? f : 1000;
-                ScreenSim.Run(ScriptDir, count, first);
-                return 0;
-            }
-
             // --corners [levels] [first number] measures the combined players
             // instead of running the tests (CornerReport.cs).
             int corners = Array.IndexOf(args, "--corners");
@@ -1291,44 +1272,8 @@ namespace Playtester.Tests
                 return 0;
             }
 
-            // --limits [check ids] measures the slider limits of the player-list
-            // rules instead of running the tests (LimitsReport.cs).
-            int limits = Array.IndexOf(args, "--limits");
-            if (limits >= 0)
-            {
-                string[] rest = args.Skip(limits + 1).ToArray();
-                root = FindRoot(args.Take(limits).ToArray());
-                SetupBridgeSearch();
-                if (!GeneratorSource.BridgeAvailable(out string missing))
-                {
-                    Console.WriteLine(missing);
-                    return 1;
-                }
-                LimitsReport.Run(ScriptDir, rest.ToList());
-                return 0;
-            }
-
-            // --settings [first row] [last row] searches with many settings of
-            // the agent rules and prints one table (SettingsTable.cs).
-            int settingsFlag = Array.IndexOf(args, "--settings");
-            if (settingsFlag >= 0)
-            {
-                string[] rest = args.Skip(settingsFlag + 1).ToArray();
-                root = FindRoot(args.Take(settingsFlag).ToArray());
-                SetupBridgeSearch();
-                if (!GeneratorSource.BridgeAvailable(out string missing))
-                {
-                    Console.WriteLine(missing);
-                    return 1;
-                }
-                int from = rest.Length > 0 && int.TryParse(rest[0], out int a) ? a : 0;
-                int to = rest.Length > 1 && int.TryParse(rest[1], out int b) ? b : SettingsTable.Count - 1;
-                SettingsTable.Run(ScriptDir, from, to);
-                return 0;
-            }
-
-            // --evaluate [searches] [file] evaluates the designer's agent rules
-            // instead of running the tests (Evaluation.cs).
+            // --evaluate [searches] [file] measures the generator's levels on new
+            // numbers instead of running the tests (Evaluation.cs).
             int evaluate = Array.IndexOf(args, "--evaluate");
             if (evaluate >= 0)
             {
@@ -1415,9 +1360,6 @@ namespace Playtester.Tests
             TestAgentsOnPaperLevels();
             TestPilots();
             TestPersonasPlayAsIntended();
-            TestFightRule();
-            TestTreasureRule();
-            TestPlayersRules();
             TestPriceMeasures();
             TestTreasuresLeft();
             TestMapFacts();

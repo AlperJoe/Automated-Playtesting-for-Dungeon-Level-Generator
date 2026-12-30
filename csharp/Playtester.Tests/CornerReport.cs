@@ -8,9 +8,7 @@
 // one does. The two corners are the treasure-loving coward (fight 0,
 // treasure 100) and the treasure-loving killer (fight 100, treasure 100).
 // It answers two questions: does a combined player do both things at once,
-// and does the treasure-loving coward take less treasure on some levels? It
-// also prints how spread the treasure counts and the HP at the exit are, so
-// that the measures of the new rules can be chosen from them.
+// and does the treasure-loving coward take less treasure on some levels?
 
 using System;
 using System.Collections.Generic;
@@ -103,31 +101,6 @@ namespace Playtester.Tests
                     Console.WriteLine("Where it takes fewer, the gap is " + string.Join(", ",
                         Enumerable.Range(1, 7).Where(k => gaps.Contains(k)).Select(k => k + " in " + gaps.Count(x => x == k))) + ".");
 
-                // The third rule: both corners reach the exit and take at least N treasures.
-                Console.WriteLine();
-                Console.WriteLine("Both corners reach the exit and take at least N treasures (levels of " + n + ")");
-                Console.WriteLine("| N | both | treasure-loving coward alone | treasure-loving killer alone |");
-                Console.WriteLine("|---|---|---|---|");
-                for (int k = 1; k <= 7; ++k)
-                {
-                    bool C(Games g, int i) => g.Traces[i].Result == PlayResult.Won && g.Treasures[i] >= k;
-                    Console.WriteLine("| " + k + " | " + Enumerable.Range(0, n).Count(i => C(tlc, i) && C(tlk, i)) + " | " +
-                                      Enumerable.Range(0, n).Count(i => C(tlc, i)) + " | " +
-                                      Enumerable.Range(0, n).Count(i => C(tlk, i)) + " |");
-                }
-
-                // A close call: a player reaches the exit with little HP left.
-                Console.WriteLine();
-                Console.WriteLine("HP at the exit: won levels in each band (of " + n + "); deaths count as 0 and are left out");
-                Console.WriteLine("| player | 1-5 | 6-10 | 11-20 | 21-30 | 31-40 | 41+ | deaths |");
-                Console.WriteLine("|---|---|---|---|---|---|---|---|");
-                foreach (Games g in all)
-                {
-                    int Band(int lo, int hi) => Enumerable.Range(0, n).Count(i => g.Traces[i].Result == PlayResult.Won && g.Hp[i] >= lo && g.Hp[i] <= hi);
-                    Console.WriteLine("| " + g.Name + " | " + Band(1, 5) + " | " + Band(6, 10) + " | " + Band(11, 20) + " | " +
-                                      Band(21, 30) + " | " + Band(31, 40) + " | " + Band(41, 999) + " | " +
-                                      g.Traces.Count(t => t.Result == PlayResult.Lost) + " |");
-                }
             }
         }
 

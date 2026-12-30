@@ -175,52 +175,21 @@ Run it again after a change to the generator or to a persona.
 
 ## Rules that play agents
 
-A designer rule can play agents (`CheckKind.SpectrumEnds`). The two ends of
-a spectrum play the level once, with the damage rolled from the level's own
-number. The rule names its measures in the definition (`TopMeasure` and
-`TopUnit` for the high end, `BottomMeasure`, `BottomUnit` and
-`BottomAtMost` for the low end), and `Agents/Measures.cs` reads them from a
-game: `steps`, `extra_steps` (steps beyond the shortest way to the exit),
-`extra_threats` (fights beyond the fewest needed), `threats_left` (monsters
-left alive), `stat_left` (the main stat at the end, 0 when lost) and
-`taken:<object>`. MiniDungeons has two such rules:
+A designer rule can play agents (`Check.NeedsAgents`). In the generation loop
+(`Checks/GenerationLoop.cs`) the agents play last, only on a level that kept
+every rule without agents, with the damage rolled from the level's own
+number. The four goals of the thesis draft are gone (30 December).
 
-- `fights`, "Monsters for a monster killer": the killer's `extra_threats`
-  from 3 to 5 and the exit reached, and the coward's `stat_left` at least 30
-  (a quiet setting).
-- `treasure_detour`, "Treasure worth a detour": the hunter's `extra_steps`
-  from 30 to 60 and the exit reached, and the runner's `taken:treasure` at
-  most 1 (a quiet setting).
+`Agents/Measures.cs` reads named measures from a game: `steps`, `extra_steps`
+(steps beyond the shortest way to the exit), `extra_threats` (fights beyond
+the fewest needed), `threats_left` (monsters left alive), `stat_left` (the
+main stat at the end, 0 when lost) and `taken:<object>`. The scales and the
+square name their measures from this list.
 
-In the generation loop (`Checks/GenerationLoop.cs`) the agents play last:
-only on a level that kept every rule without agents, the low end only when
-the high end passed, and a later agent rule waits once an earlier one
-failed. The level that is shown is checked in full, and
-`GenerationLoop.AddRolls` checks each agent rule on it again with 10 other
-damage rolls (`CheckResult.RollsHeld`), which takes about 0.1 s a rule.
-
-A rule can also name a list of players (`CheckKind.Players`). Each player
-(`PlayerGoal`) is a point on one or more scales, or a persona by id, with a
-named measure and the ids of the settings that hold its range; it must
-reach the exit with its measure inside the range. The players play in
-order, and in the generation loop a later player plays only when the ones
-before it passed. A point on two scales is a combined player
-(`Spectrum.Combine`): it starts from the regular player and takes the move
-of each scale, weight by weight, so (50, 50) is the regular player and a
-player at 50 on one scale is the other scale's player. MiniDungeons has two
-such rules:
-
-- `treasure_for_all`, "Treasure for cowards and killers": the
-  treasure-loving coward (fight 0, treasure 100) and the treasure-loving
-  killer (fight 100, treasure 100) both reach the exit with `taken:treasure`
-  at least 6.
-- `close_call`, "A close call for the killer": the killer reaches the exit
-  with `stat_left` from 1 to 5.
-
-`--calibrate` skips the rules that play agents. Their limits were measured
-with the same method (a value is offered when 50 tries find a level for at
-least 70% of the numbers) by a separate program, and the numbers are in the
-comments of the two rules in `Games/MiniDungeons.cs`.
+A point on two scales is a combined player (`Spectrum.Combine`): it starts
+from the regular player and takes the move of each scale, weight by weight,
+so (50, 50) is the regular player and a player at 50 on one scale is the
+other scale's player.
 
 ## The square
 
@@ -275,33 +244,24 @@ a fact's default range. The file gets every measure at every point as
 comma-separated values, with the counterpart and a column that says whether
 the point picks it. It takes a few minutes.
 
-## Evaluating the rules
+## Measuring the generator's levels
 
     LS_BRIDGE_DIR=build dotnet run --project csharp/Playtester.Tests -- --evaluate [searches] [file]
 
-For 8 settings (the generator alone, three fight ranges, three treasure
-ranges and both rules), it searches from new level numbers (200000, 200097
-and so on; 100 searches by default) and measures every level it delivers
-four ways: without agents (where the monsters and the treasures lie), by
-the players at 25, 50 and 75 on each scale, on 10 other damage rolls, and by
-the other scale's testers. It writes one JSON line per level to the file, or
-to the screen. The methodology's stage 11 is made from its output.
+It searches from new level numbers (200000, 200097 and so on; 100 searches by
+default) with the generator alone, and measures every level it delivers two
+ways: without agents (where the monsters and the treasures lie), and by the
+players at 0, 25, 50, 75 and 100 on each scale. It writes one JSON line per
+level to the file, or to the screen. The settings of the four old goals are
+gone, and the settings of the square goal come with the new evaluation.
 
-## Measuring the combined players, the new limits and many settings
+## Measuring the combined players
 
     LS_BRIDGE_DIR=build dotnet run --project csharp/Playtester.Tests -- --corners [levels] [first number]
-    LS_BRIDGE_DIR=build dotnet run --project csharp/Playtester.Tests -- --limits [check ids]
-    LS_BRIDGE_DIR=build dotnet run --project csharp/Playtester.Tests -- --settings [first row] [last row]
 
-`--corners` lets the coward, the killer, the hunter and the two combined
-players play the 300 development levels and prints what each one does, how
-spread their treasures and HP are, and how many levels the shared treasure
-rule would pass for each number of treasures. `--limits` measures the
-slider limits of the player-list rules like `--calibrate`. `--settings`
-searches 100 times from the new level numbers for each of 34 settings and
-prints one table row per setting (found, tries, ms per search); for the
-default of each agent rule it also checks the delivered levels on 10 other
-damage rolls. The rows can be split between two runs.
+It lets the coward, the killer, the hunter and the two combined players play
+the 300 development levels and prints what each one does and how spread their
+treasures are.
 
 ## Measuring the personas
 
