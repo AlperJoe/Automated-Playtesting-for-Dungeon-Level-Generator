@@ -560,7 +560,7 @@ namespace Playtester.Core.Games
             // On these levels the regular player already walks the shortest
             // way, so the half from 0 to 50 changes little. Most of the
             // change in treasure comes between 50 and 60 (1.10 treasures a
-            // game at 50, 6.17 at 60, 6.85 at 100).
+            // game at 50, 5.78 at 60, 6.85 at 100).
             // Only the player at the top of each spectrum is switched on (the
             // killer, the hunter). The others are switched off (Active =
             // false): the tool does not show or play them on their own, and
@@ -614,12 +614,13 @@ namespace Playtester.Core.Games
                     Description = "How a player feels about monsters: fear, none, or desire.",
                     LowMeasure = "stat_left", HighMeasure = "extra_threats",
                     LowColor = 0x3FA592, HighColor = 0xC8352B,   // calm green-blue for fear, blood red for desire
-                    // Measured on 300 levels (Playtester.Tests --scales): each
-                    // step of 5 of the handle changes the HP at the exit by
-                    // about 0.5 below 50 and the extra fights by about 0.5
-                    // above it. Straight, 84% of the change in fights came by 70.
+                    // Measured on 300 levels (Playtester.Tests --scales, 30
+                    // December, every persona expecting 14): each step of 5 of
+                    // the handle changes the HP at the exit by about 0.5 below
+                    // 50 and the extra fights by about 0.5 above it. Straight,
+                    // 85% of the change in fights came by 70.
                     Bend = { 0, 17.65, 28.13, 34.04, 36.16, 40.43, 42.55, 44.68, 47.05, 48.93, 50,
-                             53.46, 54.13, 55.46, 56.8, 58.13, 60.8, 63.8, 67.46, 72.8, 100 },
+                             53.46, 54.13, 55.46, 56.8, 58.13, 60.8, 63.46, 67.2, 72.13, 100 },
                     Points =
                     {
                         new SpectrumPoint(0, "coward"),
@@ -638,13 +639,11 @@ namespace Playtester.Core.Games
                     // Measured the same way. Straight, 97% of the change in
                     // treasure came by 70. The play changes in jumps that no
                     // bend can split: a treasure becomes worth a detour of 2
-                    // more steps about every 1.33 points above 50, and below 50
-                    // the expected damage moved in whole steps, at 8.3, 25 and
-                    // 41.7. So on the runner's half some steps change nothing.
-                    // Both bends were measured while the killer expected 13
-                    // damage and the runner 11, and not again since every
-                    // persona expects 14 (29 December).
-                    Bend = { 0, 8.34, 25.01, 25.01, 25.01, 37.49, 37.49, 41.66, 41.66, 41.66, 50,
+                    // more steps about every 1.33 points above 50. The runner's
+                    // half changes only 0.4 steps a game in all, most of it in
+                    // one jump at 37.5, so the handles from 10 to 35 are the
+                    // same player.
+                    Bend = { 0, 22.49, 37.49, 37.49, 37.49, 37.49, 37.49, 37.49, 44.99, 48.74, 50,
                              51.34, 51.99, 52.66, 53.93, 54.66, 55.66, 57.46, 59.46, 64.07, 100 },
                     Points =
                     {
