@@ -416,7 +416,7 @@ table.small .no { color: var(--ink-soft); }
         <span class="label">Decision</span>
         <p class="dec__text">Start with three personas from Holmgård et al. (2014): the shortcut runner, the monster killer and the treasure hunter. The neutral player is their Exit persona, which loses 0.01 for each step and gets 0.5 for the exit.</p>
         <span class="label why">Why</span>
-        <p>These are the motivations I see in MiniDungeons, and the weights come from published work. The coward, the other end of the fight axis, joined later as the 0 end of the fight scale (stage 06). The killer moved to the other end of that scale, and its weight changed from 1 to 0.75 a kill. The runner and the hunter later became the two ends of the treasure scale (stage 08). The runner then lost 0.03 a step and expected 11 damage, and the hunter got 0.75 a treasure.</p>
+        <p>These are the motivations I see in MiniDungeons, and the weights come from published work. The coward, the other end of the fight axis, joined later as the 0 end of the fight scale (stage 06). The killer moved to the other end of that scale, and its weight changed from 1 to 0.75 a kill. The runner and the hunter later became the two ends of the treasure scale (stage 08). The runner then lost 0.03 a step and expected 14 damage, and the hunter got 0.75 a treasure.</p>
       </div>
     </article>
     <article class="dec" id="d3-3">
@@ -680,7 +680,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="dec__id">6.6</div>
       <div class="dec__body">
         <span class="label">Decision</span>
-        <p class="dec__text">The killer hunts almost every monster, far ones too (0.75 a kill). It drinks potions to keep fighting, and it expects 13 damage.</p>
+        <p class="dec__text">The killer hunts almost every monster, far ones too (0.75 a kill). It drinks potions to keep fighting, and it expects 14 damage.</p>
         <span class="label why">Why</span>
         <p>0.75 is where fighting stops growing (6.3). Without a value for HP left, the killer drank fewer potions and fought less, because a potion is worth something only through HP left. So it keeps 0.003. Expecting 13 fits a fearless player, who expects less (4.3). It halves the games where the killer is cornered, from 42 to 21. The killer then dies in 8 of 300 levels. At 12 it would die in 27.</p>
       </div>
@@ -789,7 +789,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="dec__id">8.2</div>
       <div class="dec__body">
         <span class="label">Decision</span>
-        <p class="dec__text">The runner loses 0.03 a step and expects 11 damage. Its other weights are the regular player’s.</p>
+        <p class="dec__text">The runner loses 0.03 a step and expects 14 damage. Its other weights are the regular player’s.</p>
         <span class="label why">Why</span>
         <p>Hurry stops changing anything at −0.03 a step, because −0.03 to −0.3 gave the same games. At −0.03 the runner skips the potion detours the regular player takes. Valuing HP left at 0 gave exactly the same games, so healing is not a separate want.</p>
         <p>Expecting less damage makes the runner cut through monsters it expects to survive. Expecting 11 and expecting 9 gave the same games, so the runner stops at 11. A runner is a player who saves steps, so taking a hit to save them belongs to the same want. The boldness also belongs to the fight axis, and the researchers’ panel can separate the two later.</p>
