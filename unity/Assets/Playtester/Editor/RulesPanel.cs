@@ -71,8 +71,10 @@ namespace Playtester.Editor
                 foreach (List<Param> list in new[] { o.Placement, o.Properties })
                     foreach (Param p in list)
                         if (p.Visible && p.Editable) cards.Add(SettingCard(window, o, p));
+            // The square goal is not a card here: a point is picked on the
+            // square, and that screen is not built yet.
             foreach (Check check in game.Goal.Checks)
-                if (Switchable(check)) cards.Add(OrderCard(window, check));
+                if (Switchable(check) && check.Kind != CheckKind.Square) cards.Add(OrderCard(window, check));
             block.Add(cards);
             return block;
         }

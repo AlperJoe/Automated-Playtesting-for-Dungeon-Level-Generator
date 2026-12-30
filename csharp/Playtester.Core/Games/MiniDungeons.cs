@@ -343,7 +343,31 @@ namespace Playtester.Core.Games
                 },
             };
 
-            g.Goal.Checks = new List<Check> { connectivity, distance, threats, survival, cases };
+            // The designer's goal (the decisions of 29 and 30 December): a
+            // point on the square of the fight and the treasure scale. The
+            // player at that point plays every new level, and the level is kept
+            // when the player reaches the exit and pays its prices within the
+            // ranges (SquareGoal). It replaces the four goals of the thesis
+            // draft. It is off until the designer picks a point, and the ranges
+            // stand with the square's measures below.
+            var square = new Check
+            {
+                Id = "square",
+                Label = "A player on the square",
+                Help = "The player at the chosen point reaches the exit, and what its wishes cost it lies in the ranges.",
+                Hint = "Widen a range, or choose another point.",
+                Kind = CheckKind.Square,
+                NeedsAgents = true,
+                Settings =
+                {
+                    Toggle(SquareGoal.Enabled, "On", false),
+                    Number("fight", "Fight", 50, 0, 100, "The point's place on the fight scale."),
+                    Number("treasure", "Treasure", 50, 0, 100, "The point's place on the treasure scale."),
+                    Toggle(SquareGoal.Guard, "Guard", false, "The opposite player must reach the exit too, with its own prices in their ranges."),
+                },
+            };
+
+            g.Goal.Checks = new List<Check> { connectivity, distance, threats, survival, cases, square };
 
             // ── Personas ────────────────────────────────────────────────────
             // Every persona starts from one neutral player: it loses 0.01 a
@@ -516,6 +540,11 @@ namespace Playtester.Core.Games
             //     its side uses two map facts instead. The treasures on the
             //     shortest way have a range, because treasure is a choice only
             //     when it does not lie on the way.
+            // On each side one price decides whether a level is kept (CanDecide,
+            // SquareGoal). A fighter's is HP at the exit, because fighting is
+            // paid in HP. HP kept is a gain, so it never decides. The numbers
+            // in the ranges below only say how far a range can go; the default
+            // range of a point comes from the point table.
             g.Square = new PlayerSquare
             {
                 Scales = { "fight", "treasure" },
@@ -523,26 +552,26 @@ namespace Playtester.Core.Games
                 Measures =
                 {
                     new PointMeasure { Id = "hp_at_exit", Label = "HP at the exit", Unit = "HP|HP", Scale = "fight", Measure = "stat_left",
-                                       Sides = { ScaleSide.Above, ScaleSide.Any } },
+                                       Sides = { ScaleSide.Above, ScaleSide.Any }, CanDecide = true, Range = PriceRange(0, 40) },
                     new PointMeasure { Id = "monsters_left", Label = "Monsters left alive", Unit = "monster|monsters", Scale = "fight", Measure = "threats_left",
                                        Sides = { ScaleSide.Above, ScaleSide.Any } },
                     new PointMeasure { Id = "caution_steps", Label = "Steps added by caution", Unit = "step|steps", Scale = "fight", Measure = "steps_added",
-                                       Sides = { ScaleSide.Below, ScaleSide.Any } },
+                                       Sides = { ScaleSide.Below, ScaleSide.Any }, CanDecide = true, Range = PriceRange(-200, 200) },
                     new PointMeasure { Id = "treasures_left", Label = "Treasures left", Unit = "treasure|treasures", Scale = "fight", Measure = "left:treasure",
-                                       Sides = { ScaleSide.Below, ScaleSide.Any } },
+                                       Sides = { ScaleSide.Below, ScaleSide.Any }, CanDecide = true, Range = PriceRange(0, 7) },
                     new PointMeasure { Id = "hp_kept", Label = "HP kept", Unit = "HP|HP", Scale = "fight", Measure = "stat_kept",
                                        Sides = { ScaleSide.Below, ScaleSide.Any } },
                     new PointMeasure { Id = "treasure_steps", Label = "Steps added for treasure", Unit = "step|steps", Scale = "treasure", Measure = "steps_added",
-                                       Sides = { ScaleSide.Any, ScaleSide.Above } },
+                                       Sides = { ScaleSide.Any, ScaleSide.Above }, CanDecide = true, Range = PriceRange(-200, 200) },
                     new PointMeasure { Id = "hp_given_up", Label = "HP given up", Unit = "HP|HP", Scale = "treasure", Measure = "stat_given_up",
-                                       Sides = { ScaleSide.Any, ScaleSide.Above } },
+                                       Sides = { ScaleSide.Any, ScaleSide.Above }, CanDecide = true, Range = PriceRange(-40, 40) },
                 },
                 Facts =
                 {
                     new PointFact { Fact = "shortest_way", Label = "Length of the shortest way", Unit = "step|steps",
                                     Sides = { ScaleSide.Any, ScaleSide.Below } },
                     new PointFact { Fact = "on_shortest_way:treasure", Label = "Treasures on the shortest way", Unit = "treasure|treasures",
-                                    Sides = { ScaleSide.Any, ScaleSide.Below },
+                                    Sides = { ScaleSide.Any, ScaleSide.Below }, DefaultMin = 0, DefaultMax = 1,
                                     Range =
                                     {
                                         Number("min", "At least", 0, 0, 7, "Lowest number of treasures allowed on the shortest way."),
@@ -561,5 +590,13 @@ namespace Playtester.Core.Games
             for (int i = 0; i <= 10; ++i) g.LevelFiles.Add("map" + i + ".txt");
             return g;
         }
+
+        // The range of a price that can decide, from the lowest to the highest
+        // value it can have. SquareGoal.Pick sets it to the point's default.
+        static List<Param> PriceRange(int lowest, int highest) => new List<Param>
+        {
+            Number("min", "At least", 0, lowest, highest, "Lowest price allowed."),
+            Number("max", "At most", 0, lowest, highest, "Highest price allowed."),
+        };
     }
 }

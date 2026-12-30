@@ -178,7 +178,8 @@ Run it again after a change to the generator or to a persona.
 A designer rule can play agents (`Check.NeedsAgents`). In the generation loop
 (`Checks/GenerationLoop.cs`) the agents play last, only on a level that kept
 every rule without agents, with the damage rolled from the level's own
-number. The four goals of the thesis draft are gone (30 December).
+number. MiniDungeons has one such rule, the goal on the square below. It
+replaced the four goals of the thesis draft (30 December).
 
 `Agents/Measures.cs` reads named measures from a game: `steps`, `extra_steps`
 (steps beyond the shortest way to the exit), `extra_threats` (fights beyond
@@ -230,9 +231,7 @@ must fight). `PointResult.Facts` keeps them apart from the agents' values.
 When several ways are equally short, `on_shortest_way` gives the most that any
 of them passes. On the runner's side the treasures on the shortest way have a
 range, at most 1 by default (`PointFact.Range`), so then no shortest way
-passes more. `PointResult.FactsInRange` says whether a level lies in it. The
-range is a designer value like a check's limits, but no screen shows it yet
-and the generation loop does not use it.
+passes more.
 
     LS_BRIDGE_DIR=build dotnet run --project csharp/Playtester.Tests -- --square [levels] [first number] [file]
 
@@ -244,19 +243,60 @@ a fact's default range. The file gets every measure at every point as
 comma-separated values, with the counterpart and a column that says whether
 the point picks it. It takes a few minutes.
 
-## The point table
+## The goal on the square
 
-`levels/minidungeons/point-table.txt` (`Checks/PointTable.cs`) holds what the
-player at every point of the square, in steps of 5, paid on the 300
-development levels: whether it reached the exit and each measure the point
-picks. The map facts of each level are in it once. `PointTable.LoadFor` puts
-it on the game, so the editor does not play these games itself.
+The designer's goal is one point on the square (`Checks/SquareGoal.cs`). The
+player at that point plays every new level, and the level is kept when the
+player reaches the exit and pays its prices within the ranges. The goal is
+the check `square` (`CheckKind.Square`). It is off until
+`SquareGoal.Pick` sets a point. No screen picks one yet.
+
+Each side of the point has one deciding price:
+
+| Side | Deciding price |
+|---|---|
+| fight above 50 | HP at the exit |
+| fight below 50 | steps added by caution or treasures left, the one that is above 0 in more development levels |
+| treasure above 50 | steps added for treasure or HP given up, the one that is above 0 in more development levels |
+| treasure below 50 | the map fact treasures on the shortest way, at most 1 by default |
+| 50 | none; at (50, 50) there is nothing to test |
+
+Only the levels where the point's player reached the exit count. The default
+range of a price is the middle half of the levels where it is above 0. A
+range is offered when at least 8 of the 300 development levels pass with it,
+because a search of 50 tries then finds a level for at least 70 of 100 level
+numbers (`SquareGoal.Offers`). Each end moves on its own while everything
+else stays at its default. A price whose own default is not offered is left
+out at that point.
+
+The point and the ranges are designer values (`DesignerValues`):
+`check/square/enabled`, `check/square/fight`, `check/square/treasure`,
+`check/square/guard`, and `square/<price or map fact>/min` and `max`.
+
+`CheckResult.Square` holds the player with each deciding price, its value and
+its range, and why it failed: the player died, a price was out of its range,
+or the map fact was. For the level that is shown,
+`GenerationLoop.AddSideCard` also records what other players do
+(`GenerationReport.SideCard`): the point's other prices, the prices of the
+opposite point (100 − fight, 100 − treasure), how many of the points within 5
+pay the same prices within the same ranges, and any deaths. That is
+information and never changes whether a level passes. The designer can turn
+the opposite point into a guard (`check/square/guard`): then it must reach the
+exit too, with its own deciding prices in their ranges.
+
+All of this is read from the point table, `levels/minidungeons/point-table.txt`
+(`Checks/PointTable.cs`): what the player at every point, in steps of 5, paid
+on the 300 development levels. `PointTable.LoadFor` puts it on the game.
 
     LS_BRIDGE_DIR=build dotnet run --project csharp/Playtester.Tests -- --table [levels] [first number] [file]
+    dotnet run --project csharp/Playtester.Tests -- --ranges [file]
+    LS_BRIDGE_DIR=build dotnet run --project csharp/Playtester.Tests -- --find fight,treasure [fight,treasure ...]
 
-makes it again (6 to 10 minutes on 2 cores). Run it after a change to the
-generator, a persona, a bend or a measure; a test fails when the table is out
-of date.
+`--table` makes the table again (6 to 10 minutes on 2 cores). Run it after a
+change to the generator, a persona, a bend or a measure; a test fails when
+the table is out of date. `--ranges` prints the deciding prices, the default
+ranges and the offered values of every point. `--find` checks the count with
+100 real searches at each point given.
 
 ## Measuring the generator's levels
 

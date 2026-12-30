@@ -1,5 +1,7 @@
 // The point table: what the player at every point of the square paid on the
-// development levels, so the editor never has to play those games itself.
+// development levels. The tool reads from it which price decides at a point,
+// that price's default range and the ranges it can offer (SquareGoal), so the
+// editor never has to play those games itself.
 //
 // Points lie on steps of 5 on every scale. For each point and each level the
 // table holds whether the player reached the goal and the value of each

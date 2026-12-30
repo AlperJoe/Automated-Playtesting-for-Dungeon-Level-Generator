@@ -20,6 +20,9 @@ namespace Playtester.Core
         public string Reason = "";
         public List<int> Cells = new List<int>(); // problem tiles, or the path that was measured
         public int Value = -1;                    // the measured number, when there is one
+        // The check of the designer's square goal: the chosen point's player,
+        // then the guard when it is on (SquareGoal).
+        public List<SquarePlayer> Square = new List<SquarePlayer>();
     }
 
     public static class Checks
@@ -70,6 +73,7 @@ namespace Playtester.Core
                 case CheckKind.ThreatsOnWay: return Threats(game, level, check);
                 case CheckKind.Survival:     return Survival(game, level, check, seed);
                 case CheckKind.Cases:        return Cases(game, level, check, seed);
+                case CheckKind.Square:       return SquareGoal.Run(game, level, check, seed, fast);
             }
             return NotRun(check, "Unknown kind of check.");
         }

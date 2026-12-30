@@ -1272,18 +1272,30 @@ namespace Playtester.Tests
                 return 0;
             }
 
-            // --table [levels] [first number] [file] makes the point table of the
-            // square instead of running the tests (SquareTable.cs).
-            int table = Array.IndexOf(args, "--table");
-            if (table >= 0)
+            // --table [levels] [first number] [file], --ranges [file] and
+            // --find fight,treasure ... are about the designer's square goal
+            // (SquareTable.cs).
+            int table = Array.IndexOf(args, "--table"), ranges = Array.IndexOf(args, "--ranges"), find = Array.IndexOf(args, "--find");
+            if (table >= 0 || ranges >= 0 || find >= 0)
             {
-                string[] rest = args.Skip(table + 1).ToArray();
-                root = FindRoot(args.Take(table).ToArray());
+                int at = Math.Max(table, Math.Max(ranges, find));
+                string[] rest = args.Skip(at + 1).ToArray();
+                root = FindRoot(args.Take(at).ToArray());
+                if (ranges >= 0)
+                {
+                    SquareTable.Ranges(LevelDir, rest.Length > 0 ? rest[0] : "");
+                    return 0;
+                }
                 SetupBridgeSearch();
                 if (!GeneratorSource.BridgeAvailable(out string missing))
                 {
                     Console.WriteLine(missing);
                     return 1;
+                }
+                if (find >= 0)
+                {
+                    SquareTable.Find(ScriptDir, LevelDir, rest.ToList());
+                    return 0;
                 }
                 int count = rest.Length > 0 && int.TryParse(rest[0], out int c) ? c : 300;
                 ulong first = rest.Length > 1 && ulong.TryParse(rest[1], out ulong f) ? f : 1000;
@@ -1386,6 +1398,12 @@ namespace Playtester.Tests
             TestCounterparts();
             TestFactRange();
             TestPointTable();
+            TestDecidingPrice();
+            TestDefaultRange();
+            TestOfferedValues();
+            TestSquareGoalValues();
+            TestSquareGoalOnLevels();
+            TestSideCard();
 
             if (failures == 0)
             {

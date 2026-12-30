@@ -108,8 +108,8 @@ namespace Playtester.Editor
             Games = GameList.All();
             foreach (var g in Games)
             {
-                // What the player at every point of the square paid on the
-                // development levels. Everything else works without it.
+                // The table the square goal reads. Without it the goal cannot
+                // be picked, and everything else works.
                 string problem = PointTable.LoadFor(g, Path.Combine(RepoRoot, "levels"));
                 if (problem.Length > 0) Debug.LogWarning(problem);
                 Defaults.Add(g.Clone());
@@ -358,6 +358,7 @@ namespace Playtester.Editor
             {
                 Run = null;
                 Report = GenerationLoop.GenerateUntilPass(Game, Generator, seed);
+                GenerationLoop.AddSideCard(Game, Report);   // what other players do on it, when the square goal is on
                 MeasureOffOrders();
                 Rescout();
                 return;

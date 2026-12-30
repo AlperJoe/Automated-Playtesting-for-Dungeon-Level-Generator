@@ -174,6 +174,20 @@ namespace Playtester.Core
             var cids = new HashSet<string>();
             foreach (var c in game.Goal.Checks)
                 if (!cids.Add(c.Id)) Problem("check '" + c.Id + "' is used twice");
+            foreach (var c in game.Goal.Checks)
+            {
+                if (c.Kind != CheckKind.Square) continue;
+                if (game.Square == null)
+                {
+                    Problem("check '" + c.Id + "' needs a square");
+                    continue;
+                }
+                if (!c.NeedsAgents) Problem("check '" + c.Id + "' plays agents, so it must say NeedsAgents");
+                var needed = new List<string>(game.Square.Scales) { SquareGoal.Enabled, SquareGoal.Guard };
+                foreach (string id in needed)
+                    if (!c.Settings.Exists(p => p.Id == id)) Problem("check '" + c.Id + "' needs a setting '" + id + "'");
+            }
+
             bool hpWatched = false;
             foreach (var c in game.Goal.Lose)
                 if (c.Kind == ConditionKind.StatAtMost && game.StatIndex(c.Stat) >= 0) hpWatched = true;
@@ -253,12 +267,15 @@ namespace Playtester.Core
                     if (m.Sides.Count != q.Scales.Count) Problem("the square's measure '" + m.Id + "' needs one side per scale");
                     else if (priced >= 0 && (m.Sides[priced] & ScaleSide.Middle) != 0)
                         Problem("the square's measure '" + m.Id + "' prices a wish at the middle of '" + m.Scale + "', where there is none");
+                    if (m.CanDecide != HasRange(m.Range))
+                        Problem("the square's measure '" + m.Id + "' needs a range, \"min\" and \"max\", exactly when it can decide");
                 }
                 foreach (PointFact f in q.Facts)
                 {
                     if (!MapFacts.Known(game, f.Fact)) Problem("the square names unknown map fact '" + f.Fact + "'");
                     if (f.Sides.Count != 0 && f.Sides.Count != q.Scales.Count) Problem("the square's fact '" + f.Fact + "' needs one side per scale, or none");
                     if (f.Range.Count > 0 && f.Sides.Count == 0) Problem("the square's fact '" + f.Fact + "' has a range, but no side uses it");
+                    if (f.Range.Count > 0 && !HasRange(f.Range)) Problem("the square's fact '" + f.Fact + "' needs a range with \"min\" and \"max\"");
                 }
             }
 
@@ -267,6 +284,8 @@ namespace Playtester.Core
                 Problem("level files need a default ground object");
             return problems;
         }
+
+        static bool HasRange(List<Param> range) => range.Exists(p => p.Id == "min") && range.Exists(p => p.Id == "max");
 
         // Generator parameter values from every bound parameter in the definition.
         public static List<(string Name, int Value)> GeneratorValues(GameDefinition game)

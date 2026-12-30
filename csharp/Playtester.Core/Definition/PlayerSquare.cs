@@ -19,6 +19,12 @@
 // scale is measured as a fighter, and one below 50 as a cautious player. A
 // side can have map facts instead, when its own price is too small to
 // measure (the runner's side in MiniDungeons).
+//
+// The designer's goal is one point with ranges (Checks/SquareGoal.cs). On
+// each side of the point one price decides whether a level is kept: of the
+// measures that can decide there (CanDecide), the one that shows up in the
+// most development levels. What the players at every point paid on those
+// levels is in the point table (Checks/PointTable.cs).
 
 using System;
 using System.Collections.Generic;
@@ -45,11 +51,19 @@ namespace Playtester.Core
         public string Scale = "";                       // the scale whose wish it prices, so the counterpart has this handle at 50
         public string Measure = "";                     // a named measure (Measures): of the point's own game, or against its counterpart
         public List<ScaleSide> Sides = new List<ScaleSide>();     // per scale of the square, in its order
+        // It can be the price that decides whether a level is kept. A measure
+        // of what the wish buys (HP kept) is a gain, so it never decides.
+        public bool CanDecide;
+        // The range the designer asks for when it decides: "min" and "max",
+        // like a check's limits. SquareGoal.Pick fills it with the point's
+        // default range. Empty when the measure cannot decide.
+        public List<Param> Range = new List<Param>();
 
         public PointMeasure Clone()
         {
             var m = (PointMeasure)MemberwiseClone();
             m.Sides = new List<ScaleSide>(Sides);
+            m.Range = Def.CloneParams(Range);
             return m;
         }
     }
@@ -65,6 +79,7 @@ namespace Playtester.Core
         // The range the designer asks for on those sides: "min" and "max",
         // like a check's limits. Empty when the fact has no range.
         public List<Param> Range = new List<Param>();
+        public int DefaultMin, DefaultMax;              // the range at every point that is newly picked
 
         // True when `value` lies in the range, or when there is no range. A
         // level whose goal cannot be reached (-1) lies in no range.
@@ -110,6 +125,15 @@ namespace Playtester.Core
             int k = Scales.IndexOf(scale);
             if (k < 0 || handles == null || k >= handles.Count) return null;
             return new List<double>(handles) { [k] = Middle };
+        }
+
+        // The point on the other side of the middle on every scale: the
+        // player who wants the opposite.
+        public static List<double> Opposite(IList<double> handles)
+        {
+            var o = new List<double>();
+            foreach (double h in handles) o.Add(2 * Middle - h);
+            return o;
         }
 
         // The measures of the point, in the square's order. None at a point

@@ -44,6 +44,10 @@ namespace Playtester.Core
         Survival,       // the hero can reach a win alive (the solver); setting "random": see Checks.SurvivalModes
         Cases,          // the hero lives or dies as asked with the best, average and worst case
                         // (settings "best", "average", "worst": 0 any, 1 lives, 2 dies)
+        Square,         // the player at the point the designer picked on the square plays the level
+                        // (agents): it reaches the goal and pays its prices within their ranges.
+                        // Its settings are the point's handle on each scale and "guard"; the ranges
+                        // are on the square's measures (see SquareGoal)
     }
 
     [Serializable]

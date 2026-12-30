@@ -24,6 +24,7 @@ namespace Playtester.Core
         public int TryLimit;
         public bool Passed;
         public List<CheckFailures> Failures = new List<CheckFailures>(); // checks that failed at least once, most first
+        public SideCard SideCard;                                       // what other players do on Level (AddSideCard); null when not asked for
     }
 
     public static class GenerationLoop
@@ -62,6 +63,16 @@ namespace Playtester.Core
             if (!report.Passed) report.Results = Checks.RunChecks(game, report.Level, report.Seed);
             report.Failures = SortFailures(report.Failures);
             return report;
+        }
+
+        // What other players do on the report's level, for the designer to
+        // read beside the square goal (SquareGoal.Card). It plays up to about
+        // 30 games, so it is made once for the level the tool shows and never
+        // during the search. It never changes whether the level passed.
+        // Nothing happens when the goal is off.
+        public static void AddSideCard(GameDefinition game, GenerationReport report)
+        {
+            report.SideCard = report.Level.Empty ? null : SquareGoal.Card(game, report.Level, report.Seed);
         }
 
         // The same report for a ready-made level: one try, no loop. `seed`
