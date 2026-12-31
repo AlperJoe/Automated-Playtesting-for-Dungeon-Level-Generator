@@ -399,7 +399,7 @@ namespace Playtester.Editor
                     mesh.Rect(x0, y0, x0 + c - gap, y0 + c - gap, SquareLook.CellColour(game, f, t));
                 }
             // The points within one step: the side card's neighbours.
-            Color ring = Widgets.WithAlpha(Theme.Bone, 0.6f);
+            Color ring = Palette.WithAlpha(Theme.Bone, 0.6f);
             for (int dc = -1; dc <= 1; ++dc)
                 for (int dr = -1; dr <= 1; ++dr)
                 {
@@ -577,7 +577,7 @@ namespace Playtester.Editor
                 foreach (int limit in new[] { offered.AtLeastTo, offered.AtMostFrom })
                 {
                     float x = r.x + X(limit, r.width);
-                    mesh.Rect(x - 0.5f, barsBottom - height * 0.35f, x + 0.5f, barsBottom, Widgets.WithAlpha(Theme.Brass, 0.8f));
+                    mesh.Rect(x - 0.5f, barsBottom - height * 0.35f, x + 0.5f, barsBottom, Palette.WithAlpha(Theme.Brass, 0.8f));
                 }
                 // The handles: brass triangles under the base, pointing up.
                 foreach (Param end in new[] { low, high })
@@ -627,7 +627,7 @@ namespace Playtester.Editor
             if (float.IsNaN(r.width) || r.width <= 0f || r.height <= 0f) return;
             Vector2 from = float.IsNaN(centre.x) || float.IsNaN(centre.y) ? r.center : centre;
             float reach = Mathf.Max(r.width, r.height);
-            Color inner = Widgets.WithAlpha(colour, 0.22f), outer = Widgets.WithAlpha(colour, 0f);
+            Color inner = Palette.WithAlpha(colour, 0.22f), outer = Palette.WithAlpha(colour, 0f);
             var mesh = new MeshList();
             for (int i = 0; i < Count; ++i)
             {
