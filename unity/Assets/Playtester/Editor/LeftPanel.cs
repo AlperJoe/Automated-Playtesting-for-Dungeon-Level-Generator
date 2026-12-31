@@ -9,6 +9,10 @@
 // tab shows the face of the member that is open. The tabs are kept short, so
 // the reports below fit the window.
 //
+// On the square page (PICK YOUR PLAYER) the panel has no tabs: it is the
+// card of the player picked on the square (SquarePage), so the square gets
+// the whole page.
+//
 // Both tabs scroll only as a safety net for a small window, so their scroll
 // bars stay hidden; the mouse wheel still scrolls.
 
@@ -24,6 +28,12 @@ namespace Playtester.Editor
             Binder binder = window.PanelBinder;
             binder.Clear();
             left.Clear();
+
+            // On the square page the panel is the picked player's card, so
+            // the square can take the whole page. SquarePage fills it.
+            bool player = state.Page == ToolPage.Square;
+            left.EnableInClassList("vg-left--player", player);
+            if (player) return;
 
             var tabs = Widgets.Row("vg-tabs");
             tabs.Add(ElementsTab(window));

@@ -1,14 +1,16 @@
 // Part 5 in Unity, the square page: after ONE LEVEL, the designer picks the
 // player the level is made for (the decisions of 29 and 30 December).
 //
-// On the left, the square of the game's two scales (SquarePad). Its axes are
+// The page is the square of the game's two scales (SquarePad), as large as
+// the window allows. Its axes are
 // the two scale bars of the Vanguard tab (ScaleGradient), with the reference
 // players on them as round portraits: the fight scale along the bottom
 // (Otto, Brad, Bruno), the treasure scale up the side (Rosa, Chad, Greta).
 // The ones the point leans to are bright, the others dark. Behind the square,
 // the player's portrait and rays in the colour of the point.
 //
-// On the right, what the tool knows about the player at the point:
+// The left panel is the card of the player at the point (it has no tabs on
+// this page), with what the tool knows about it:
 //   - its portrait, its name and what it does in plain words;
 //   - WHAT IT WANTS: the points it gets for each thing in a game, as the
 //     regular player's, plus the part each scale adds, so the designer sees
@@ -64,7 +66,7 @@ namespace Playtester.Editor
                 SquareGoal.Pick(game, new[] { 80.0, 80.0 });
                 picked = SquareGoal.Picked(game);
             }
-            var view = new View(window, picked[0], picked[1]);
+            var view = new View(window, picked[0], picked[1], window.LeftRoot);
             page.Add(view.Root);
             window.PageBinder.Add(view.Refresh);
             right.Add(page);
@@ -73,7 +75,7 @@ namespace Playtester.Editor
 
         class View
         {
-            const float Medal = 44f, BarWidth = 10f, Side = 112f, Below = 140f, Above = 30f, Gap = 14f;
+            const float Medal = 44f, BarWidth = 10f, Side = 112f, Right = 52f, Below = 140f, Above = 30f, Gap = 14f;
 
             readonly PlaytesterWindow window;
             readonly GameDefinition game;
@@ -98,7 +100,7 @@ namespace Playtester.Editor
                 public double At;            // its place on the scale
             }
 
-            public View(PlaytesterWindow window, double fight, double treasure)
+            public View(PlaytesterWindow window, double fight, double treasure, VisualElement cardHost)
             {
                 this.window = window;
                 game = window.State.Game;
@@ -137,10 +139,12 @@ namespace Playtester.Editor
                 stage.Add(board);
                 Root.Add(stage);
 
+                // The player's card, in the left panel.
                 var scroll = new ScrollView(ScrollViewMode.Vertical);
-                scroll.AddToClassList("vg-square__info");
+                scroll.AddToClassList("vg-player");
+                scroll.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
                 info = scroll.contentContainer;
-                Root.Add(scroll);
+                cardHost.Add(scroll);
 
                 pad.Moved += (f, t) => MoveTo(f, t);
                 pad.Committed += Commit;
@@ -182,15 +186,16 @@ namespace Playtester.Editor
             }
 
             // The square as large as the stage allows, with room for the
-            // portraits on the left and below.
+            // portraits on the left and below, and for half a portrait on the
+            // right (the last one on the fight scale stands at the edge).
             void Layout()
             {
                 float w = stage.layout.width, h = stage.layout.height;
                 if (float.IsNaN(w) || w <= 0f || h <= 0f) return;
-                float size = Mathf.Min(w - Side - 36f, h - Below - Above - 24f);
+                float size = Mathf.Min(w - Side - Right - 24f, h - Below - Above - 24f);
                 size = Mathf.Max(SquareLook.Cells * 10f, Mathf.Floor(size / SquareLook.Cells) * SquareLook.Cells);
                 padSize = size;
-                float bw = Side + size + 24f, bh = Above + size + Below;
+                float bw = Side + size + Right, bh = Above + size + Below;
                 board.style.width = bw;
                 board.style.height = bh;
                 boardX = Mathf.Max(0f, (w - bw) / 2f);
@@ -288,7 +293,7 @@ namespace Playtester.Editor
                 foreach (Action a in updates) a();
             }
 
-            // ── The right side ───────────────────────────────────────────────
+            // ── The player's card (left panel) ───────────────────────────────
 
             void BuildInfo()
             {

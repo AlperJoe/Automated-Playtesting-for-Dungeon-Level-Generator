@@ -108,6 +108,10 @@ namespace Playtester.Editor
         public Binder PageBinder { get; } = new Binder();    // the controls on the right page
 
         VisualElement start, tool, playing, gameRoot, almanacRoot, left, right;
+
+        // The left panel. On the square page it holds the picked player's
+        // card instead of the two tabs (SquarePage puts it there).
+        public VisualElement LeftRoot => left;
         bool almanacOpen;           // the almanac is on screen (AlmanacScreen)
         MapView map;                // on the level page, else null
         GameScreen game;            // the game inside the window, while it runs; not kept over a reload

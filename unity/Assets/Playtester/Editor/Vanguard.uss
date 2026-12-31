@@ -3977,16 +3977,21 @@
     -unity-text-align: middle-center;
 }
 
-/* Right: what the tool knows about the player at the point. */
-.vg-square__info {
-    width: 470px;
-    flex-shrink: 0;
-    margin-left: 24px;
-    background-color: var(--soot);
+/* The left panel on the square page: the card of the player at the point.
+   A little wider than the tabs, so the table of what it wants fits. */
+.vg-left--player {
+    width: 440px;
+    padding: 18px 18px 14px;
 }
 
-.vg-square__info > .unity-scroll-view__content-viewport > .unity-scroll-view__content-container {
-    padding: 20px 24px 24px;
+.vg-player {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-height: 0;
+}
+
+.vg-player > .unity-scroll-view__content-viewport > .unity-scroll-view__content-container {
+    padding: 0 6px 18px 0;
 }
 
 .vg-square__who {
@@ -4008,7 +4013,7 @@
 }
 
 .vg-square__name {
-    font-size: 34px;
+    font-size: 30px;
     color: var(--bone);
     margin-bottom: 4px;
 }
@@ -4069,7 +4074,7 @@
 }
 
 .vg-wants__label {
-    width: 160px;
+    width: 132px;
     flex-shrink: 0;
     font-size: 13px;
     color: var(--bone);
@@ -4081,6 +4086,12 @@
     font-size: 13px;
     -unity-text-align: middle-right;
     white-space: nowrap;
+}
+
+/* The heads ("+22% BRUNO") may break onto two lines in the narrow card. */
+.vg-wants__head .vg-wants__cell {
+    white-space: normal;
+    font-size: 11px;
 }
 
 .vg-wants__sum {

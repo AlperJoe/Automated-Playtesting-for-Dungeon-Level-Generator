@@ -63,61 +63,136 @@ def chevrons(x, y, n=2, w=70, h=34, gap=30, color=BRASS):
         out.append(P([(x, yy + h * 0.55), (x + w / 2, yy), (x + w, yy + h * 0.55), (x + w, yy + h), (x + w / 2, yy + h * 0.45), (x, yy + h)], color))
     return "".join(out)
 
-# ── Runner: upright like the others, a raised stopwatch, a scarf in the wind.
-# Time is almost up: the stopwatch and the large dial behind her have run
-# down to the last twelfth.
-def runner():
-    cx, cy, r = 490, 226, 43
-    gone = 330                                   # degrees of the dial run down
-    b = [light_rays(cx, cy, 16, 0.12), light_glow(cx, cy, 240)]
-    # the large dial: 60 ticks, and a red band for the time already gone
-    R = 178
-    for i in range(60):
-        hour = i % 5 == 0
-        (x0, y0), (x1, y1) = at(cx, cy, R - (22 if hour else 11), i * 6), at(cx, cy, R, i * 6)
-        b.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="%s" stroke-opacity="%g" stroke-width="%g"/>'
-                 % (x0, y0, x1, y1, INK, 0.8 if hour else 0.45, 5 if hour else 2.5))
-    b.append('<path d="%s" fill="none" stroke="%s" stroke-width="12"/>' % (arc(cx, cy, R + 14, 0, gone), RED))
-    (x0, y0), (x1, y1) = at(cx, cy, R - 30, 0), at(cx, cy, R + 30, 0)
-    b.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="%s" stroke-width="6"/>' % (x0, y0, x1, y1, INK))
-    # speed streaks behind
-    for y, x1, h in [(232, 170, 12), (268, 128, 9), (304, 182, 14), (342, 120, 9), (372, 150, 11)]:
-        b.append(P([(0, y), (x1, y), (x1 - 14, y + h), (0, y + h)], RED_DD))
-    g = []
-    # scarf streaming back (behind the body)
-    g.append(P([(250, 430), (60, 392), (90, 414), (10, 424), (76, 446), (30, 468), (240, 476)], SCARF))
-    g.append(P([(250, 430), (60, 392), (90, 414), (250, 450)], SCARF_D))
-    # body: a coat, the same stance as the Scout
-    g.append(P([(40, 720), (95, 560), (180, 485), (300, 462), (420, 485), (500, 560), (560, 720)], INK))
-    # raised arm to the watch
-    g.append(P([(405, 505), (432, 380), (460, 290), (500, 296), (478, 400), (455, 515)], INK))
-    g.append(P([(456, 286), (504, 282), (508, 312), (462, 318)], INK3))   # glove
-    # hood
-    g.append(P([(300, 110), (220, 170), (196, 270), (208, 390), (250, 460), (352, 460), (398, 390), (408, 270), (380, 168)], INK))
-    g.append(P([(380, 168), (408, 270), (398, 390), (384, 400), (386, 272)], INK3))
-    # face opening
-    g.append(P([(276, 210), (240, 268), (252, 372), (292, 414), (352, 400), (382, 330), (372, 238), (326, 200)], INK2))
-    # face planes, looking ahead
-    g.append(P([(310, 270), (370, 272), (364, 338), (330, 392), (308, 372), (320, 318)], BONE))
-    g.append(P([(310, 270), (320, 318), (308, 372), (292, 360), (292, 300)], BONE2))
-    g.append(P([(308, 372), (330, 392), (314, 404), (292, 396)], BONE3))
-    g.append(P([(262, 285), (292, 290), (290, 360), (266, 348)], SOOT))
-    # eyes
-    g.append(P([(272, 262), (298, 258), (298, 266), (272, 270)], BRASS))
-    g.append(P([(322, 258), (358, 254), (356, 263), (322, 267)], BRASS))
-    # collar
-    g.append(P([(232, 450), (350, 450), (384, 490), (300, 520), (244, 500)], RED_DD))
-    # strap
-    g.append(P([(150, 720), (400, 500), (428, 522), (210, 720)], BONE))
-    # double arrow insignia (pointing ahead)
+# ── One pose for every player ─────────────────────────────────────────────────
+# The tool mixes the portraits of the reference players by laying them over
+# each other (BlendFace), so every player stands in exactly the same pose:
+# the same coat, the same hood and face, the same raised right hand, the same
+# strap, and the same sunburst centred on the thing held up. Only these change:
+#   - the ground: red for the high end of a scale (killer, hunter), light for
+#     the low end (coward, runner), a neutral grey for the regular player;
+#   - what the head wears: a helm (killer), a wide hat (hunter), a mask
+#     (coward), a scarf in the wind (runner), the bare hood (regular);
+#   - the thing in the raised hand: a sword, a gem, a potion, a stopwatch, a key;
+#   - the badge on the chest.
+# So a mix of two players reads as one person whose gear fades between them.
+
+HX, HY = 468, 222                      # the thing held up; the sunburst's centre
+NEUTRAL, NEUTRAL_D = "#BDB4A4", "#ACA290"
+TEAL, TEAL_D = "#3FA592", "#2C7D6E"    # the fight scale's low end (the coward)
+
+def neutral_ground():
+    out = rays(HX, HY, 16, 0.12).replace('fill="%s"' % RED_D, 'fill="%s"' % NEUTRAL_D)
+    out = out.replace('fill="%s"' % RED, 'fill="%s"' % NEUTRAL, 1)
+    return out + ('<radialGradient id="ng" cx="%g" cy="%g" r="230" gradientUnits="userSpaceOnUse">'
+                  '<stop offset="0" stop-color="#F4EEE2"/><stop offset="0.35" stop-color="#E2DACB" stop-opacity="0.8"/>'
+                  '<stop offset="1" stop-color="#E2DACB" stop-opacity="0"/></radialGradient>'
+                  '<rect width="%d" height="%d" fill="url(#ng)"/>') % (HX, HY, W, H)
+
+def ground(kind):
+    if kind == "red":
+        return rays(HX, HY, 16, 0.12) + glow(HX, HY, 210)
+    if kind == "light":
+        return light_rays(HX, HY, 16, 0.12) + light_glow(HX, HY, 240)
+    return neutral_ground()
+
+def coat():
+    return "".join([
+        P([(40, 720), (95, 560), (180, 485), (300, 460), (420, 485), (500, 560), (560, 720)], INK),   # body
+        P([(405, 505), (430, 380), (446, 290), (486, 296), (474, 400), (455, 515)], INK),             # raised arm
+    ])
+
+def glove():
+    return P([(440, 292), (490, 288), (494, 318), (446, 324)], INK3)
+
+def hood():
+    return "".join([
+        P([(300, 110), (220, 170), (196, 270), (208, 390), (250, 460), (352, 460), (398, 390), (408, 270), (380, 168)], INK),
+        P([(380, 168), (408, 270), (398, 390), (384, 400), (386, 272)], INK3),
+    ])
+
+def face():
+    return "".join([
+        P([(276, 210), (240, 268), (252, 372), (292, 414), (352, 400), (382, 330), (372, 238), (326, 200)], INK2),  # opening
+        P([(310, 270), (370, 272), (364, 338), (330, 392), (308, 372), (320, 318)], BONE),
+        P([(310, 270), (320, 318), (308, 372), (292, 360), (292, 300)], BONE2),
+        P([(308, 372), (330, 392), (314, 404), (292, 396)], BONE3),
+        P([(262, 285), (292, 290), (290, 360), (266, 348)], SOOT),
+    ])
+
+def eyes():
+    return (P([(272, 262), (298, 258), (298, 266), (272, 270)], BRASS) +
+            P([(322, 258), (358, 254), (356, 263), (322, 267)], BRASS))
+
+def collar(color=RED_DD):
+    return P([(232, 450), (350, 450), (384, 490), (300, 520), (244, 500)], color)
+
+def strap():
+    return P([(150, 720), (400, 500), (428, 522), (210, 720)], BONE)
+
+def figure(head_over="", face_over="", item="", badge="", collar_color=RED_DD, behind=""):
+    """The shared figure. `behind` is drawn before the coat, `head_over` over
+    the hood, `face_over` over the face, `item` in the raised hand."""
+    return "".join([behind, coat(), hood(), face(), eyes(), face_over, head_over,
+                    collar(collar_color), strap(), badge, item, glove()])
+
+def svg_of(kind, body):
+    return svg(ground(kind) + body)
+
+# Badges, all on the chest at the same place.
+def badge_chevrons(n):
+    return chevrons(236, 556, n, 64, 30, 26)
+
+def badge_arrows():
+    out = []
     for dx in (0, 34):
-        x = 236 + dx
-        g.append(P([(x, 560), (x + 30, 590), (x, 620), (x + 14, 620), (x + 44, 590), (x + 14, 560)], BRASS))
-    b.append("".join(g))
-    # stopwatch in the raised hand: crown, two buttons, a red sector for the time gone
+        x = 238 + dx
+        out.append(P([(x, 560), (x + 30, 590), (x, 620), (x + 14, 620), (x + 44, 590), (x + 14, 560)], BRASS))
+    return "".join(out)
+
+def badge_coin():
+    return ('<circle cx="270" cy="592" r="34" fill="%s"/><circle cx="270" cy="592" r="24" fill="none" stroke="%s" stroke-width="6"/>'
+            % (BRASS, BRASS_D))
+
+def badge_shield():
+    return P([(240, 562), (300, 562), (300, 600), (270, 628), (240, 600)], BRASS) + \
+           P([(250, 572), (290, 572), (290, 598), (270, 616), (250, 598)], TEAL_D)
+
+# Things held up, all centred on (HX, HY) above the glove.
+def sword():
+    return "".join([
+        P([(460, 282), (476, 282), (479, 76), (468, 46), (457, 76)], BONE),
+        P([(468, 46), (479, 76), (476, 282), (468, 282)], "#FFF7E2"),
+        P([(424, 276), (512, 276), (512, 290), (424, 290)], BRASS),          # guard
+    ])
+
+def gem():
+    cx, cy = HX, HY
+    return "".join([
+        P([(cx - 44, cy - 6), (cx - 26, cy - 34), (cx + 26, cy - 34), (cx + 44, cy - 6), (cx, cy + 56)], "#F7C85A"),
+        P([(cx - 44, cy - 6), (cx - 26, cy - 34), (cx - 8, cy - 6)], "#FFE9A8"),
+        P([(cx - 8, cy - 6), (cx - 26, cy - 34), (cx + 26, cy - 34), (cx + 8, cy - 6)], "#FFF6D6"),
+        P([(cx + 8, cy - 6), (cx + 26, cy - 34), (cx + 44, cy - 6)], "#F3B84A"),
+        P([(cx - 44, cy - 6), (cx - 8, cy - 6), (cx, cy + 56)], BRASS),
+        P([(cx + 8, cy - 6), (cx + 44, cy - 6), (cx, cy + 56)], BRASS_D),
+        P([(cx - 8, cy - 6), (cx + 8, cy - 6), (cx, cy + 56)], "#E9A93E"),
+    ])
+
+def potion():
+    cx, cy = HX, HY + 10
+    return "".join([
+        '<rect x="%g" y="%g" width="20" height="14" fill="%s"/>' % (cx - 10, cy - 78, BRASS_D),           # cork
+        P([(cx - 14, cy - 64), (cx + 14, cy - 64), (cx + 14, cy - 34), (cx - 14, cy - 34)], INK),          # neck
+        '<circle cx="%g" cy="%g" r="46" fill="%s"/>' % (cx, cy + 6, INK),                                  # bottle
+        '<circle cx="%g" cy="%g" r="38" fill="#CFEFF0"/>' % (cx, cy + 6),                                  # glass
+        '<path d="M%g %g A38 38 0 0 0 %g %g Z" fill="%s"/>' % (cx - 37, cy + 14, cx + 37, cy + 14, TEAL),   # what is left
+        P([(cx - 22, cy - 14), (cx - 12, cy - 22), (cx - 6, cy - 4), (cx - 16, cy + 2)], "#FFFFFF", 'fill-opacity="0.8"'),
+    ])
+
+def stopwatch(gone=330):
+    cx, cy, r = HX, HY, 43
     o = r + 9
-    b.append('<rect x="%g" y="%g" width="32" height="9" fill="%s"/>' % (cx - 16, cy - o - 24, INK))
-    b.append('<rect x="%g" y="%g" width="12" height="18" fill="%s"/>' % (cx - 6, cy - o - 16, INK))
+    b = ['<rect x="%g" y="%g" width="32" height="9" fill="%s"/>' % (cx - 16, cy - o - 24, INK),
+         '<rect x="%g" y="%g" width="12" height="18" fill="%s"/>' % (cx - 6, cy - o - 16, INK)]
     for a in (-42, 42):
         x, y = at(cx, cy, o + 4, a)
         b.append('<rect x="%.1f" y="%.1f" width="12" height="10" fill="%s" transform="rotate(%d %.1f %.1f)"/>' % (x - 6, y - 5, INK, a, x, y))
@@ -131,97 +206,92 @@ def runner():
     x1, y1 = at(cx, cy, r - 4, gone)
     b.append('<line x1="%g" y1="%g" x2="%.1f" y2="%.1f" stroke="%s" stroke-width="5" stroke-linecap="round"/>' % (cx, cy, x1, y1, INK))
     b.append('<circle cx="%g" cy="%g" r="6" fill="%s"/>' % (cx, cy, INK))
-    # it rings: short arcs on both sides
     for a0, a1 in ((-62, -28), (28, 62)):
         for rr, w in ((o + 16, 5), (o + 28, 4)):
             b.append('<path d="%s" fill="none" stroke="%s" stroke-width="%d" stroke-linecap="round"/>' % (arc(cx, cy, rr, a0, a1), INK, w))
-    return svg("".join(b))
+    return "".join(b)
 
-# ── Killer: crested helm with a T-visor, a raised sword ───────────────────────
+def key():
+    cx, cy = HX, HY
+    return "".join([
+        '<circle cx="%g" cy="%g" r="30" fill="%s"/>' % (cx, cy - 20, BRASS),          # bow
+        '<circle cx="%g" cy="%g" r="13" fill="%s"/>' % (cx, cy - 20, NEUTRAL_D),
+        P([(cx - 7, cy + 6), (cx + 7, cy + 6), (cx + 7, cy + 70), (cx - 7, cy + 70)], BRASS),   # shaft into the hand
+        P([(cx + 7, cy + 26), (cx + 26, cy + 26), (cx + 26, cy + 36), (cx + 7, cy + 36)], BRASS_D),   # bits
+        P([(cx + 7, cy + 44), (cx + 20, cy + 44), (cx + 20, cy + 54), (cx + 7, cy + 54)], BRASS_D),
+    ])
+
+# What the head wears.
+def helm():
+    return "".join([
+        P([(300, 110), (220, 170), (196, 270), (208, 390), (250, 460), (352, 460), (398, 390), (408, 270), (380, 168)], INK),
+        P([(300, 110), (380, 168), (386, 250), (300, 250)], SOOT),                                    # top plate, lit
+        P([(380, 168), (408, 270), (398, 390), (384, 400), (386, 272)], BONE3),                       # lit side
+        P([(286, 114), (300, 30), (314, 114)], RED_DD),                                               # crest
+        P([(300, 30), (340, 62), (314, 114)], SCARF),
+        P([(300, 30), (260, 64), (286, 114)], SCARF_D),
+        # T visor over the shared eyes
+        P([(232, 252), (370, 248), (370, 276), (314, 278), (314, 400), (288, 400), (288, 280), (232, 282)], INK2),
+        P([(272, 262), (298, 258), (298, 266), (272, 270)], BRASS),
+        P([(322, 258), (358, 254), (356, 263), (322, 267)], BRASS),
+        P([(318, 290), (372, 290), (360, 392), (320, 410)], BONE2),                                   # cheek plate
+        P([(342, 290), (372, 290), (360, 392), (348, 400)], BONE),
+    ])
+
+def wide_hat():
+    return "".join([
+        P([(236, 206), (250, 122), (300, 104), (360, 118), (372, 206)], INK),                         # crown
+        P([(300, 104), (360, 118), (372, 206), (342, 206), (332, 124)], SOOT),
+        P([(240, 180), (368, 180), (370, 204), (238, 204)], RED_DD),                                  # band
+        P([(128, 236), (232, 202), (378, 202), (424, 214), (424, 228), (378, 224), (232, 226), (138, 252)], INK),   # brim
+        P([(378, 202), (424, 214), (424, 228), (378, 224)], INK3),
+    ])
+
+def mask():
+    # a cloth pulled up over the mouth and nose: the coward hides
+    return (P([(246, 296), (382, 290), (376, 338), (346, 396), (294, 412), (254, 370)], TEAL_D) +
+            P([(318, 292), (382, 290), (376, 338), (346, 396), (322, 402)], TEAL))
+
+def wind_scarf():
+    return (P([(250, 430), (60, 392), (90, 414), (10, 424), (76, 446), (30, 468), (240, 476)], SCARF) +
+            P([(250, 430), (60, 392), (90, 414), (250, 450)], SCARF_D))
+
+def streaks():
+    return "".join(P([(0, y), (x1, y), (x1 - 14, y + h), (0, y + h)], RED_DD)
+                   for y, x1, h in [(232, 150, 12), (268, 118, 9), (304, 160, 14), (342, 110, 9), (372, 140, 11)])
+
+def dial(gone=330):
+    b = []
+    R = 178
+    for i in range(60):
+        hour = i % 5 == 0
+        (x0, y0), (x1, y1) = at(HX, HY, R - (22 if hour else 11), i * 6), at(HX, HY, R, i * 6)
+        b.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="%s" stroke-opacity="%g" stroke-width="%g"/>'
+                 % (x0, y0, x1, y1, INK, 0.8 if hour else 0.45, 5 if hour else 2.5))
+    b.append('<path d="%s" fill="none" stroke="%s" stroke-width="12"/>' % (arc(HX, HY, R + 14, 0, gone), RED))
+    return "".join(b)
+
+# ── The five players ──────────────────────────────────────────────────────────
+
+def regular():
+    return svg_of("neutral", figure(item=key(), badge=badge_chevrons(1)))
+
+def coward():
+    return svg_of("light", figure(face_over=mask(), item=potion(), badge=badge_shield(), collar_color=TEAL_D))
+
 def killer():
-    b = [rays(455, 120, 18, 0.05), glow(455, 130, 220)]
-    g = []
-    # cape behind
-    g.append(P([(90, 720), (150, 470), (450, 470), (520, 720)], SCARF_D))
-    # body with pauldrons
-    g.append(P([(40, 720), (90, 560), (170, 480), (300, 455), (430, 480), (505, 560), (560, 720)], INK))
-    g.append(P([(90, 560), (130, 470), (235, 450), (215, 540)], INK3))           # left pauldron
-    g.append(P([(130, 470), (235, 450), (238, 466), (140, 486)], BONE3))          # its edge
-    g.append(P([(505, 560), (470, 470), (365, 450), (385, 540)], SOOT))           # right pauldron
-    g.append(P([(470, 470), (365, 450), (362, 466), (460, 486)], BONE2))
-    # sword arm, raised
-    g.append(P([(400, 500), (420, 380), (436, 300), (474, 306), (466, 400), (452, 510)], INK))
-    # sword: blade up, guard, grip
-    g.append(P([(447, 290), (463, 290), (466, 80), (455, 52), (444, 80)], BONE))
-    g.append(P([(455, 52), (466, 80), (463, 290), (455, 290)], "#FFF7E2"))
-    g.append(P([(412, 290), (498, 290), (498, 304), (412, 304)], BRASS))
-    g.append(P([(447, 304), (463, 304), (463, 330), (447, 330)], INK3))
-    g.append(P([(436, 300), (476, 296), (480, 330), (440, 334)], INK))          # fist
-    # helm
-    g.append(P([(300, 150), (215, 195), (192, 300), (205, 420), (250, 462), (350, 462), (395, 420), (408, 300), (385, 195)], INK))
-    g.append(P([(385, 195), (408, 300), (395, 420), (372, 436), (382, 300)], BONE3))   # lit side
-    g.append(P([(300, 150), (385, 195), (382, 300), (300, 300)], SOOT))
-    # crest
-    g.append(P([(286, 152), (300, 60), (314, 152)], RED_DD))
-    g.append(P([(300, 60), (340, 90), (314, 152)], SCARF))
-    g.append(P([(300, 60), (260, 92), (286, 152)], SCARF_D))
-    # T visor slit with brass eyes
-    g.append(P([(232, 292), (370, 292), (370, 320), (314, 320), (314, 410), (288, 410), (288, 320), (232, 320)], INK2))
-    g.append(P([(244, 298), (284, 298), (284, 310), (244, 310)], BRASS))
-    g.append(P([(318, 298), (360, 298), (360, 310), (318, 310)], BRASS))
-    # cheek plate highlight
-    g.append(P([(314, 330), (372, 330), (360, 410), (320, 430)], BONE2))
-    g.append(P([(340, 330), (372, 330), (360, 410), (348, 420)], BONE))
-    # strap and chevrons
-    g.append(P([(150, 720), (390, 500), (420, 520), (210, 720)], BONE))
-    g.append(chevrons(230, 560, 3, 64, 30, 26))
-    b.append("".join(g))
-    return svg("".join(b))
+    cape = P([(90, 720), (150, 470), (450, 470), (520, 720)], SCARF_D)
+    return svg_of("red", figure(head_over=helm(), item=sword(), badge=badge_chevrons(3), behind=cape))
 
-# ── Hunter: wide-brim hat, raises a glowing gem, satchel strap ────────────────
+def runner():
+    return svg(ground("light") + dial() + streaks() +
+               figure(item=stopwatch(), badge=badge_arrows(), behind=wind_scarf()))
+
 def hunter():
-    b = [rays(470, 220, 16, 0.2), glow(468, 222, 210)]
-    g = []
-    # body
-    g.append(P([(40, 720), (95, 560), (180, 485), (300, 460), (420, 485), (500, 560), (560, 720)], INK))
-    # raised arm to the gem
-    g.append(P([(405, 505), (430, 380), (446, 290), (486, 296), (474, 400), (455, 515)], INK))
-    g.append(P([(440, 292), (490, 288), (494, 318), (446, 324)], INK3))
-    # gem: a cut stone
-    cx, cy = 468, 222
-    gem_top = [(cx - 44, cy - 6), (cx - 26, cy - 34), (cx + 26, cy - 34), (cx + 44, cy - 6)]
-    g.append(P(gem_top + [(cx, cy + 56)], "#F7C85A"))
-    g.append(P([(cx - 44, cy - 6), (cx - 26, cy - 34), (cx - 8, cy - 6)], "#FFE9A8"))
-    g.append(P([(cx - 8, cy - 6), (cx - 26, cy - 34), (cx + 26, cy - 34), (cx + 8, cy - 6)], "#FFF6D6"))
-    g.append(P([(cx + 8, cy - 6), (cx + 26, cy - 34), (cx + 44, cy - 6)], "#F3B84A"))
-    g.append(P([(cx - 44, cy - 6), (cx - 8, cy - 6), (cx, cy + 56)], BRASS))
-    g.append(P([(cx + 8, cy - 6), (cx + 44, cy - 6), (cx, cy + 56)], BRASS_D))
-    g.append(P([(cx - 8, cy - 6), (cx + 8, cy - 6), (cx, cy + 56)], "#E9A93E"))
-    # hood/collar under the hat
-    g.append(P([(215, 300), (195, 420), (235, 475), (370, 475), (405, 420), (390, 300)], INK))
-    # face
-    g.append(P([(250, 270), (238, 360), (270, 420), (330, 428), (370, 380), (372, 280)], INK2))
-    g.append(P([(306, 300), (366, 300), (360, 372), (330, 410), (306, 392), (316, 340)], BONE))
-    g.append(P([(306, 300), (316, 340), (306, 392), (290, 384), (290, 320)], BONE2))
-    g.append(P([(306, 392), (330, 410), (312, 424), (292, 414)], BONE3))
-    g.append(P([(258, 300), (288, 304), (288, 380), (262, 366)], SOOT))
-    # eyes in the hat's shadow
-    g.append(P([(266, 292), (294, 288), (294, 297), (266, 301)], BRASS))
-    g.append(P([(318, 288), (356, 284), (355, 293), (318, 297)], BRASS))
-    # hat: crown and wide brim
-    g.append(P([(232, 270), (248, 170), (300, 150), (362, 168), (372, 270)], INK))
-    g.append(P([(300, 150), (362, 168), (372, 270), (340, 270), (330, 172)], SOOT))
-    g.append(P([(238, 236), (370, 236), (372, 262), (234, 262)], RED_DD))        # band
-    g.append(P([(130, 288), (230, 256), (380, 256), (470, 276), (470, 290), (380, 282), (230, 282), (140, 300)], INK))
-    g.append(P([(380, 256), (470, 276), (470, 290), (380, 282)], INK3))
-    # neckerchief
-    g.append(P([(245, 455), (360, 455), (330, 505), (300, 520), (270, 505)], RED_DD))
-    # satchel strap and a brass coin
-    g.append(P([(470, 720), (230, 480), (200, 500), (410, 720)], BONE))
-    g.append('<circle cx="285" cy="600" r="34" fill="%s"/><circle cx="285" cy="600" r="24" fill="none" stroke="%s" stroke-width="6"/>' % (BRASS, BRASS_D))
-    b.append("".join(g))
-    return svg("".join(b))
+    return svg_of("red", figure(head_over=wide_hat(), item=gem(), badge=badge_coin()))
 
-for name, f in [("runner", runner), ("killer", killer), ("hunter", hunter)]:
+PLAYERS = [("regular", regular), ("coward", coward), ("killer", killer), ("runner", runner), ("hunter", hunter)]
+
+for name, f in PLAYERS:
     open("agent-%s.svg" % name, "w").write(f())
 print("ok")
