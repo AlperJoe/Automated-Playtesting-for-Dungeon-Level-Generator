@@ -89,7 +89,7 @@ namespace Playtester.Editor
                 ? "The player picked on the square: what it wants and what it must pay."
                 : "The Scout and the agents: how each of them does on this level.");
             tab.AddToClassList("vg-tab--scout");
-            var members = ScoutPanel.Members(state.Game, state.ScalePoints);
+            var members = ScoutPanel.Roster(state);
             ScoutPanel.Member who = members[UnityEngine.Mathf.Clamp(state.Member, 0, members.Count - 1)];
             tab.Add(ScoutPanel.Face(who, 30, 36, "vg-tab__avatar", 0f));
             var texts = new VisualElement();

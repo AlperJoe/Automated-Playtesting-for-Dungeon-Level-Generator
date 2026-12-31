@@ -84,6 +84,20 @@ namespace Playtester.Editor
             return middle != null ? Nickname(game, middle) : "THE REGULAR PLAYER";
         }
 
+        // What the player at a point does, in plain words, from where it
+        // leans on the fight scale (0) and the treasure scale (1).
+        public static string Says(IList<double> handles)
+        {
+            double fight = handles.Count > 0 ? handles[0] : PlayerSquare.Middle;
+            double treasure = handles.Count > 1 ? handles[1] : PlayerSquare.Middle;
+            var parts = new List<string>();
+            if (fight > PlayerSquare.Middle) parts.Add("Seeks fights");
+            if (fight < PlayerSquare.Middle) parts.Add("Keeps away from monsters");
+            if (treasure > PlayerSquare.Middle) parts.Add(parts.Count == 0 ? "Detours for treasure" : "detours for treasure");
+            if (treasure < PlayerSquare.Middle) parts.Add(parts.Count == 0 ? "Hurries to the exit" : "hurries to the exit");
+            return parts.Count == 0 ? "Wants only the exit, like a regular player. There is nothing to test." : string.Join(", ", parts) + ".";
+        }
+
         // "(80, 50)"
         public static string At(IList<double> handles)
         {

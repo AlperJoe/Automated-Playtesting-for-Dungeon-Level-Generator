@@ -676,6 +676,7 @@ namespace Playtester.Editor
             State.RunLevel = 0;
             State.Page = ToolPage.Level;
             State.Tab = LeftTab.Scout;
+            State.Member = 1;   // the picked player's report (ScoutPanel.Roster)
             State.HoverCheck = "";
             State.Generate();
             bannerEnters = true;
@@ -791,7 +792,7 @@ namespace Playtester.Editor
         public void WatchMember(int index)
         {
             if (EditorApplication.isPlaying || State == null || !State.HasLevel) return;
-            List<ScoutPanel.Member> members = ScoutPanel.Members(State.Game, State.ScalePoints);
+            List<ScoutPanel.Member> members = ScoutPanel.Roster(State);
             if (index < 0 || index >= members.Count) return;
             ScoutPanel.Member who = members[index];
             IPilot pilot;
@@ -971,6 +972,12 @@ namespace Playtester.Editor
             if (State.HoverCheck.StartsWith(ToolState.AgentPathPrefix, System.StringComparison.Ordinal))
             {
                 Playtrace t = State.AgentGameOf(State.HoverCheck.Substring(ToolState.AgentPathPrefix.Length));
+                if (t != null) marks.Path = t.Path;
+            }
+            // The way of the player on the square (or of the guard).
+            if (State.HoverCheck.StartsWith(ToolState.SquarePathPrefix, System.StringComparison.Ordinal))
+            {
+                Playtrace t = State.SquareGame(ToolState.SquareHandles(State.HoverCheck.Substring(ToolState.SquarePathPrefix.Length)));
                 if (t != null) marks.Path = t.Path;
             }
             // The way of the player on a scale.

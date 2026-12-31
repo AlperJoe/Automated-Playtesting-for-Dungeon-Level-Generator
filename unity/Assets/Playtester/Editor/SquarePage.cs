@@ -338,15 +338,7 @@ namespace Playtester.Editor
             }
 
             // What the player does, in plain words, from where it leans.
-            string Says()
-            {
-                var parts = new List<string>();
-                if (fight > PlayerSquare.Middle) parts.Add("Seeks fights");
-                if (fight < PlayerSquare.Middle) parts.Add("Keeps away from monsters");
-                if (treasure > PlayerSquare.Middle) parts.Add(parts.Count == 0 ? "Detours for treasure" : "detours for treasure");
-                if (treasure < PlayerSquare.Middle) parts.Add(parts.Count == 0 ? "Hurries to the exit" : "hurries to the exit");
-                return parts.Count == 0 ? "Wants only the exit, like a regular player. There is nothing to test." : string.Join(", ", parts) + ".";
-            }
+            string Says() => SquareLook.Says(new List<double> { fight, treasure });
 
             static VisualElement Section(string title, string note)
             {

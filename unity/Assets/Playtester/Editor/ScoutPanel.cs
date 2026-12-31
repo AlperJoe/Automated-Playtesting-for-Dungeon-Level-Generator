@@ -34,6 +34,15 @@
 // (ToolState.ScaleGame). Pointing at the "i" beside the player's name opens
 // a card with the scale's reference players.
 //
+// In One level with a player picked on the square, the roster is different:
+// Albert, then that player (PLAYER), then the guard at the opposite point
+// (GUARD) when the guard is on (Roster). The level was made for that player,
+// so its report is the one that matters, and WATCH shows it playing. Its
+// portrait is the same mix as on the square page (BlendFace). The players at
+// the ends of the scales are left out: after the square replaced the four
+// goals they no longer stand for anything the designer asked, and what the
+// opposite point and the neighbours do on the level is on the side card.
+//
 // Under the reports is how monster damage is counted: RANDOM (each monster
 // rolled once, like the game), BEST CASE, AVERAGE CASE and WORST CASE, each
 // with the number a monster hits. It counts for all four members and for
@@ -73,7 +82,73 @@ namespace Playtester.Editor
             public int Point;                                  // its place on the scale, 0 to 100
             public string PortraitLo = "", PortraitHi = "";    // the two reference players beside it
             public float Share;                                // how far from the lower one to the upper one, 0 to 1
+
+            // The player on the square: its point, and whether it is the guard
+            // (the opposite point). Handles is null for every other member.
+            public List<double> Handles;
+            public bool Guard;
+            internal GameDefinition Game;                      // for its mixed portrait
         }
+
+        // The members on the tab now. In One level with a player picked on
+        // the square: the Scout, that player, and the guard when it is on.
+        // Otherwise (Roguelite, or no square): Members.
+        public static List<Member> Roster(ToolState state)
+        {
+            GameDefinition game = state.Game;
+            List<double> picked = state.Roguelite || game.Square == null ? null : SquareGoal.Picked(game);
+            if (picked == null) return Members(game, state.ScalePoints);
+            var members = new List<Member> { Scout() };
+            Member player = SquareMember(game, picked, false);
+            if (player != null) members.Add(player);
+            Check check = SquareGoal.CheckOf(game);
+            Param guard = check != null ? check.Settings.Find(p => p.Id == SquareGoal.Guard) : null;
+            if (player != null && guard != null && guard.Value != 0)
+            {
+                Member opposite = SquareMember(game, PlayerSquare.Opposite(picked), true);
+                if (opposite != null) members.Add(opposite);
+            }
+            return members;
+        }
+
+        // The player at a point of the square, made like the square check
+        // makes it (PointPlay.Player).
+        static Member SquareMember(GameDefinition game, List<double> handles, bool guard)
+        {
+            Persona p = PointPlay.Player(game, handles);
+            if (p == null) return null;
+            string at = SquareLook.At(handles);
+            string says = SquareLook.Says(handles);
+            // Where one picture is needed (the game screen): the reference
+            // player the point leans to most, or the middle one.
+            SpectrumPoint face = SquareLook.MiddleOf(SquareLook.Scale(game, 0));
+            float most = 0f;
+            for (int k = 0; k < handles.Count; ++k)
+            {
+                float lean = SquareLook.Lean(handles[k]);
+                SpectrumPoint end = SquareLook.EndOf(SquareLook.Scale(game, k), handles[k]);
+                if (end != null && lean > most) { most = lean; face = end; }
+            }
+            return new Member
+            {
+                Persona = p, Handles = handles, Guard = guard, Game = game,
+                Short = guard ? "GUARD" : "PLAYER",
+                Rank = (guard ? "THE GUARD " : "YOUR PLAYER ") + at,
+                Name = SquareLook.NameOf(game, handles),
+                Motto = says,
+                Portrait = face != null ? PortraitOf(face.Persona) : "scout",
+                Tip = (guard
+                          ? "The guard at " + at + ", the opposite point. Its prices must stay in their ranges too. "
+                          : "Your player at " + at + ", the one the level is made for. ") + says,
+            };
+        }
+
+        static Member Scout() => new Member
+        {
+            Short = "SCOUT", Rank = "THE SCOUT", Name = "ALBERT",
+            Motto = "Tries every way, and takes the one that leaves the most HP.", Portrait = "scout",
+            Tip = "Albert the Scout. Tries every way, and takes the one that leaves the most HP.",
+        };
 
         // The Scout, then the game's active personas in order. The persona at
         // the top of each spectrum (MiniDungeons: the killer for fight, the
@@ -81,15 +156,7 @@ namespace Playtester.Editor
         // `points` by the spectrum's id; a spectrum not in it stands at 100.
         public static List<Member> Members(GameDefinition game, IReadOnlyDictionary<string, int> points = null)
         {
-            var members = new List<Member>
-            {
-                new Member
-                {
-                    Short = "SCOUT", Rank = "THE SCOUT", Name = "ALBERT",
-                    Motto = "Tries every way, and takes the one that leaves the most HP.", Portrait = "scout",
-                    Tip = "Albert the Scout. Tries every way, and takes the one that leaves the most HP.",
-                },
-            };
+            var members = new List<Member> { Scout() };
             foreach (Persona p in game.ActivePersonas())
             {
                 Spectrum scale = null;
@@ -261,7 +328,7 @@ namespace Playtester.Editor
         {
             ToolState state = window.State;
             report.Clear();
-            List<Member> members = Members(state.Game, state.ScalePoints);
+            List<Member> members = Roster(state);
             int index = Mathf.Clamp(state.Member, 0, members.Count - 1);
             Member who = members[index];
             bool ready = state.HasLevel && (state.Roguelite || state.Report.Passed);
@@ -318,7 +385,9 @@ namespace Playtester.Editor
                 if (level != null && main >= 0 && level.StartStats.Count > main) o.CameIn = level.StartStats[main];
                 return o;
             }
-            Playtrace t = who.Scale != null ? state.ScaleGame(who.Scale.Id) : state.AgentGameOf(who.Persona.Id);
+            Playtrace t = who.Handles != null ? state.SquareGame(who.Handles)
+                        : who.Scale != null ? state.ScaleGame(who.Scale.Id)
+                        : state.AgentGameOf(who.Persona.Id);
             if (t == null) return o;
             o.Known = true;
             o.Alive = t.Result == PlayResult.Won;
@@ -486,6 +555,13 @@ namespace Playtester.Editor
         static void ShowPortrait(VisualElement frame, Member who)
         {
             frame.Clear();
+            if (who.Handles != null)
+            {
+                frame.style.backgroundImage = new StyleBackground(StyleKeyword.None);
+                frame.Add(Mix(who));
+                frame.Add(Theme.Halftone("halftone-portrait", 5));
+                return;
+            }
             bool split = who.Scale != null && who.Share > 0f && who.Share < 1f;
             Texture2D t = Theme.Art(split ? who.PortraitLo : who.Portrait);
             frame.style.backgroundImage = t != null ? new StyleBackground(t) : new StyleBackground(StyleKeyword.None);
@@ -498,10 +574,34 @@ namespace Playtester.Editor
         // the tab). `border` is the width of the element's own border.
         internal static VisualElement Face(Member m, float width, float height, string className, float border)
         {
+            if (m.Handles != null)
+            {
+                var mixed = new VisualElement { pickingMode = PickingMode.Ignore };
+                mixed.style.width = width;
+                mixed.style.height = height;
+                mixed.style.flexShrink = 0;
+                if (className != null) mixed.AddToClassList(className);
+                mixed.Add(Mix(m));
+                return mixed;
+            }
             bool split = m.Scale != null && m.Share > 0f && m.Share < 1f;
             VisualElement face = Theme.Picture(split ? m.PortraitLo : m.Portrait, width, height, className);
             if (split) AddUpperPortrait(face, m, width, height, border);
             return face;
+        }
+
+        // The square player's portrait: the reference players laid over each
+        // other as on the square page, filling the frame inside its border.
+        static VisualElement Mix(Member m)
+        {
+            var blend = new BlendFace(null);
+            blend.style.position = Position.Absolute;
+            blend.style.left = 0;
+            blend.style.top = 0;
+            blend.style.right = 0;
+            blend.style.bottom = 0;
+            blend.Show(m.Game, m.Handles);
+            return blend;
         }
 
         // The upper reference player over the right part of a picture, as
@@ -706,6 +806,7 @@ namespace Playtester.Editor
             if (hasWay)
             {
                 string hover = who.Persona == null ? ToolState.ScoutPath
+                             : who.Handles != null ? ToolState.SquarePathPrefix + ToolState.SquareKey(who.Handles)
                              : who.Scale != null ? ToolState.ScalePathPrefix + who.Scale.Id
                              : ToolState.AgentPathPrefix + who.Persona.Id;
                 stepsBox.tooltip = "Point here to see the way on the map.";
@@ -818,8 +919,9 @@ namespace Playtester.Editor
             {
                 tooltip = who.Persona == null
                     ? "Albert walks his way here, step by step. Space pauses, Esc goes back."
-                    : (who.Scale != null ? "The player at " + who.Point + " on the " + who.Scale.Name.ToLowerInvariant() + " scale"
-                                         : "The " + who.Persona.Name.ToLowerInvariant()) +
+                    : (who.Handles != null ? (who.Guard ? "The guard at " : "Your player at ") + SquareLook.At(who.Handles)
+                       : who.Scale != null ? "The player at " + who.Point + " on the " + who.Scale.Name.ToLowerInvariant() + " scale"
+                       : "The " + who.Persona.Name.ToLowerInvariant()) +
                       " plays the level here, step by step. Space pauses, Esc goes back.",
             };
             button.AddToClassList("vg-watch");

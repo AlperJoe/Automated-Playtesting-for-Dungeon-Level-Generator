@@ -143,6 +143,7 @@ namespace Playtester.Editor
             agentGames.Clear();
             agentsLevel = null;
             scaleGames.Clear();
+            squareGames.Clear();
             scoutGame = null;
             scoutGameOf = null;
         }
@@ -253,6 +254,61 @@ namespace Playtester.Editor
             };
             scaleGames[spectrumId] = c;
             return c.Game;
+        }
+
+        // ── The player on the square ───────────────────────────────────────
+
+        // HoverCheck for the way of a player on the square: this, then its
+        // point ("80,80").
+        public const string SquarePathPrefix = "@square:";
+
+        class SquareCache
+        {
+            public Level Level;
+            public ulong Seed;
+            public int Mode = -1;
+            public Playtrace Game;
+        }
+
+        readonly Dictionary<string, SquareCache> squareGames = new Dictionary<string, SquareCache>();
+
+        // The game of the player at a point of the square on the level on the
+        // map, played like the square check plays it (PointPlay.Player), with
+        // the damage counted like ScoutMode. With RANDOM it is the very game
+        // the check and the side card read. Kept until the level or ScoutMode
+        // changes. Null when there is no level or no square.
+        public Playtrace SquareGame(IList<double> handles)
+        {
+            if (Report.Level.Empty || handles == null || Game.Square == null) return null;
+            string key = SquareKey(handles);
+            if (squareGames.TryGetValue(key, out SquareCache c) && c.Game != null && c.Level == Report.Level &&
+                c.Seed == Report.Seed && c.Mode == ScoutMode)
+                return c.Game;
+            Persona p = PointPlay.Player(Game, handles);
+            if (p == null) return null;
+            c = new SquareCache
+            {
+                Game = Agents.Play(Game, Report.Level, Report.Seed, p, 1000, ScoutRandomMode),
+                Level = Report.Level, Seed = Report.Seed, Mode = ScoutMode,
+            };
+            squareGames[key] = c;
+            return c.Game;
+        }
+
+        // "80,80" for the point (80, 80), and back.
+        public static string SquareKey(IList<double> handles)
+        {
+            var parts = new List<string>();
+            foreach (double h in handles) parts.Add(((int)Math.Round(h)).ToString(System.Globalization.CultureInfo.InvariantCulture));
+            return string.Join(",", parts);
+        }
+
+        public static List<double> SquareHandles(string key)
+        {
+            var handles = new List<double>();
+            foreach (string part in key.Split(','))
+                if (int.TryParse(part, out int h)) handles.Add(h);
+            return handles;
         }
 
         // The Scout's walk on the level on the map: in One Level the level, in
