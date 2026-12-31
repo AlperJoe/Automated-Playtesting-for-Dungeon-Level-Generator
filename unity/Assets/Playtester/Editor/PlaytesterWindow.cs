@@ -109,9 +109,9 @@ namespace Playtester.Editor
 
         VisualElement start, tool, playing, gameRoot, almanacRoot, left, right;
 
-        // The left panel. On the square page it holds the picked player's
-        // card instead of the two tabs (SquarePage puts it there).
-        public VisualElement LeftRoot => left;
+        // On the square page, the VANGUARD tab's content: SquarePage puts the
+        // picked player's card here. Null on other pages and on GAME RULES.
+        public VisualElement CardHost { get; set; }
         bool almanacOpen;           // the almanac is on screen (AlmanacScreen)
         MapView map;                // on the level page, else null
         GameScreen game;            // the game inside the window, while it runs; not kept over a reload
@@ -631,6 +631,7 @@ namespace Playtester.Editor
                     if (SquareGoal.Picked(State.Game) == null) SquareGoal.Pick(State.Game, StoredPoint());
                     KeepUndoStateInStep();
                     State.Page = ToolPage.Square;
+                    State.Tab = LeftTab.Scout;   // the player's card
                     Refresh();
                     return;
                 }
@@ -687,7 +688,7 @@ namespace Playtester.Editor
         public void BackToSquare()
         {
             State.Page = ToolPage.Square;
-            State.Tab = LeftTab.Elements;
+            State.Tab = LeftTab.Scout;   // the player's card
             State.HoverCheck = "";
             State.ClearLevel();
             QueueRefresh();

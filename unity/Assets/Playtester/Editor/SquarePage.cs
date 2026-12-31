@@ -9,8 +9,8 @@
 // The ones the point leans to are bright, the others dark. Behind the square,
 // the player's portrait and rays in the colour of the point.
 //
-// The left panel is the card of the player at the point (it has no tabs on
-// this page), with what the tool knows about it:
+// The left panel's VANGUARD tab is the card of the player at the point, with
+// what the tool knows about it:
 //   - its portrait, its name and what it does in plain words;
 //   - WHAT IT WANTS: the points it gets for each thing in a game, as the
 //     regular player's, plus the part each scale adds, so the designer sees
@@ -66,7 +66,9 @@ namespace Playtester.Editor
                 SquareGoal.Pick(game, new[] { 80.0, 80.0 });
                 picked = SquareGoal.Picked(game);
             }
-            var view = new View(window, picked[0], picked[1], window.LeftRoot);
+            // The card goes into the VANGUARD tab; with GAME RULES open it is
+            // built but not shown.
+            var view = new View(window, picked[0], picked[1], window.CardHost ?? new VisualElement());
             page.Add(view.Root);
             window.PageBinder.Add(view.Refresh);
             right.Add(page);
