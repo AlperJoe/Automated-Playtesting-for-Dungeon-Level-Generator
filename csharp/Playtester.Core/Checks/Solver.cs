@@ -111,13 +111,36 @@ namespace Playtester.Core
             }
 
             // The search. Nodes are kept in lists, so the way can be read back.
-            var nodeCell = new List<int>();
-            var nodeMask = new List<int>();
-            var nodeParent = new List<int>();
-            var nodeSteps = new List<int>();
-            var nodeDead = new List<bool>();
-            var stats = new List<int>();   // statCount numbers per node
-            var best = new Dictionary<long, List<int>>();   // state -> nodes that are not beaten
+            // The lists and the table of heads are kept for the next search on
+            // the same thread, so a search leaves no garbage behind (the
+            // garbage collector in the Unity editor is slow).
+            Buffers buf = buffers ?? (buffers = new Buffers());
+            buf.Clear();
+            List<int> nodeCell = buf.Cell, nodeMask = buf.Mask, nodeParent = buf.Parent, nodeSteps = buf.Steps;
+            List<bool> nodeDead = buf.Dead;
+            List<int> stats = buf.Stats;   // statCount numbers per node
+            // State -> the nodes that are not beaten, as a chain: the first
+            // node of each state (head, one more than its number, 0 for none),
+            // then the next node of the chain for each node (nextKept, -1 at
+            // the end). A flat table holds the heads when every state fits in
+            // it (144 tiles and 12 things for MiniDungeons: 589,824 states), a dictionary
+            // otherwise.
+            long stateCount = (long)level.Width * level.Height << things;
+            int[] headTable = null;
+            if (stateCount <= 1 << 21)
+            {
+                if (buf.Heads.Length < stateCount) buf.Heads = new int[stateCount];
+                else Array.Clear(buf.Heads, 0, (int)stateCount);
+                headTable = buf.Heads;
+            }
+            var headMap = headTable == null ? new Dictionary<long, int>() : null;
+            List<int> nextKept = buf.Next;
+            int Head(long key) => headTable != null ? headTable[key] - 1 : headMap.TryGetValue(key, out int h) ? h - 1 : -1;
+            void SetHead(long key, int node)
+            {
+                if (headTable != null) headTable[key] = node + 1;
+                else headMap[key] = node + 1;
+            }
 
             int AddNode(int cell, int mask, int parent, int steps, int[] values)
             {
@@ -127,30 +150,63 @@ namespace Playtester.Core
                 nodeParent.Add(parent);
                 nodeSteps.Add(steps);
                 nodeDead.Add(false);
+                nextKept.Add(-1);
                 stats.AddRange(values);
                 return id;
             }
 
             // Keeps `values` for a state when no kept node is at least as good,
             // and marks the kept nodes it beats. Returns false when it is beaten.
-            bool Keep(long key, int[] values, out List<int> list)
+            bool Keep(long key, int[] values)
             {
-                if (!best.TryGetValue(key, out list))
+                int head = Head(key);
+                for (int n = head; n >= 0; n = nextKept[n])
+                    if (AtLeastAsGood(stats, n * statCount, values, direction)) return false;
+                int prev = -1;
+                for (int n = head; n >= 0;)
                 {
-                    list = new List<int>();
-                    best[key] = list;
-                    return true;
-                }
-                foreach (int other in list)
-                    if (AtLeastAsGood(stats, other * statCount, values, direction)) return false;
-                for (int i = list.Count - 1; i >= 0; --i)
-                    if (AtLeastAsGood(values, stats, list[i] * statCount, direction))
+                    int after = nextKept[n];
+                    if (AtLeastAsGood(values, stats, n * statCount, direction))
                     {
-                        nodeDead[list[i]] = true;
-                        list.RemoveAt(i);
+                        nodeDead[n] = true;
+                        if (prev < 0) SetHead(key, after);
+                        else nextKept[prev] = after;
                     }
+                    else
+                    {
+                        prev = n;
+                    }
+                    n = after;
+                }
                 return true;
             }
+
+            // Adds a kept node to its state's chain.
+            void Link(long key, int node)
+            {
+                nextKept[node] = Head(key);
+                SetHead(key, node);
+            }
+
+            // What stepping on each tile does, worked out once for the search:
+            // whether the hero can stand there, and the effects of the ground
+            // and of the thing in order, each as (stat, change, upper limit).
+            // The amounts come from Rules.Amount with the same settings, so
+            // they are the numbers the step would use (decided on 2 January:
+            // reading the definition again for every step took most of the
+            // solver's time).
+            var walkable = new bool[cells];
+            var groundSteps = new int[cells][];
+            var thingSteps = new int[cells][];
+            var groundRemoves = new bool[cells];
+            var thingRemoves = new bool[cells];
+            for (int c = 0; c < cells; ++c)
+            {
+                walkable[c] = Checks.Walkable(game, level, c);
+                groundSteps[c] = Effects(game, level.Ground[c], c, 0, direction, settings, rolls, out groundRemoves[c]);
+                thingSteps[c] = Effects(game, level.Thing[c], c, 1, direction, settings, rolls, out thingRemoves[c]);
+            }
+            Resolved[] lose = Resolve(game, game.Goal.Lose), win = Resolve(game, game.Goal.Win);
 
             // Things already taken (in a game in progress) start as gone.
             int startMask = 0;
@@ -159,8 +215,8 @@ namespace Playtester.Core
 
             int[] first = start.Stats.ToArray();
             long Key(int cell, int mask) => (long)mask * cells + cell;
-            Keep(Key(start.Hero, startMask), first, out List<int> firstList);
-            firstList.Add(AddNode(start.Hero, startMask, -1, 0, first));
+            Keep(Key(start.Hero, startMask), first);
+            Link(Key(start.Hero, startMask), AddNode(start.Hero, startMask, -1, 0, first));
 
             int winner = -1;
             var queue = new Queue<int>();
@@ -183,20 +239,24 @@ namespace Playtester.Core
                     int nx = x + Dx[d], ny = y + Dy[d];
                     if (!level.Inside(nx, ny)) continue;
                     int next = level.Cell(nx, ny);
-                    if (!Checks.Walkable(game, level, next)) continue;
+                    if (!walkable[next]) continue;
 
                     // Step in: ground behaviors first, then the thing's, like Rules.Step.
                     for (int s = 0; s < statCount; ++s) values[s] = stats[node * statCount + s];
                     int nextMask = mask;
                     bool thingGone = bit[next] >= 0 && (mask & (1 << bit[next])) != 0;
-                    Apply(game, level.Ground[next], next, 0, values, direction, settings, rolls, ref thingGone);
+                    ApplySteps(groundSteps[next], values);
+                    if (groundRemoves[next]) thingGone = true;
                     if (!thingGone && level.Thing[next] >= 0)
-                        Apply(game, level.Thing[next], next, 1, values, direction, settings, rolls, ref thingGone);
+                    {
+                        ApplySteps(thingSteps[next], values);
+                        if (thingRemoves[next]) thingGone = true;
+                    }
                     if (thingGone && bit[next] >= 0) nextMask |= 1 << bit[next];
 
                     // Then lose, then win.
-                    if (AnyTrue(game, level, game.Goal.Lose, next, thingGone, values)) continue;
-                    if (AnyTrue(game, level, game.Goal.Win, next, thingGone, values))
+                    if (AnyTrue(lose, level, next, thingGone, values)) continue;
+                    if (AnyTrue(win, level, next, thingGone, values))
                     {
                         int end = AddNode(next, nextMask, node, nodeSteps[node] + 1, values);
                         if (winner < 0 || BetterEnd(stats, end, winner, statCount, result.Stat, higherIsBetter))
@@ -205,9 +265,9 @@ namespace Playtester.Core
                     }
 
                     long key = Key(next, nextMask);
-                    if (!Keep(key, values, out List<int> kept)) continue;
+                    if (!Keep(key, values)) continue;
                     int id = AddNode(next, nextMask, node, nodeSteps[node] + 1, values);
-                    kept.Add(id);
+                    Link(key, id);
                     queue.Enqueue(id);
                 }
             }
@@ -226,6 +286,28 @@ namespace Playtester.Core
             if (result.Stat >= 0) result.StatLeft = result.EndStats[result.Stat];
             return result;
         }
+
+        // The lists of one search, kept for the next search on the same thread.
+        class Buffers
+        {
+            public int[] Heads = new int[0];
+            public readonly List<int> Cell = new List<int>(), Mask = new List<int>(), Parent = new List<int>(),
+                                      Steps = new List<int>(), Next = new List<int>(), Stats = new List<int>();
+            public readonly List<bool> Dead = new List<bool>();
+
+            public void Clear()
+            {
+                Cell.Clear();
+                Mask.Clear();
+                Parent.Clear();
+                Steps.Clear();
+                Next.Clear();
+                Stats.Clear();
+                Dead.Clear();
+            }
+        }
+
+        [ThreadStatic] static Buffers buffers;
 
         // The stat of the first lose condition that watches a stat (HP in
         // MiniDungeons), and whether more of it is better. -1 when no lose
@@ -314,13 +396,17 @@ namespace Playtester.Core
         }
 
         // The object's "on enter" effects on the stats that matter, like
-        // Rules.RunBehaviors. Stats that do not matter (treasures) are left
-        // alone. `gone` becomes true when the object removes the thing on the tile.
-        static void Apply(GameDefinition game, int obj, int cell, int layer, int[] values, int[] direction,
-                          PlaySettings settings, Dictionary<long, int> rolls, ref bool gone)
+        // Rules.RunBehaviors, in order: three numbers each, the stat, its
+        // change and the stat that is its upper limit (-1 for none). Stats
+        // that do not matter (treasures) are left out. `removes` is true when
+        // the object removes the thing on the tile.
+        static int[] Effects(GameDefinition game, int obj, int cell, int layer, int[] direction,
+                             PlaySettings settings, Dictionary<long, int> rolls, out bool removes)
         {
-            if (obj < 0) return;
+            removes = false;
+            if (obj < 0) return new int[0];
             ObjectDef o = game.Objects[obj];
+            var steps = new List<int>();
             foreach (var b in o.Behaviors)
             {
                 if (b.Trigger != Trigger.OnEnter) continue;
@@ -328,47 +414,72 @@ namespace Playtester.Core
                 {
                     if (e.Kind == EffectKind.Remove)
                     {
-                        gone = true;
+                        removes = true;
                         continue;
                     }
                     int stat = game.StatIndex(e.Stat);
                     Param p = game.FindParam(o.Id, e.Param);
                     if (stat < 0 || p == null || direction[stat] == 0) continue;
                     int amount = Rules.Amount(rolls, cell, layer, o, p, e.Sign, settings, null);
-                    int max = game.StatIndex(game.Stats[stat].MaxStat);
-                    int limit = max < 0 ? int.MaxValue : values[max];
-                    values[stat] = Math.Min(values[stat] + e.Sign * amount, limit);
+                    steps.Add(stat);
+                    steps.Add(e.Sign * amount);
+                    steps.Add(game.StatIndex(game.Stats[stat].MaxStat));
                 }
+            }
+            return steps.ToArray();
+        }
+
+        static void ApplySteps(int[] steps, int[] values)
+        {
+            for (int k = 0; k < steps.Length; k += 3)
+            {
+                int stat = steps[k], max = steps[k + 2];
+                int limit = max < 0 ? int.MaxValue : values[max];
+                values[stat] = Math.Min(values[stat] + steps[k + 1], limit);
             }
         }
 
-        // Rules.ConditionTrue for a state of the search.
-        static bool AnyTrue(GameDefinition game, Level level, List<Condition> conditions, int cell, bool thingGone,
-                            int[] values)
+        // A win or lose condition with its object or stat looked up.
+        struct Resolved
         {
-            foreach (var c in conditions)
+            public ConditionKind Kind;
+            public int Index;    // the object (OnObject) or the stat, -1 when not found
+            public int Value;
+        }
+
+        static Resolved[] Resolve(GameDefinition game, List<Condition> conditions)
+        {
+            var list = new Resolved[conditions.Count];
+            for (int k = 0; k < conditions.Count; ++k)
             {
+                Condition c = conditions[k];
+                list[k] = new Resolved
+                {
+                    Kind = c.Kind,
+                    Index = c.Kind == ConditionKind.OnObject ? game.ObjectIndex(c.Object) : game.StatIndex(c.Stat),
+                    Value = c.Value,
+                };
+            }
+            return list;
+        }
+
+        // Rules.ConditionTrue for a state of the search.
+        static bool AnyTrue(Resolved[] conditions, Level level, int cell, bool thingGone, int[] values)
+        {
+            foreach (Resolved c in conditions)
+            {
+                if (c.Index < 0) continue;
                 switch (c.Kind)
                 {
                     case ConditionKind.OnObject:
-                    {
-                        int obj = game.ObjectIndex(c.Object);
-                        if (obj >= 0 && (level.Ground[cell] == obj || (level.Thing[cell] == obj && !thingGone)))
-                            return true;
+                        if (level.Ground[cell] == c.Index || (level.Thing[cell] == c.Index && !thingGone)) return true;
                         break;
-                    }
                     case ConditionKind.StatAtMost:
-                    {
-                        int i = game.StatIndex(c.Stat);
-                        if (i >= 0 && values[i] <= c.Value) return true;
+                        if (values[c.Index] <= c.Value) return true;
                         break;
-                    }
                     case ConditionKind.StatAtLeast:
-                    {
-                        int i = game.StatIndex(c.Stat);
-                        if (i >= 0 && values[i] >= c.Value) return true;
+                        if (values[c.Index] >= c.Value) return true;
                         break;
-                    }
                 }
             }
             return false;

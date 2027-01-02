@@ -321,9 +321,23 @@ namespace Playtester.Core
         public static List<PlayEvent> Step(GameDefinition game, Level level, PlayState s, Dir d,
                                            PlaySettings settings = null)
         {
-            settings = settings ?? new PlaySettings();
             var events = new List<PlayEvent>();
-            if (!CanMove(game, level, s, d)) return events;
+            Step(game, level, s, d, settings, events);
+            return events;
+        }
+
+        // The same step without its events: the state changes exactly as in
+        // Step. An agent's plans play many steps that nobody reads, and
+        // writing their events took most of its time.
+        public static void StepQuiet(GameDefinition game, Level level, PlayState s, Dir d, PlaySettings settings = null)
+        {
+            Step(game, level, s, d, settings, null);
+        }
+
+        static void Step(GameDefinition game, Level level, PlayState s, Dir d, PlaySettings settings, List<PlayEvent> events)
+        {
+            settings = settings ?? new PlaySettings();
+            if (!CanMove(game, level, s, d)) return;
             s.Hero = TargetCell(level, s.Hero, d);
             ++s.Turn;
 
@@ -334,22 +348,21 @@ namespace Playtester.Core
                 if (ConditionTrue(game, level, s, c))
                 {
                     s.Result = PlayResult.Lost;
-                    events.Add(new PlayEvent("Lost: " + c.Label, s.Hero));
-                    return events;
+                    events?.Add(new PlayEvent("Lost: " + c.Label, s.Hero));
+                    return;
                 }
             foreach (var c in game.Goal.Win)
                 if (ConditionTrue(game, level, s, c))
                 {
                     s.Result = PlayResult.Won;
-                    events.Add(new PlayEvent("Won: " + c.Label, s.Hero));
-                    return events;
+                    events?.Add(new PlayEvent("Won: " + c.Label, s.Hero));
+                    return;
                 }
             if (s.Turn >= settings.TurnLimit)
             {
                 s.Result = PlayResult.Lost;
-                events.Add(new PlayEvent("Lost: the turn limit was reached.", s.Hero));
+                events?.Add(new PlayEvent("Lost: the turn limit was reached.", s.Hero));
             }
-            return events;
         }
 
         // A copy whose future random numbers are new. Agents use it, so copying
@@ -437,6 +450,7 @@ namespace Playtester.Core
                     int amount = Amount(s.Rolls, cell, layer, o, p, e.Sign, settings, s.Rng);
                     int before = s.Stats[stat];
                     s.Stats[stat] = Math.Min(before + e.Sign * amount, StatLimit(game, s, stat));
+                    if (events == null) continue;
                     int change = s.Stats[stat] - before;
                     events.Add(new PlayEvent(o.Name + ": " + game.Stats[stat].Label + " " +
                                              (change >= 0 ? "+" : "") + change + " (now " + s.Stats[stat] + ")",

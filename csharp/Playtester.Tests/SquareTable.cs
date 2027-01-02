@@ -7,7 +7,7 @@
 //   the player at every point of the square, in steps of 5 on both scales,
 //   play each level once with the level's own number. The counterparts a
 //   price is read against are points of the table too, so every player plays
-//   a level once. It takes 6 to 10 minutes on 2 cores.
+//   a level once. It takes about 2.5 minutes on 2 cores.
 //
 // Playtester.Tests --ranges [file]
 //   prints what the tool reads from the table: for each point its deciding

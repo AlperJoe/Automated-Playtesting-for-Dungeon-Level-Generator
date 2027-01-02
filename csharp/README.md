@@ -293,7 +293,7 @@ on the 300 development levels. `PointTable.LoadFor` puts it on the game.
     dotnet run --project csharp/Playtester.Tests -- --ranges [file]
     LS_BRIDGE_DIR=build dotnet run --project csharp/Playtester.Tests -- --find fight,treasure [fight,treasure ...]
 
-`--table` makes the table again (6 to 10 minutes on 2 cores). Run it after a
+`--table` makes the table again (about 2.5 minutes on 2 cores). Run it after a
 change to the generator, a persona, a bend or a measure; a test fails when
 the table is out of date. `--ranges` prints the deciding prices, the default
 ranges and the offered values of every point. `--find` checks the count with
@@ -339,6 +339,22 @@ Without a point on the square it is the plain generation loop.
 
 measures the loop at seven points, with the default ranges and with the
 first deciding price narrowed to two values, and counts the four labels.
+
+## Speed
+
+Made faster on 2 January 2027 without changing any result: the point
+table, the solver's answers on 300 levels in four damage modes, and the
+loop's labels at seven points came out the same before and after.
+
+- The agent finds its ways with a heap instead of looking through every
+  tile each round, and remembers the ways of a state it met before in the
+  same game (`Agent.Candidates`). Its planned steps write no event text
+  (`Rules.StepQuiet`). A game takes 1 to 2 ms instead of 5 to 10.
+- The solver works out each tile's effects once per search, keeps its best
+  states in chains instead of a list per state, and reuses its tables on
+  the same thread. A search takes about 7 ms instead of about 23.
+- So a search with the loop takes 0.2 to 1.8 seconds on average instead of
+  1.2 to 7.5, the point table 2.5 minutes, and the tests 14 seconds.
 
 ## Measuring the generator's levels
 

@@ -194,23 +194,26 @@ namespace Playtester.Core
         {
             var wasted = new bool[raises.Length];
             for (int i = 0; i < raises.Length; ++i)
-            {
-                if (raises[i] == null) continue;
-                bool full = true;
-                foreach (int stat in raises[i])
-                {
-                    int max = Game.StatIndex(Game.Stats[stat].MaxStat);
-                    if (s.Stats[stat] < s.Stats[max]) full = false;
-                }
-                wasted[i] = full;
-            }
+                if (raises[i] != null) wasted[i] = Full(s, raises[i]);
             return wasted;
+        }
+
+        // Every stat in `stats` is at its upper limit in `s`.
+        bool Full(PlayState s, List<int> stats)
+        {
+            foreach (int stat in stats)
+            {
+                int max = Game.StatIndex(Game.Stats[stat].MaxStat);
+                if (s.Stats[stat] < s.Stats[max]) return false;
+            }
+            return true;
         }
 
         // Forgets the plan, for a new game.
         public void Reset()
         {
             planLevel = null;
+            cacheLevel = null;   // the ways are found again, in case the level changed between games
             plan.Clear();
             planNext = 0;
             planTaken = -1;
@@ -366,7 +369,7 @@ namespace Playtester.Core
                 int thing = level.Thing[cell];
                 bool there = thing >= 0 && !s.Removed[cell];
                 int hpBefore = HpOf(s);
-                Rules.Step(Game, level, s, d.Value, settings);
+                Rules.StepQuiet(Game, level, s, d.Value, settings);
                 if (HpOf(s) < hpBefore) lost += hpBefore - HpOf(s);
                 score += Persona.Step;
                 if (Persona.NearThreat != 0 && BesideThreat(level, s, cell)) score += Persona.NearThreat;
@@ -410,6 +413,14 @@ namespace Playtester.Core
         // The stat the lose condition watches (HP), or 0 when there is none.
         internal int HpOf(PlayState s) => hpStat >= 0 && hpStat < s.Stats.Count ? s.Stats[hpStat] : 0;
 
+        // Candidates looked up before, by what they depend on: the hero's
+        // tile, which things are gone, which kinds would be wasted now, and
+        // whether things are asked for. The plans of one game meet the same
+        // state many times, and the ways never change for the same state.
+        Level cacheLevel;
+        int[] thingCells;
+        readonly Dictionary<(int, ulong, ulong, bool), List<List<int>>> cache = new Dictionary<(int, ulong, ulong, bool), List<List<int>>>();
+
         // The ways to the candidates, in a fixed order: for each kind of
         // thing, in the definition's order, the nearest one, and for kinds
         // that are not threats also the nearest one by the way with the fewest
@@ -418,6 +429,32 @@ namespace Playtester.Core
         // is the list of tiles to walk, without the hero's own tile. The same
         // way is listed once. Without `things`, only the ways to the win.
         List<List<int>> Candidates(Level level, PlayState s, bool things)
+        {
+            if (level != cacheLevel)
+            {
+                cacheLevel = level;
+                cache.Clear();
+                var cells = new List<int>();
+                for (int c = 0; c < level.Thing.Length; ++c)
+                    if (level.Thing[c] >= 0) cells.Add(c);
+                thingCells = cells.Count <= 64 && Game.Objects.Count <= 64 ? cells.ToArray() : null;
+            }
+            if (thingCells == null) return FindCandidates(level, s, things);
+            ulong gone = 0, waste = 0;
+            for (int i = 0; i < thingCells.Length; ++i)
+                if (s.Removed[thingCells[i]]) gone |= 1UL << i;
+            for (int i = 0; i < raises.Length; ++i)
+                if (raises[i] != null && Full(s, raises[i])) waste |= 1UL << i;
+            var key = (s.Hero, gone, waste, things);
+            if (!cache.TryGetValue(key, out List<List<int>> ways))
+            {
+                ways = FindCandidates(level, s, things);
+                cache[key] = ways;
+            }
+            return ways;
+        }
+
+        List<List<int>> FindCandidates(Level level, PlayState s, bool things)
         {
             var ways = new List<List<int>>();
             int n = level.Ground.Length;
@@ -506,15 +543,18 @@ namespace Playtester.Core
                 parent[i] = -1;
             }
             cost[s.Hero] = 0;
-            // The map is small (144 tiles for MiniDungeons), so the plain
-            // version of Dijkstra's search, which looks for the cheapest open
-            // tile each round, is fast enough.
-            while (true)
+            // Dijkstra's search. Each round takes the cheapest open tile, and
+            // on equal cost the first in the map's order. A heap of (cost,
+            // tile) finds it; an entry whose tile got cheaper later is
+            // skipped. This takes the tiles in exactly the order of looking
+            // through every tile each round, which the agent did before
+            // 2 January and which took most of its time.
+            heapCount = 0;
+            Push((long)cost[s.Hero] * n + s.Hero);
+            while (heapCount > 0)
             {
-                int c = -1;
-                for (int i = 0; i < n; ++i)
-                    if (!done[i] && cost[i] != int.MaxValue && (c < 0 || cost[i] < cost[c])) c = i;
-                if (c < 0) break;
+                int c = (int)(Pop() % n);
+                if (done[c]) continue;
                 done[c] = true;
                 // The game ends on a win tile, so no way goes on through one.
                 if (c != s.Hero && IsWin(level, c)) continue;
@@ -536,9 +576,45 @@ namespace Playtester.Core
                     if (cost[c] + step >= cost[nb]) continue;
                     cost[nb] = cost[c] + step;
                     parent[nb] = c;
+                    Push((long)cost[nb] * n + nb);
                 }
             }
             return cost;
+        }
+
+        // The heap of Search: (cost × tiles + tile), the smallest on top.
+        long[] heap = new long[256];
+        int heapCount;
+
+        void Push(long key)
+        {
+            if (heapCount == heap.Length) Array.Resize(ref heap, heap.Length * 2);
+            int i = heapCount++;
+            while (i > 0)
+            {
+                int up = (i - 1) / 2;
+                if (heap[up] <= key) break;
+                heap[i] = heap[up];
+                i = up;
+            }
+            heap[i] = key;
+        }
+
+        long Pop()
+        {
+            long top = heap[0], last = heap[--heapCount];
+            int i = 0;
+            while (true)
+            {
+                int child = 2 * i + 1;
+                if (child >= heapCount) break;
+                if (child + 1 < heapCount && heap[child + 1] < heap[child]) ++child;
+                if (heap[child] >= last) break;
+                heap[i] = heap[child];
+                i = child;
+            }
+            if (heapCount > 0) heap[i] = last;
+            return top;
         }
 
         bool IsWin(Level level, int cell) => winObjects.Contains(level.Ground[cell]) || winObjects.Contains(level.Thing[cell]);
