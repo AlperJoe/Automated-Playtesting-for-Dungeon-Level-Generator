@@ -190,9 +190,24 @@ namespace Playtester.Core
         // Rolls every random amount the level's objects use, once, from the
         // seed: tile by tile, ground first, in the definition's order. The rolls
         // use their own random numbers, so the game's own Rng starts at the seed.
+        // An amount the level fixes (Level.Amounts) takes the place of its roll.
         public static Dictionary<long, int> RollAmounts(GameDefinition game, Level level, ulong seed)
         {
             var rolls = new Dictionary<long, int>();
+            foreach (FixedAmount a in Rolled(game, level, seed)) rolls[RollKey(a.Cell, a.Layer, a.Slot)] = a.Value;
+            foreach (FixedAmount a in level.Amounts)
+            {
+                long key = RollKey(a.Cell, a.Layer, a.Slot);
+                if (rolls.ContainsKey(key)) rolls[key] = a.Value;
+            }
+            return rolls;
+        }
+
+        // The numbers rolled from the seed for every random amount of the
+        // level, whatever the level fixes, in the order they are rolled.
+        public static List<FixedAmount> Rolled(GameDefinition game, Level level, ulong seed)
+        {
+            var rolled = new List<FixedAmount>();
             var rng = new Rng(unchecked(seed ^ 0xD1B54A32D192ED03UL));
             for (int cell = 0; cell < level.Thing.Length; ++cell)
                 for (int layer = 0; layer < 2; ++layer)
@@ -201,9 +216,33 @@ namespace Playtester.Core
                     if (obj < 0) continue;
                     ObjectDef o = game.Objects[obj];
                     foreach (Param p in UsedAmounts(game, o))
-                        rolls[RollKey(cell, layer, ParamSlot(o, p))] = rng.Range(p.Lo, p.Hi);
+                        rolled.Add(new FixedAmount { Cell = cell, Layer = layer, Slot = ParamSlot(o, p), Value = rng.Range(p.Lo, p.Hi) });
                 }
-            return rolls;
+            return rolled;
+        }
+
+        // Fixes every random amount of the level at the number the game
+        // plays it with for `seed` (its roll, or what the level already
+        // fixes). After this the level plays the same whatever the seed.
+        public static void FixAmounts(GameDefinition game, Level level, ulong seed)
+        {
+            Dictionary<long, int> rolls = RollAmounts(game, level, seed);
+            level.Amounts = Rolled(game, level, seed);
+            foreach (FixedAmount a in level.Amounts) a.Value = rolls[RollKey(a.Cell, a.Layer, a.Slot)];
+        }
+
+        // The random amount at a place of an object (FixedAmount.Slot), or
+        // null when that place holds no random amount.
+        public static Param AmountParam(ObjectDef o, int slot)
+        {
+            int k = 0;
+            foreach (var list in new[] { o.Properties, o.Placement })
+                foreach (Param q in list)
+                {
+                    if (k == slot) return q.Type == ParamType.Amount && q.Random ? q : null;
+                    ++k;
+                }
+            return null;
         }
 
         // The hero on the start tile, with the stats' start values and the

@@ -189,7 +189,7 @@ namespace Playtester.Tests
             GameDefinition game = MiniDungeons.Create();
             PlayerSquare q = game.Square;
             string[] facts = { "shortest_way", "on_shortest_way:treasure" };
-            string[] fighter = { "hp_at_exit", "monsters_left" }, cautious = { "caution_steps", "treasures_left", "hp_kept" };
+            string[] fighter = { "fight_hp_given_up", "hp_at_exit", "monsters_left" }, cautious = { "caution_steps", "treasures_left", "hp_kept" };
             string[] lover = { "treasure_steps", "hp_given_up" }, none = { };
             var expected = new List<(double Fight, double Treasure, string[] Measures, bool Facts)>
             {

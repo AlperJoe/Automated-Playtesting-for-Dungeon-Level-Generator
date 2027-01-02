@@ -101,6 +101,18 @@ namespace Playtester.Core
         public List<List<double>> Deaths = new List<List<double>>();    // the points among all of these whose player died
     }
 
+    // The chosen point's deciding prices on a level, with the games they were
+    // read from. The guided change loop (ChangeLoop) reads its changes from
+    // these games.
+    public class SquareReading
+    {
+        public SquarePlayer Player;
+        // The counterparts' games, by the scale whose handle is at 50: one
+        // for each deciding price read against a counterpart.
+        public Dictionary<string, Playtrace> Counterparts = new Dictionary<string, Playtrace>();
+        public double Score;    // SquareGoal.Score: 0 when the level fits the point
+    }
+
     public static class SquareGoal
     {
         // A range is offered when this many of the development levels pass.
@@ -417,6 +429,76 @@ namespace Playtester.Core
                 if (p.Reached && !price.InRange) p.Failures.Add(SquareFailure.PriceOutOfRange);
             }
             return p;
+        }
+
+        // ── How far a level is from fitting (the guided change loop) ────────
+
+        // The score of a player that did not reach the goal: higher than any
+        // level where it did.
+        public const double NotReached = 100;
+
+        // How far the player's deciding prices lie from their ranges. For each
+        // price out of range: the distance to the nearest end of the range,
+        // divided by the spread of that price at the point on the development
+        // levels, so that steps and HP can be added. 0 when the level fits.
+        // A player that played and did not reach the goal scores NotReached.
+        // A player that did not play, because a map fact was out of range
+        // (the fast check), adds 1 for its prices, which were not read.
+        public static double Score(PlayerSquare q, IList<double> handles, SquarePlayer p)
+        {
+            if (p.Game != null && !p.Reached) return NotReached;
+            PointRow row = q?.Table?.At(handles);
+            double score = p.Game == null && p.Failures.Count > 0 ? 1 : 0;
+            foreach (PriceReading r in p.Prices)
+            {
+                if (!r.Decides || r.InRange) continue;
+                int distance = r.Value < r.Min ? r.Min - r.Value : r.Value - r.Max;
+                score += distance / (double)Spread(q, row, r);
+            }
+            return score;
+        }
+
+        // The spread of a price or map fact at the point on the development
+        // levels where the player reached the goal (highest minus lowest), at
+        // least 1.
+        public static int Spread(PlayerSquare q, PointRow row, PriceReading r)
+        {
+            int[] values = null;
+            if (r.IsFact) q?.Table?.Facts.TryGetValue(r.Id, out values);
+            else row?.Prices.TryGetValue(r.Id, out values);
+            if (values == null || row == null) return 1;
+            int lo = int.MaxValue, hi = int.MinValue;
+            for (int i = 0; i < values.Length; ++i)
+            {
+                if (!row.Reached[i]) continue;
+                lo = Math.Min(lo, values[i]);
+                hi = Math.Max(hi, values[i]);
+            }
+            return hi > lo ? hi - lo : 1;
+        }
+
+        // Plays the point and the counterparts its deciding prices need on a
+        // level, in full, and scores how far the level is from fitting. The
+        // ranges are the designer's. Null when the goal cannot be read at the
+        // point.
+        public static SquareReading ReadAt(GameDefinition game, Level level, ulong seed, List<double> handles)
+        {
+            PlayerSquare q = game.Square;
+            if (handles == null || q?.Table?.At(handles) == null) return null;
+            var games = new Games(game, level, seed);
+            var r = new SquareReading { Player = Play(games, handles, false) };
+            foreach (DecidingPrice d in Used(q, handles))
+                if (d.Measure != null && IsPrice(d.Measure) && !r.Counterparts.ContainsKey(d.Measure.Scale))
+                    r.Counterparts[d.Measure.Scale] = games.At(q.Counterpart(handles, d.Measure.Scale));
+            r.Score = Score(q, handles, r.Player);
+            return r;
+        }
+
+        // True for a price against a counterpart, by its measure's id.
+        public static bool IsPrice(PlayerSquare q, string id)
+        {
+            PointMeasure m = q?.Measures.Find(x => x.Id == id);
+            return m != null && IsPrice(m);
         }
 
         // The games of one level, each player once.

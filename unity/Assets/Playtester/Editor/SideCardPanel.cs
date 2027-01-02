@@ -8,6 +8,10 @@
 //   - WHAT IT PAID: each deciding price on this level, with the range it was
 //     asked for, and where this level stands among the development levels
 //     (PriceRange with a marker);
+//   - HOW IT WAS MADE: the label of the guided change loop (ChangeLoop):
+//     generated as it is, changed by moving things, changed in damage as
+//     well, or no fit; each change it kept, with what the games showed; and
+//     on how many other damage rolls on the same map the player still fits;
 //   - ALSO ON THIS LEVEL: its other prices, how many of the players around
 //     the point pay within the same ranges, and deaths.
 // Everything comes from the check's result (CheckResult.Square) and the side
@@ -41,6 +45,7 @@ namespace Playtester.Editor
             card.Add(Header(game, at, result.Passed));
             if (player.Game != null) card.Add(OnTheWay(state, player.Game));
             card.Add(Paid(game, at, player));
+            if (state.Report.Loop != null) card.Add(Made(state.Report));
             if (state.Report.SideCard != null) card.Add(Also(game, state.Report.SideCard));
             return scroll;
         }
@@ -182,6 +187,40 @@ namespace Playtester.Editor
                 }
                 block.Add(price);
             }
+            return block;
+        }
+
+        // How the level was made (ChangeLoop).
+        static VisualElement Made(GenerationReport report)
+        {
+            ChangeReport loop = report.Loop;
+            var block = Section("HOW IT WAS MADE", "the guided change loop");
+            string stampText = loop.Label == FitLabel.Generated ? "GENERATED"
+                             : loop.Label == FitLabel.Positions ? "CHANGED · POSITIONS"
+                             : loop.Label == FitLabel.Damage ? "CHANGED · DAMAGE" : "NO FIT";
+            var stamp = Theme.Text(stampText, "vg-stencil", "vg-sidecard__made");
+            stamp.AddToClassList("vg-sidecard__made--" + loop.Label.ToString().ToLowerInvariant());
+            block.Add(stamp);
+            block.Add(Theme.Text(ChangeLoop.LabelWords(loop.Label), "vg-body", "vg-sidecard__line"));
+
+            if (loop.Changes.Count > 0)
+            {
+                var box = new VisualElement();
+                box.AddToClassList("vg-sidecard__box");
+                box.Add(Theme.Text("CHANGES IT KEPT", "vg-heavy", "vg-sidecard__box-title"));
+                for (int i = 0; i < loop.Changes.Count; ++i)
+                    box.Add(Theme.Text((i + 1) + ". " + loop.Changes[i].Reason, "vg-body", "vg-sidecard__change"));
+                block.Add(box);
+            }
+
+            string counts = report.Tries + (report.Tries == 1 ? " level tried" : " levels tried");
+            if (loop.Candidates > 0) counts += ", then " + loop.Candidates + " changes tried and " + loop.Changes.Count + " kept";
+            if (loop.DamageTotal > 0) counts += ". Damage changed by " + loop.DamageTotal + " HP in all";
+            counts += ". " + loop.Seconds.ToString("0.0", CultureInfo.InvariantCulture) + " s.";
+            block.Add(Theme.Text(counts, "vg-body", "vg-sidecard__line"));
+            if (loop.OtherRolls > 0)
+                block.Add(Theme.Text("With " + loop.OtherRolls + " other damage rolls on this map, the player still fits on " +
+                                     loop.OtherRollsFit + ".", "vg-body", "vg-sidecard__line"));
             return block;
         }
 

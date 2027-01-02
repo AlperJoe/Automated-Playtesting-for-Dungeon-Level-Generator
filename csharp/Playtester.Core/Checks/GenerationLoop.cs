@@ -25,6 +25,7 @@ namespace Playtester.Core
         public bool Passed;
         public List<CheckFailures> Failures = new List<CheckFailures>(); // checks that failed at least once, most first
         public SideCard SideCard;                                       // what other players do on Level (AddSideCard); null when not asked for
+        public ChangeReport Loop;                                       // what the guided change loop did (ChangeLoop); null when it did not run
     }
 
     public static class GenerationLoop
@@ -33,8 +34,11 @@ namespace Playtester.Core
         // passes all checks. If none passes within the definition's try limit,
         // it returns the level of the first seed, so the designer sees the map
         // they asked for, with its problems. The same seed always gives the
-        // same report.
-        public static GenerationReport GenerateUntilPass(GameDefinition game, ILevelSource source, ulong seed)
+        // same report. `seen`, when given, is told every level that was tried,
+        // with its number and its checks (the guided change loop picks its
+        // start level from them).
+        public static GenerationReport GenerateUntilPass(GameDefinition game, ILevelSource source, ulong seed,
+                                                         Action<Level, ulong, List<CheckResult>> seen = null)
         {
             var report = new GenerationReport { TryLimit = Math.Max(1, game.Generator.TryLimit.Value) };
             for (int t = 0; t < report.TryLimit; ++t)
@@ -43,6 +47,7 @@ namespace Playtester.Core
                 Level level = source.Generate(game, s);
                 List<CheckResult> results = Checks.RunChecks(game, level, s, true);
                 report.Tries = t + 1;
+                seen?.Invoke(level, s, results);
                 CountFailures(game, results, report.Failures);
                 bool passed = Checks.AllPassed(results);
                 if (t == 0 || passed)

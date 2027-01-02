@@ -416,7 +416,18 @@ namespace Playtester.Editor
             if (!Roguelite)
             {
                 Run = null;
-                Report = GenerationLoop.GenerateUntilPass(Game, Generator, seed);
+                // With a player on the square, the guided change loop changes
+                // the closest level when no tried level fits (ChangeLoop). A
+                // bar shows how far the search is, because it can take seconds.
+                try
+                {
+                    Report = ChangeLoop.Generate(Game, Generator, seed,
+                                                 (what, done) => UnityEditor.EditorUtility.DisplayProgressBar("Vanguard", what, done));
+                }
+                finally
+                {
+                    UnityEditor.EditorUtility.ClearProgressBar();
+                }
                 GenerationLoop.AddSideCard(Game, Report);   // what other players do on it, when the square goal is on
                 MeasureOffOrders();
                 Rescout();

@@ -52,6 +52,9 @@ namespace Playtester.Runtime
         public int Width, Height;
         public int[] Ground = new int[0]; // object index per tile, row by row, or -1
         public int[] Thing = new int[0];
+        // The amounts the level fixes (Level.Amounts): a level the guided
+        // change loop changed keeps its monsters' damage in play mode too.
+        public FixedAmount[] Amounts = new FixedAmount[0];
 
         public static SessionLevel From(Level level, ulong seed)
         {
@@ -62,6 +65,7 @@ namespace Playtester.Runtime
                 Height = level.Height,
                 Ground = (int[])level.Ground.Clone(),
                 Thing = (int[])level.Thing.Clone(),
+                Amounts = level.Amounts.ConvertAll(a => a.Clone()).ToArray(),
             };
         }
     }
@@ -195,6 +199,8 @@ namespace Playtester.Runtime
                 result.Ground[i] = l.Ground[i] < 0 ? -1 : l.Ground[i];
                 result.Thing[i] = l.Thing[i] < 0 ? -1 : l.Thing[i];
             }
+            foreach (FixedAmount a in l.Amounts ?? new FixedAmount[0])
+                if (a != null && a.Cell >= 0 && a.Cell < n) result.Amounts.Add(a.Clone());
             level = result;
             return true;
         }

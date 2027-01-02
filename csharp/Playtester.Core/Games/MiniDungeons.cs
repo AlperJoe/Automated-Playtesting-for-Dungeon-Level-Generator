@@ -529,9 +529,9 @@ namespace Playtester.Core.Games
             // handle at 50, so only that wish differs between the two players,
             // and a point with two wishes has two counterparts. How much a
             // level contains is a map fact.
-            //   - A fighter pays with HP, and has to give up fights. Both are
-            //     read from its own game: the HP it has at the exit and the
-            //     monsters it leaves alive.
+            //   - A fighter pays with HP: the HP it gives up against the same
+            //     point with fight at 50. Its own HP at the exit and the
+            //     monsters it leaves alive are shown beside it.
             //   - A cautious player pays with a detour and with the treasures
             //     it leaves. The HP it keeps is what its caution buys.
             //   - A treasure lover pays with a detour and with HP.
@@ -540,8 +540,11 @@ namespace Playtester.Core.Games
             //     shortest way have a range, because treasure is a choice only
             //     when it does not lie on the way.
             // On each side one price decides whether a level is kept (CanDecide,
-            // SquareGoal). A fighter's is HP at the exit, because fighting is
-            // paid in HP. HP kept is a gain, so it never decides. The numbers
+            // SquareGoal). A fighter's is the HP it gives up for fighting
+            // (decided on 2 January): 86% of the spread of the killer's HP at
+            // the exit changes with the damage roll alone on the same map, and
+            // 26% of the HP it gives up against fight 50. HP kept is a gain,
+            // so it never decides. The numbers
             // in the ranges below only say how far a range can go; the default
             // range of a point comes from the point table.
             g.Square = new PlayerSquare
@@ -550,8 +553,11 @@ namespace Playtester.Core.Games
                 TableFile = "minidungeons/point-table.txt",
                 Measures =
                 {
+                    new PointMeasure { Id = "fight_hp_given_up", Label = "HP given up for fighting", Unit = "HP|HP", Scale = "fight",
+                                       Measure = "stat_given_up", Sides = { ScaleSide.Above, ScaleSide.Any }, CanDecide = true,
+                                       Range = PriceRange(-40, 40) },
                     new PointMeasure { Id = "hp_at_exit", Label = "HP at the exit", Unit = "HP|HP", Scale = "fight", Measure = "stat_left",
-                                       Sides = { ScaleSide.Above, ScaleSide.Any }, CanDecide = true, Range = PriceRange(0, 40) },
+                                       Sides = { ScaleSide.Above, ScaleSide.Any } },
                     new PointMeasure { Id = "monsters_left", Label = "Monsters left alive", Unit = "monster|monsters", Scale = "fight", Measure = "threats_left",
                                        Sides = { ScaleSide.Above, ScaleSide.Any } },
                     new PointMeasure { Id = "caution_steps", Label = "Steps added by caution", Unit = "step|steps", Scale = "fight", Measure = "steps_added",
@@ -562,7 +568,7 @@ namespace Playtester.Core.Games
                                        Sides = { ScaleSide.Below, ScaleSide.Any } },
                     new PointMeasure { Id = "treasure_steps", Label = "Steps added for treasure", Unit = "step|steps", Scale = "treasure", Measure = "steps_added",
                                        Sides = { ScaleSide.Any, ScaleSide.Above }, CanDecide = true, Range = PriceRange(-200, 200) },
-                    new PointMeasure { Id = "hp_given_up", Label = "HP given up", Unit = "HP|HP", Scale = "treasure", Measure = "stat_given_up",
+                    new PointMeasure { Id = "hp_given_up", Label = "HP given up for treasure", Unit = "HP|HP", Scale = "treasure", Measure = "stat_given_up",
                                        Sides = { ScaleSide.Any, ScaleSide.Above }, CanDecide = true, Range = PriceRange(-40, 40) },
                 },
                 Facts =

@@ -216,6 +216,7 @@ the counterpart's game (`Measures.Against` in `Agents/Measures.cs`):
 
 | Where the point stands | Measures | Read against |
 |---|---|---|
+| fight above 50 | HP given up for fighting | the point with fight at 50 |
 | fight above 50 | HP at the exit, monsters left alive | the point's own game |
 | fight below 50 | steps added, treasures left, HP kept | the point with fight at 50 |
 | treasure above 50 | steps added, HP given up | the point with treasure at 50 |
@@ -255,7 +256,7 @@ Each side of the point has one deciding price:
 
 | Side | Deciding price |
 |---|---|
-| fight above 50 | HP at the exit |
+| fight above 50 | HP given up for fighting (since 2 January 2027; it was HP at the exit) |
 | fight below 50 | steps added by caution or treasures left, the one that is above 0 in more development levels |
 | treasure above 50 | steps added for treasure or HP given up, the one that is above 0 in more development levels |
 | treasure below 50 | the map fact treasures on the shortest way, at most 1 by default |
@@ -297,6 +298,47 @@ change to the generator, a persona, a bend or a measure; a test fails when
 the table is out of date. `--ranges` prints the deciding prices, the default
 ranges and the offered values of every point. `--find` checks the count with
 100 real searches at each point given.
+
+The fighter's deciding price changed on 2 January 2027. On the 300
+development levels, each map also played with 10 other damage rolls, 86% of
+the spread of the killer's HP at the exit changes with the roll alone, and
+26% of the HP it gives up against fight 50. So the HP it gives up says more
+about the level. Its HP at the exit is still shown on the side card.
+
+## The guided change loop
+
+`Checks/ChangeLoop.cs`, decided on 2 January 2027. With a point on the
+square, `ChangeLoop.Generate` makes a level in three stages, and the level
+gets the label of the stage that made it fit (`ChangeReport.Label`):
+
+1. **Generated.** Generate and test, as `GenerationLoop.GenerateUntilPass`
+   does, up to the try limit.
+2. **Positions.** Otherwise the valid level with the lowest score
+   (`SquareGoal.Score`: how far each deciding price lies from its range,
+   divided by that price's spread on the development levels) changes one
+   thing at a time. Each move is read from the games of the player and its
+   counterparts, for the price that lies furthest from its range: for
+   example a potion the player drank moves away from its way when the
+   player gives up too little HP. A change is kept when every rule without
+   agents still holds and the score does not rise. When no change helps,
+   the stage starts once more from the next closest level. 200 changes are
+   tried at most.
+3. **Damage.** Only when a price paid in HP is still out of range. Only a
+   monster that the player fought and its counterpart did not changes, by 1
+   at a time, inside 5 to 14. 100 changes are tried at most.
+
+A level fixes its damages before it changes (`Level.Amounts`,
+`Rules.FixAmounts`), so a monster keeps its damage when it moves and a
+level plays the same whatever its number. After every change the players
+play the level again. `ChangeReport` holds every kept change with its
+reason, the number of changes tried, the time, and the final check: on how
+many of 10 other damage rolls on the same map the player still fits.
+Without a point on the square it is the plain generation loop.
+
+    LS_BRIDGE_DIR=build dotnet run --project csharp/Playtester.Tests -- --loop [searches] [first number]
+
+measures the loop at seven points, with the default ranges and with the
+first deciding price narrowed to two values, and counts the four labels.
 
 ## Measuring the generator's levels
 

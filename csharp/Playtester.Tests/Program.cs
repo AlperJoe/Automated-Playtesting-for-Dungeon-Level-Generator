@@ -1253,6 +1253,26 @@ namespace Playtester.Tests
                 return 0;
             }
 
+            // --loop [searches] [first number] [tries] measures the guided change loop
+            // instead of running the tests (LoopReport.cs).
+            int loopAt = Array.IndexOf(args, "--loop");
+            if (loopAt >= 0)
+            {
+                string[] rest = args.Skip(loopAt + 1).ToArray();
+                root = FindRoot(args.Take(loopAt).ToArray());
+                SetupBridgeSearch();
+                if (!GeneratorSource.BridgeAvailable(out string missing))
+                {
+                    Console.WriteLine(missing);
+                    return 1;
+                }
+                int count = rest.Length > 0 && int.TryParse(rest[0], out int c) ? c : 20;
+                ulong first = rest.Length > 1 && ulong.TryParse(rest[1], out ulong f) ? f : 5000;
+                int tries = rest.Length > 2 && int.TryParse(rest[2], out int t) ? t : 0;
+                LoopReport.Run(ScriptDir, LevelDir, count, first, tries);
+                return 0;
+            }
+
             // --square [levels] [first number] [file] measures the points of the
             // square instead of running the tests (SquareReport.cs).
             int square = Array.IndexOf(args, "--square");
@@ -1404,6 +1424,8 @@ namespace Playtester.Tests
             TestSquareGoalValues();
             TestSquareGoalOnLevels();
             TestSideCard();
+            TestFixedAmounts();
+            TestChangeLoop();
 
             if (failures == 0)
             {

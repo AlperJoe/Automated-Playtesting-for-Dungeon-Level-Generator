@@ -4339,6 +4339,40 @@
     margin-top: 6px;
 }
 
+/* HOW IT WAS MADE: the label of the guided change loop. */
+.vg-sidecard__made {
+    font-size: 15px;
+    letter-spacing: 2px;
+    align-self: flex-start;
+    border-width: 2px;
+    padding: 2px 8px;
+    margin-bottom: 2px;
+    color: var(--bone);
+    border-color: var(--line);
+}
+
+.vg-sidecard__made--generated {
+    color: var(--alive);
+    border-color: var(--alive);
+}
+
+.vg-sidecard__made--positions {
+    color: var(--brass);
+    border-color: var(--brass);
+}
+
+.vg-sidecard__made--damage {
+    color: var(--blood-hi);
+    border-color: var(--blood-hi);
+}
+
+.vg-sidecard__change {
+    font-size: 12px;
+    color: var(--bone);
+    white-space: normal;
+    margin-top: 3px;
+}
+
 .vg-sidecard__reading {
     padding: 2px 0;
 }

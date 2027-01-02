@@ -409,6 +409,10 @@ namespace Playtester.Editor
             box.Add(Theme.Text("NO LEVEL FOUND", "vg-stencil", "vg-modal__title"));
             box.Add(Theme.Text("The tool made " + state.Report.TryLimit + " levels and none of them kept every rule.",
                                "vg-body", "vg-modal__text"));
+            ChangeReport loop = state.Report.Loop;
+            if (loop != null && loop.Candidates > 0)
+                box.Add(Theme.Text("Then it tried " + loop.Candidates + " changes on the closest level and kept " + loop.Changes.Count +
+                                   ". The player's prices still did not fit.", "vg-body", "vg-modal__text"));
             string why = "";
             foreach (CheckFailures f in state.Report.Failures)
                 why = Widgets.JoinLines(why, f.Label + " was broken " + f.Count + " times.");

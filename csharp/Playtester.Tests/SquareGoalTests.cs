@@ -75,14 +75,16 @@ namespace Playtester.Tests
             q.Table = MadeUp(game, 40, (50, 100, "treasure_steps", i => i < 20 ? 6 : 0), (50, 100, "hp_given_up", i => i < 20 ? 1 : 0));
             CheckEq(Decides(50, 100), "treasure_steps", "with as many levels each, the first one decides");
 
-            // Fighting is always priced by the HP at the exit, and each wish
-            // has a price of its own.
-            q.Table = MadeUp(game, 40, (100, 100, "hp_at_exit", i => 5 + i % 10), (100, 100, "monsters_left", i => 1),
-                             (100, 100, "treasure_steps", i => 20), (100, 100, "hp_given_up", i => 0), (100, 50, "hp_at_exit", i => 9),
-                             (100, 50, "monsters_left", i => 2), (100, 0, "hp_at_exit", i => 9), (50, 0, "", null), (50, 50, "", null));
-            CheckEq(Decides(100, 50), "hp_at_exit", "fighting: HP at the exit, not the monsters left");
-            CheckEq(Decides(100, 100), "hp_at_exit,treasure_steps", "two wishes have two prices");
-            CheckEq(Decides(100, 0), "hp_at_exit,on_shortest_way:treasure", "the runner's side: the treasures on the shortest way");
+            // Fighting is priced by the HP it gives up against fight 50, not by
+            // its HP at the exit or the monsters it leaves (2 January), and
+            // each wish has a price of its own.
+            q.Table = MadeUp(game, 40, (100, 100, "fight_hp_given_up", i => 5 + i % 10), (100, 100, "hp_at_exit", i => 9),
+                             (100, 100, "monsters_left", i => 1), (100, 100, "treasure_steps", i => 20), (100, 100, "hp_given_up", i => 0),
+                             (100, 50, "fight_hp_given_up", i => 20), (100, 50, "hp_at_exit", i => 9), (100, 50, "monsters_left", i => 2),
+                             (100, 0, "fight_hp_given_up", i => 20), (100, 0, "hp_at_exit", i => 9), (50, 0, "", null), (50, 50, "", null));
+            CheckEq(Decides(100, 50), "fight_hp_given_up", "fighting: the HP it gives up, not its HP at the exit or the monsters left");
+            CheckEq(Decides(100, 100), "fight_hp_given_up,treasure_steps", "two wishes have two prices");
+            CheckEq(Decides(100, 0), "fight_hp_given_up,on_shortest_way:treasure", "the runner's side: the treasures on the shortest way");
             CheckEq(Decides(50, 0), "on_shortest_way:treasure", "the runner alone: only the map fact");
             CheckEq(Decides(50, 50), "", "the regular player has no wish and no price");
             CheckEq(Decides(0, 50), "", "a point the table does not have has none");
@@ -123,10 +125,11 @@ namespace Playtester.Tests
                 d = SquareGoal.Deciding(real.Square, new[] { f, t }).Find(x => x.Id == id);
                 return d == null ? "does not decide" : d.DefaultMin + " to " + d.DefaultMax + (d.Offered ? "" : ", not offered");
             }
-            CheckEq(Default(100, 50, "hp_at_exit"), "5 to 12", "the killer");
+            CheckEq(Default(100, 50, "fight_hp_given_up"), "14 to 27", "the killer");
+            CheckEq(Default(100, 50, "hp_at_exit"), "does not decide", "its HP at the exit is only shown (2 January)");
             CheckEq(Default(0, 50, "caution_steps"), "6 to 20", "the coward");
             CheckEq(Default(50, 100, "treasure_steps"), "34 to 58", "the hunter");
-            CheckEq(Default(100, 100, "hp_at_exit"), "6 to 12", "the treasure-loving killer: fighting");
+            CheckEq(Default(100, 100, "fight_hp_given_up"), "12 to 26", "the treasure-loving killer: fighting");
             CheckEq(Default(100, 100, "treasure_steps"), "22 to 50", "and treasure");
             CheckEq(Default(50, 0, "on_shortest_way:treasure"), "0 to 1", "the runner: at most 1 treasure on the shortest way");
         }
@@ -206,24 +209,24 @@ namespace Playtester.Tests
 
             Check(SquareGoal.Pick(game, new[] { 98.0, 101.0 }), "a point between the steps can be picked");
             CheckList(SquareGoal.Picked(game), new[] { 100.0, 100.0 }, "and moves to the nearest one");
-            CheckEq(RangeOf(game, "hp_at_exit"), "6 to 12", "the default range of fighting");
+            CheckEq(RangeOf(game, "fight_hp_given_up"), "12 to 26", "the default range of fighting");
             CheckEq(RangeOf(game, "treasure_steps"), "22 to 50", "and of treasure");
             SetRange(game, "on_shortest_way:treasure", 2, 3);
             SquareGoal.Pick(game, new[] { 50.0, 0.0 });
             CheckEq(RangeOf(game, "on_shortest_way:treasure"), "0 to 1", "a new point starts from the default of the map fact too");
-            CheckEq(RangeOf(game, "hp_at_exit"), "0 to 0", "a price that does not decide has no range");
+            CheckEq(RangeOf(game, "fight_hp_given_up"), "0 to 0", "a price that does not decide has no range");
 
             // Every value comes back on a fresh copy of the game.
             SquareGoal.Pick(game, new[] { 100.0, 50.0 });
-            SetRange(game, "hp_at_exit", 1, 5);
+            SetRange(game, "fight_hp_given_up", 1, 5);
             GameDefinition fresh = WithTable();
             List<ValueEntry> kept = DesignerValues.Capture(game);
             CheckEq(DesignerValues.Apply(fresh, kept), kept.Count, "every value is used");
             CheckList(SquareGoal.Picked(fresh), new[] { 100.0, 50.0 }, "the point comes back");
-            CheckEq(RangeOf(fresh, "hp_at_exit"), "1 to 5", "with the designer's range");
+            CheckEq(RangeOf(fresh, "fight_hp_given_up"), "1 to 5", "with the designer's range");
             Check(!SquareGoal.CheckOf(fresh).Settings.Exists(p => p.Id == "guard"), "the guard was removed on 2 January");
             foreach (string path in new[] { "check/square/enabled", "check/square/fight", "check/square/treasure",
-                                            "square/hp_at_exit/min", "square/hp_at_exit/max", "square/on_shortest_way:treasure/max" })
+                                            "square/fight_hp_given_up/min", "square/fight_hp_given_up/max", "square/on_shortest_way:treasure/max" })
                 Check(kept.Exists(e => e.Path == path), "the value " + path);
             SquareGoal.Clear(fresh);
             Check(SquareGoal.Picked(fresh) == null, "cleared, the goal is off again");
@@ -291,22 +294,22 @@ namespace Playtester.Tests
 
                 // Why a level fails: a price out of its range.
                 SquareGoal.Pick(game, new[] { 100.0, 50.0 });
-                int hp = t.At(new[] { 100.0, 50.0 }).Prices["hp_at_exit"][0];
-                SetRange(game, "hp_at_exit", hp, hp);
+                int hp = t.At(new[] { 100.0, 50.0 }).Prices["fight_hp_given_up"][0];
+                SetRange(game, "fight_hp_given_up", hp, hp);
                 CheckResult exact = On(0);
                 Check(exact.Passed && exact.Value == hp, "a range of only its own price passes: " + exact.Reason);
                 CheckList(exact.Cells, exact.Square[0].Game.Path, "pointing at the rule shows its way");
-                SetRange(game, "hp_at_exit", hp + 1, hp + 9);
+                SetRange(game, "fight_hp_given_up", hp + 1, hp + 9);
                 CheckResult poor = On(0);
                 Check(!poor.Passed, "a range without it fails");
                 CheckList(poor.Square[0].Failures, new[] { SquareFailure.PriceOutOfRange }, "because a price is out of its range");
-                Check(poor.Reason.Contains("(100, 50)") && poor.Reason.Contains("HP at the exit: " + hp + ", out of range (asked " + (hp + 1) + " to " + (hp + 9) + ")"),
+                Check(poor.Reason.Contains("(100, 50)") && poor.Reason.Contains("HP given up for fighting: " + hp + ", out of range (asked " + (hp + 1) + " to " + (hp + 9) + ")"),
                       "and it says so: " + poor.Reason);
 
                 // The player died.
                 int dead = Array.IndexOf(t.At(new[] { 100.0, 50.0 }).Reached, false);
                 Check(dead >= 0, "the killer dies on some level");
-                SetRange(game, "hp_at_exit", 0, 40);
+                SetRange(game, "fight_hp_given_up", -40, 40);
                 CheckResult died = On(dead);
                 Check(!died.Passed && died.Square[0].Died, "a dead player does not pass, whatever the range");
                 CheckList(died.Square[0].Failures, new[] { SquareFailure.Died }, "because it died");
@@ -314,7 +317,7 @@ namespace Playtester.Tests
 
                 // The map fact is out of its range. No agent has to play then.
                 SquareGoal.Pick(game, new[] { 100.0, 0.0 });
-                SetRange(game, "hp_at_exit", 0, 40);
+                SetRange(game, "fight_hp_given_up", -40, 40);
                 int rich = Array.FindIndex(t.Facts["on_shortest_way:treasure"], v => v >= 2);
                 CheckList(On(rich).Square[0].Failures, new[] { SquareFailure.FactOutOfRange }, "two treasures on the shortest way are too many");
                 CheckResult quick = On(rich, true);
@@ -442,7 +445,7 @@ namespace Playtester.Tests
                 if (risky != null)
                 {
                     SquareGoal.Pick(game, risky);
-                    SetRange(game, "hp_at_exit", 0, 40);
+                    SetRange(game, "fight_hp_given_up", -40, 40);
                     GenerationReport kept = GenerationLoop.CheckLevel(game, source.Generate(game, t.Seeds[where]), t.Seeds[where]);
                     GenerationLoop.AddSideCard(game, kept);
                     Check(kept.Passed && kept.SideCard.Deaths.Count > 0, "a level passes although a player beside the point dies");

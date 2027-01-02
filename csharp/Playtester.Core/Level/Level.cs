@@ -6,10 +6,23 @@
 // file or from a generator.
 
 using System;
+using System.Collections.Generic;
 using System.Text;
 
 namespace Playtester.Core
 {
+    // A random amount that a level fixes: the number an object's amount takes
+    // on its tile, in place of the number rolled from the level's number
+    // (Rules.RollAmounts). Slot is the amount's place in its object
+    // (properties first, then placement).
+    [Serializable]
+    public class FixedAmount
+    {
+        public int Cell, Layer, Slot, Value;
+
+        public FixedAmount Clone() => (FixedAmount)MemberwiseClone();
+    }
+
     [Serializable]
     public class Level
     {
@@ -17,6 +30,13 @@ namespace Playtester.Core
         public int Height;
         public int[] Ground = new int[0];   // Width * Height, row by row
         public int[] Thing = new int[0];    // Width * Height, row by row
+
+        // The amounts this level fixes. A generated level fixes none, so every
+        // random amount is rolled from the level's number. The guided change
+        // loop (ChangeLoop) fixes them all before it changes a level, so a
+        // monster keeps its damage when it moves and a damage it changes
+        // stays changed.
+        public List<FixedAmount> Amounts = new List<FixedAmount>();
 
         public bool Empty => Width <= 0 || Height <= 0;
         public int Cell(int x, int y) => y * Width + x;
@@ -29,6 +49,7 @@ namespace Playtester.Core
             int n = Math.Max(0, w) * Math.Max(0, h);
             Ground = new int[n];
             Thing = new int[n];
+            Amounts.Clear();
             for (int i = 0; i < n; ++i)
             {
                 Ground[i] = -1;
@@ -64,7 +85,22 @@ namespace Playtester.Core
                 Height = Height,
                 Ground = (int[])Ground.Clone(),
                 Thing = (int[])Thing.Clone(),
+                Amounts = Amounts.ConvertAll(a => a.Clone()),
             };
+        }
+
+        // The fixed amount of the thing on `cell` at its place `slot`, or null.
+        public FixedAmount AmountAt(int cell, int layer, int slot) =>
+            Amounts.Find(a => a.Cell == cell && a.Layer == layer && a.Slot == slot);
+
+        // Moves the thing on `from` to the empty tile `to`, with the amounts
+        // it fixes.
+        public void MoveThing(int from, int to)
+        {
+            Thing[to] = Thing[from];
+            Thing[from] = -1;
+            foreach (FixedAmount a in Amounts)
+                if (a.Cell == from && a.Layer == 1) a.Cell = to;
         }
 
         // One character per tile: the thing's symbol, else the ground's
