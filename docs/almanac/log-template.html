@@ -283,6 +283,9 @@ table.small .no { color: var(--ink-soft); }
       <a href="#stage-9">9 Even handle</a>
       <a href="#stage-10">10 A rule for each scale</a>
       <a href="#stage-11">11 Does it work?</a>
+      <a href="#stage-12">12 The square</a>
+      <a href="#stage-13">13 Changing a level</a>
+      <a href="#stage-14">14 Faster</a>
       <a href="#future">Future work</a>
     </nav>
   </div>
@@ -292,7 +295,7 @@ table.small .no { color: var(--ink-soft); }
 
   <section class="block" id="how">
     <p class="label block__kicker">How to read</p>
-    <h2 class="block__title">Eleven stages, each with its decisions</h2>
+    <h2 class="block__title">Fourteen stages, each with its decisions</h2>
     <div class="prose">
       <p>The tool was built in stages. Each stage says what it had to build, and then the decisions made for it. The numbers in the reasons come from 300 levels made by the generator, where each persona plays each level once.</p>
     </div>
@@ -852,7 +855,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="stage__num"><small>Stage</small>10</div>
       <div>
         <h2 class="stage__title">A rule for each scale</h2>
-        <div class="stage__why"><span class="label">Motivation</span><p>Give the treasure scale a designer setting like the fight rule, and build the rules so that the next one needs no new code.</p></div>
+        <div class="stage__why"><span class="label">Motivation</span><p>Give the treasure scale a designer setting like the fight rule, and build the rules so that the next one needs no new code. The rules of this stage were replaced by the square on 30 December (stage 12).</p></div>
       </div>
     </header>
     <article class="dec" id="d10-1">
@@ -911,7 +914,7 @@ table.small .no { color: var(--ink-soft); }
       <div class="stage__num"><small>Stage</small>11</div>
       <div>
         <h2 class="stage__title">Does it work?</h2>
-        <div class="stage__why"><span class="label">Motivation</span><p>Check, on levels the rules have not seen, that the rules deliver levels that play as intended, and find where they do not.</p></div>
+        <div class="stage__why"><span class="label">Motivation</span><p>Check, on levels the rules have not seen, that the rules deliver levels that play as intended, and find where they do not. This evaluation measured the rules of stage 10. The evaluation of the square is still open.</p></div>
       </div>
     </header>
     <article class="dec" id="d11-1">
@@ -981,6 +984,179 @@ table.small .no { color: var(--ink-soft); }
     </article>
   </section>
 
+  <!-- ── Stage 12 ─────────────────────────────────────────── -->
+  <section class="stage" id="stage-12">
+    <header class="stage__head">
+      <div class="stage__num"><small>Stage</small>12</div>
+      <div>
+        <h2 class="stage__title">The player on the square</h2>
+        <div class="stage__why"><span class="label">Motivation</span><p>Let the designer ask for a level for one kind of player, anywhere between the reference players, and keep a level only when the player’s wishes cost it what the designer asked.</p></div>
+      </div>
+    </header>
+    <article class="dec" id="d12-1">
+      <div class="dec__id">12.1</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">The designer picks one point on the square of the fight scale and the treasure scale. The point is the player the level is made for. The four rules of stage 10 are removed.</p>
+        <span class="label why">Why</span>
+        <p>A point is a persona variant, so one pick covers every mix of the two wishes. The players that test the level are built from the point. The square has 441 points, in steps of 5 on each scale. Decided on 29 and 30 December.</p>
+      </div>
+    </article>
+    <article class="dec" id="d12-2">
+      <div class="dec__id">12.2</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">A goal is a range on the price of the player’s wish: what the wish costs it on this level. The price is measured against the same point with that wish moved to 50, on the same level and with the same damage.</p>
+        <span class="label why">Why</span>
+        <p>A test of a persona proves something only when its result cannot be read from the map. Map counts explained 58% of the killer’s extra fights, but only 5% of the hunter’s extra steps.</p>
+        <p>Measured against the regular player, the treasure-loving killer gave up 20.1 HP and the killer 20.5, so the price showed only the fighting. Against the point without the wish the two prices separate: at (100, 100), fighting costs 16.4 HP and treasure costs 31.9 steps.</p>
+      </div>
+    </article>
+    <article class="dec" id="d12-3">
+      <div class="dec__id">12.3</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">Each side of the point has one deciding price with a range. On the fight side above 50 it is the HP the player gives up for fighting. On the other sides it is the price that shows up in the most development levels. The default range is the middle half of the levels where the price shows up.</p>
+        <span class="label why">Why</span>
+        <p>With every price of a point on at once, most points found no level. The HP at the exit decided on the fight side until 2 January. On the same maps played with 10 other damage rolls, 86% of the spread of the killer’s HP at the exit changes with the roll alone, against 26% of the HP it gives up.</p>
+        <p>A range is offered when at least 8 of the 300 development levels pass, because a search of 50 tries then finds a level in at least 70 of 100 searches. The killer’s default, at (100, 50), is 14 to 27 HP given up.</p>
+      </div>
+    </article>
+    <article class="dec" id="d12-4">
+      <div class="dec__id">12.4</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">Every player expects the worst damage, 14, from a monster it has not fought. It never gets the real damage that the Scout knows.</p>
+        <span class="label why">Why</span>
+        <p>In MiniDungeons the player sees everything on the level except the monsters’ damage (Liapis et al., 2015). The expected damage is how a player decides without that information, so it is the same for every player.</p>
+        <p>With the real damage, the killer would die in 0 of 300 levels instead of 2, and end with 5 HP or less in 158 instead of 76. A range measured on that player would describe a player that no person can be.</p>
+      </div>
+    </article>
+    <article class="dec" id="d12-5">
+      <div class="dec__id">12.5</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">On the runner’s side no agent plays. The tool uses a map fact: the most treasures that any shortest way passes, at most 1 by default.</p>
+        <span class="label why">Why</span>
+        <p>The runner and the regular player play the same in 225 of the 300 levels, because heading to the exit and hurrying are the same on these levels. At most 1 treasure holds in 203 levels.</p>
+      </div>
+    </article>
+    <article class="dec" id="d12-6">
+      <div class="dec__id">12.6</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">Only the chosen point decides whether a level is kept. The side card shows its other prices, how many of the 8 players around it pay prices in the same ranges, and any deaths.</p>
+        <span class="label why">Why</span>
+        <p>Extra players do not change whether a level can be passed: one of the 121 points tested dies in only 2 of 300 levels. As information they throw away no level.</p>
+        <p>The opposite player and a guard on it were removed on 2 January. The price is already measured against the point without the wish, and the guard cut the levels that keep the defaults at (80, 80) from 86 to 13.</p>
+      </div>
+    </article>
+    <article class="dec" id="d12-7">
+      <div class="dec__id">12.7</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">The point table holds what the player at every point paid on the 300 development levels. The ranges, the offered values and the bars on the player’s card all read it.</p>
+        <span class="label why">Why</span>
+        <p>Measuring a point takes games, and the designer should not wait for them. The table is made again with the command −-table after any change to a persona, a bend or a measure, and a test fails when it is out of date.</p>
+      </div>
+    </article>
+  </section>
+
+  <!-- ── Stage 13 ─────────────────────────────────────────── -->
+  <section class="stage" id="stage-13">
+    <header class="stage__head">
+      <div class="stage__num"><small>Stage</small>13</div>
+      <div>
+        <h2 class="stage__title">Changing the closest level</h2>
+        <div class="stage__why"><span class="label">Motivation</span><p>When no tried level fits the player, change the closest level step by step, and let the player’s own game choose each change.</p></div>
+      </div>
+    </header>
+    <article class="dec" id="d13-1">
+      <div class="dec__id">13.1</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">A search has three stages, and the level gets the label of the stage that made it fit: generated, positions or damage. When none fits, the closest level is shown as no fit.</p>
+        <span class="label why">Why</span>
+        <p>Generate and test finds no level for a narrow range. The labels keep the research apart from the product. The development levels, the point table and the ranges are measured on generated levels with their own damage, and a study can count each label on its own. Decided on 2 January.</p>
+      </div>
+    </article>
+    <article class="dec" id="d13-2">
+      <div class="dec__id">13.2</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">One thing moves at a time. Which thing and where come from the games of the player and its counterpart, for the price that lies furthest from its range. A change is kept when every rule without agents still holds and the level is not further from fitting.</p>
+        <span class="label why">Why</span>
+        <p>So the player’s results lead every change. For example, when the killer gives up too little HP, a potion it drank moves away from its way. A monster keeps its damage when it moves, because the level fixes its damages first. After every change the players play the level again.</p>
+      </div>
+    </article>
+    <article class="dec" id="d13-3">
+      <div class="dec__id">13.3</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">A monster’s damage changes only when a price paid in HP is still out of range, only for a monster the player fought and its counterpart did not, and by 1 at a time inside 5 to 14.</p>
+        <span class="label why">Why</span>
+        <p>The steps a player adds hardly change with damage: 13% of the spread of the hunter’s steps added changes with the roll alone. A fight that both players take costs both the same, so it does not move the price. The players still expect 14, so a damage change gives them no information (12.4).</p>
+      </div>
+    </article>
+    <article class="dec" id="d13-4">
+      <div class="dec__id">13.4</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">Each level records every kept change with its reason, and on how many of 10 other damage rolls of the same map the player still fits.</p>
+        <span class="label why">Why</span>
+        <p>Liapis et al. (2015) also play a persona on several damage rolls and use the spread as a measure of risk. With the default ranges, generated levels still fit on 4.3 to 10 of 10 rolls. With a range of two HP values a fighter fits on about 1 of 10.</p>
+      </div>
+    </article>
+    <article class="dec" id="d13-5">
+      <div class="dec__id">13.5</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">The loop is measured with the command −-loop: 20 searches at each of 7 points.</p>
+        <span class="label why">Why</span>
+        <p>With 1 try and the default ranges, 45 of 140 searches fit as generated, 70 after moves and 8 after damage changes, and 17 did not fit. Damage was needed only at fighter points.</p>
+        <p>With the tool’s 50 tries, every search with the default ranges fit as generated. With ranges narrowed to two values the loop ran in 17 of 140 searches, and 16 of them fit.</p>
+      </div>
+    </article>
+  </section>
+
+  <!-- ── Stage 14 ─────────────────────────────────────────── -->
+  <section class="stage" id="stage-14">
+    <header class="stage__head">
+      <div class="stage__num"><small>Stage</small>14</div>
+      <div>
+        <h2 class="stage__title">The same results, faster</h2>
+        <div class="stage__why"><span class="label">Motivation</span><p>A search made the designer wait. Make it faster without changing anything the tool decides.</p></div>
+      </div>
+    </header>
+    <article class="dec" id="d14-1">
+      <div class="dec__id">14.1</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">The agent finds its ways with a heap, in the same order as before, and remembers the ways of a state it has met in the same game.</p>
+        <span class="label why">Why</span>
+        <p>Finding ways took 80% of a game. A game now takes 1 to 2 ms instead of 5 to 10.</p>
+      </div>
+    </article>
+    <article class="dec" id="d14-2">
+      <div class="dec__id">14.2</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">The Scout’s solver works out each tile’s effects once per search, keeps its best states in chains, and reuses its tables.</p>
+        <span class="label why">Why</span>
+        <p>A search takes about 7 ms instead of 23. Reusing the tables leaves no garbage behind, which matters because the garbage collector in the Unity editor is slow.</p>
+      </div>
+    </article>
+    <article class="dec" id="d14-3">
+      <div class="dec__id">14.3</div>
+      <div class="dec__body">
+        <span class="label">Decision</span>
+        <p class="dec__text">The speed work counts only when every result stays the same.</p>
+        <span class="label why">Why</span>
+        <p>The point table came out the same line for line, the solver’s answers on 300 levels were the same, and the loop gave the same labels and changes at all 14 settings. A search with the loop now takes 0.2 to 1.8 s on average instead of 1.2 to 7.5. Done on 2 January.</p>
+      </div>
+    </article>
+  </section>
+
   <section class="block future" id="future">
     <p class="label block__kicker">Future work</p>
     <h2 class="block__title">Left for later</h2>
@@ -989,10 +1165,12 @@ table.small .no { color: var(--ink-soft); }
       <li><b>A check with human players.</b> Without it, the claim covers only the agents. It can say that agents modelling kinds of players finish a level and that their behaviour differs as intended, but not that people can play it. Holmgård et al. (2014) compared their personas with games played by people, decision by decision.</li>
       <li><b>A coward’s own kind of level.</b> A level could suit a coward because it leaves places to go away from the monsters it meets. For now, the coward’s HP at the exit and its way of playing stand in for this (7.2).</li>
       <li><b>MCTS agents.</b> Holmgård et al. (2018) play MiniDungeons 2 with Monte Carlo tree search. The planner here is fast enough for the generation loop (7.4), so it stays.</li>
-      <li><b>A whole Roguelite run.</b> The agents play one level at a time. The tool can also make a run of 10 levels with the HP carried from level to level, and the agents do not play it yet.</li>
+      <li><b>A whole Roguelite run.</b> The agents play one level at a time. Roguelite makes its run of 10 levels without the square goal, because the research does not need it (decided on 2 January).</li>
       <li><b>A limit on the chance of death.</b> Each level is played once (7.3), so the rule cannot say how often an agent would die over many rolls.</li>
-      <li><b>A rule that holds on most rolls.</b> The fight rule holds on 6.1 of 10 other damage rolls (11.4). Playing several rolls for each level would make its promise hold more often, and the search about ten times slower.</li>
+      <li><b>A rule that holds on most rolls.</b> A level is kept with its own damage roll. The final check counts the other rolls for every level the tool returns (13.4). Requiring most rolls during the search would make it about ten times slower.</li>
       <li><b>Levels with many monsters, reduced.</b> Low fight targets are rare because every level has 8 monsters (7.1). A generator that starts with more monsters and removes some could reach them.</li>
+      <li><b>A measure of what the agents add.</b> Part of a player’s price comes from the map and from the damage roll. How other studies measure what agents add beyond them, without bias, is still being read.</li>
+      <li><b>A bold player.</b> A player who bets its life on a fight would be a preference of its own, a third scale (12.4).</li>
       <li><b>The rest of the screens.</b> Where the advanced panel for researchers lives, the coward’s and the regular player’s portraits, which are stand-ins, and small polish. These wait until the end of the project.</li>
     </ul>
   </section>
@@ -1011,6 +1189,6 @@ table.small .no { color: var(--ink-soft); }
 
   <footer class="foot">
     <span>Vanguard · Build log</span>
-    <span>Last updated 10 December 2026</span>
+    <span>Last updated 2 January 2027</span>
   </footer>
 </main>

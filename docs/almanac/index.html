@@ -167,6 +167,7 @@ h1, h2, h3 { margin: 0; text-wrap: balance; }
 .sub__title { font-family: var(--f-head); font-weight: 800; font-size: 1.22rem; line-height: 1.3; }
 .sub__title span { color: var(--blood); margin-right: 0.45em; font-variant-numeric: tabular-nums; }
 .pending { color: var(--ink-soft); font-style: italic; max-width: var(--measure); padding-top: 24px; }
+.outdated { max-width: var(--measure); margin-top: 16px; padding: 12px 16px; border-left: 4px solid var(--brass); background: var(--panel); color: var(--ink); }
 .hero__nav a.hero__log { border-color: var(--brass); color: var(--brass); }
 
 .math { margin-top: 12px; padding-block: 14px; padding-inline: 20px; background: var(--panel); display: grid; gap: 6px; }
@@ -295,6 +296,8 @@ table.small .no { color: var(--ink-soft); }
 </header>
 
 <main class="page">
+  <div class="outdated" style="margin-inline:auto">This page shows the Chapter 3 draft of December 2026. Decisions made after it, from 29 December to 2 January, are in the build log, stages 12 to 14: the designer now picks one player on the square of the two scales and sets ranges on what its wishes cost (this replaces the four goals of 3.5 and their evaluation in 3.7), every player expects 14, and a loop changes the closest level when no tried level fits (3.6). The chapter will be written again from these decisions.</div>
+
 
   <section class="block" id="how">
     <p class="label block__kicker">Overview</p>
@@ -690,6 +693,7 @@ table.small .no { color: var(--ink-soft); }
         <div class="stage__why"><span class="label aim">Aim</span><p>Write a designer’s goal as results that agents can measure.</p></div>
       </div>
     </header>
+    <div class="outdated">Outdated: the four rules below were replaced on 30 December by one point on the square, with a range on the price of its wishes. See the build log, stage 12.</div>
     <p class="stage__intro">This section answers SQ2. In short: a goal is a rule with a range on what agents do, and each rule names the players that test it. The tool has four such rules, and each takes a kind of goal from earlier work or from Chapter 2.</p>
     <p class="stage__intro">In this study, the designer is a role, the person who sets the rules. The goals were not collected from designers. Each one follows a kind of goal used before.</p>
     <div class="table-wrap"><table class="small">
@@ -802,6 +806,7 @@ table.small .no { color: var(--ink-soft); }
         <div class="stage__why"><span class="label aim">Aim</span><p>Use the agents’ results to keep only the levels that meet the goals, quickly enough to use.</p></div>
       </div>
     </header>
+    <div class="outdated">Added on 2 January: when no tried level fits, the closest level is changed step by step, each change read from the player’s own game. See the build log, stage 13.</div>
     <p class="stage__intro">This section answers SQ3. In short: the agents play last and only when needed, each level is played once with its own damage roll, and the designer sees each agent’s result.</p>
     <article class="dec" id="d3-6-1">
       <div class="dec__id">3.6.1</div>
@@ -873,6 +878,7 @@ table.small .no { color: var(--ink-soft); }
         <div class="stage__why"><span class="label aim">Aim</span><p>Test on new levels whether the levels found meet the goals and play as intended.</p></div>
       </div>
     </header>
+    <div class="outdated">Outdated: this evaluation measured the four rules of 3.5. The evaluation of the square is still open.</div>
     <p class="stage__intro">This section describes how SQ4 is tested. In short: each setting of the rules runs 100 searches on new levels, and the levels found are measured in four ways. Chapter 4 reports the results.</p>
     <article class="dec" id="d3-7-1">
       <div class="dec__id">3.7.1</div>
@@ -1042,7 +1048,7 @@ table.small .no { color: var(--ink-soft); }
 
   <footer class="foot">
     <span>Vanguard · Methodology, Chapter 3 draft</span>
-    <span>Last updated 11 December 2026</span>
+    <span>Last updated 11 December 2026 (notes added 2 January 2027)</span>
   </footer>
 </main>
 

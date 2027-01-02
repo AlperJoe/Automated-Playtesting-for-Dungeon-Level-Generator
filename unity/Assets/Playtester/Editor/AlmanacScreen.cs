@@ -4,7 +4,7 @@
 // its first name, the almanac.
 //
 // At the top, a claim and the vanguard: Albert the Scout and the agents, the
-// coward among them, with their portraits. Then eleven stages. Each stage says what it had to build (its
+// coward among them, with their portraits. Then fourteen stages. Each stage says what it had to build (its
 // motivation) and lists its decisions, each with a Decision and a Why. The
 // first stage shows the game's rules with the game's pictures, and the third
 // shows where each agent stands on its axis, with its portrait at that place.
@@ -13,8 +13,8 @@
 // have charts of the scales, made from the measurements. Future work comes
 // before the sources.
 //
-// The words are the same as on the almanac page in the repository
-// (docs/almanac/template.html); a change in one belongs in the other too.
+// The words are the same as on the build log page in the repository
+// (docs/almanac/log-template.html); a change in one belongs in the other too.
 
 using System.Collections.Generic;
 using Playtester.Core;
@@ -248,7 +248,7 @@ namespace Playtester.Editor
             new Stage
             {
                 Number = "10", Title = "A RULE FOR EACH SCALE",
-                Motivation = "Give the treasure scale a designer setting like the fight rule, and build the rules so that the next one needs no new code.",
+                Motivation = "Give the treasure scale a designer setting like the fight rule, and build the rules so that the next one needs no new code. The rules of this stage were replaced by the square on 30 December (stage 12).",
                 Decisions = new[]
                 {
                     new Decision("10.1",
@@ -274,7 +274,7 @@ namespace Playtester.Editor
             new Stage
             {
                 Number = "11", Title = "DOES IT WORK?",
-                Motivation = "Check, on levels the rules have not seen, that the rules deliver levels that play as intended, and find where they do not.",
+                Motivation = "Check, on levels the rules have not seen, that the rules deliver levels that play as intended, and find where they do not. This evaluation measured the rules of stage 10. The evaluation of the square is still open.",
                 Decisions = new[]
                 {
                     new Decision("11.1",
@@ -303,6 +303,80 @@ namespace Playtester.Editor
                     new Decision("11.6",
                         "On the level the tool shows, each rule that plays agents is checked once more with 10 other damage rolls, and its result says on how many of them it holds.",
                         "Requiring the rule on most rolls during the search would make each search about ten times slower, because every try would play ten times. Counting it once for the level that is shown costs about 0.1 s for each rule. The designer then sees how much the level rests on luck, and can ask for another level when the count is low. The tool claims to find a level whose play meets the target with the level's own roll. A search that also needed most other rolls would serve a claim the tool does not make, so it would be slower for nothing."),
+                },
+            },
+            new Stage
+            {
+                Number = "12", Title = "THE PLAYER ON THE SQUARE",
+                Motivation = "Let the designer ask for a level for one kind of player, anywhere between the reference players, and keep a level only when the player's wishes cost it what the designer asked.",
+                Decisions = new[]
+                {
+                    new Decision("12.1",
+                        "The designer picks one point on the square of the fight scale and the treasure scale. The point is the player the level is made for. The four rules of stage 10 are removed.",
+                        "A point is a persona variant, so one pick covers every mix of the two wishes. The players that test the level are built from the point. The square has 441 points, in steps of 5 on each scale. Decided on 29 and 30 December."),
+                    new Decision("12.2",
+                        "A goal is a range on the price of the player's wish: what the wish costs it on this level. The price is measured against the same point with that wish moved to 50, on the same level and with the same damage.",
+                        "A test of a persona proves something only when its result cannot be read from the map. Map counts explained 58% of the killer's extra fights, but only 5% of the hunter's extra steps.\n\n" +
+                        "Measured against the regular player, the treasure-loving killer gave up 20.1 HP and the killer 20.5, so the price showed only the fighting. Against the point without the wish the two prices separate: at (100, 100), fighting costs 16.4 HP and treasure costs 31.9 steps."),
+                    new Decision("12.3",
+                        "Each side of the point has one deciding price with a range. On the fight side above 50 it is the HP the player gives up for fighting. On the other sides it is the price that shows up in the most development levels. The default range is the middle half of the levels where the price shows up.",
+                        "With every price of a point on at once, most points found no level. The HP at the exit decided on the fight side until 2 January. On the same maps played with 10 other damage rolls, 86% of the spread of the killer's HP at the exit changes with the roll alone, against 26% of the HP it gives up.\n\n" +
+                        "A range is offered when at least 8 of the 300 development levels pass, because a search of 50 tries then finds a level in at least 70 of 100 searches. The killer's default, at (100, 50), is 14 to 27 HP given up."),
+                    new Decision("12.4",
+                        "Every player expects the worst damage, 14, from a monster it has not fought. It never gets the real damage that the Scout knows.",
+                        "In MiniDungeons the player sees everything on the level except the monsters' damage (Liapis et al., 2015). The expected damage is how a player decides without that information, so it is the same for every player.\n\n" +
+                        "With the real damage, the killer would die in 0 of 300 levels instead of 2, and end with 5 HP or less in 158 instead of 76. A range measured on that player would describe a player that no person can be."),
+                    new Decision("12.5",
+                        "On the runner's side no agent plays. The tool uses a map fact: the most treasures that any shortest way passes, at most 1 by default.",
+                        "The runner and the regular player play the same in 225 of the 300 levels, because heading to the exit and hurrying are the same on these levels. At most 1 treasure holds in 203 levels."),
+                    new Decision("12.6",
+                        "Only the chosen point decides whether a level is kept. The side card shows its other prices, how many of the 8 players around it pay prices in the same ranges, and any deaths.",
+                        "Extra players do not change whether a level can be passed: one of the 121 points tested dies in only 2 of 300 levels. As information they throw away no level.\n\n" +
+                        "The opposite player and a guard on it were removed on 2 January. The price is already measured against the point without the wish, and the guard cut the levels that keep the defaults at (80, 80) from 86 to 13."),
+                    new Decision("12.7",
+                        "The point table holds what the player at every point paid on the 300 development levels. The ranges, the offered values and the bars on the player's card all read it.",
+                        "Measuring a point takes games, and the designer should not wait for them. The table is made again with the command --table after any change to a persona, a bend or a measure, and a test fails when it is out of date."),
+                },
+            },
+            new Stage
+            {
+                Number = "13", Title = "CHANGING THE CLOSEST LEVEL",
+                Motivation = "When no tried level fits the player, change the closest level step by step, and let the player's own game choose each change.",
+                Decisions = new[]
+                {
+                    new Decision("13.1",
+                        "A search has three stages, and the level gets the label of the stage that made it fit: generated, positions or damage. When none fits, the closest level is shown as no fit.",
+                        "Generate and test finds no level for a narrow range. The labels keep the research apart from the product. The development levels, the point table and the ranges are measured on generated levels with their own damage, and a study can count each label on its own. Decided on 2 January."),
+                    new Decision("13.2",
+                        "One thing moves at a time. Which thing and where come from the games of the player and its counterpart, for the price that lies furthest from its range. A change is kept when every rule without agents still holds and the level is not further from fitting.",
+                        "So the player's results lead every change. For example, when the killer gives up too little HP, a potion it drank moves away from its way. A monster keeps its damage when it moves, because the level fixes its damages first. After every change the players play the level again."),
+                    new Decision("13.3",
+                        "A monster's damage changes only when a price paid in HP is still out of range, only for a monster the player fought and its counterpart did not, and by 1 at a time inside 5 to 14.",
+                        "The steps a player adds hardly change with damage: 13% of the spread of the hunter's steps added changes with the roll alone. A fight that both players take costs both the same, so it does not move the price. The players still expect 14, so a damage change gives them no information (12.4)."),
+                    new Decision("13.4",
+                        "Each level records every kept change with its reason, and on how many of 10 other damage rolls of the same map the player still fits.",
+                        "Liapis et al. (2015) also play a persona on several damage rolls and use the spread as a measure of risk. With the default ranges, generated levels still fit on 4.3 to 10 of 10 rolls. With a range of two HP values a fighter fits on about 1 of 10."),
+                    new Decision("13.5",
+                        "The loop is measured with the command --loop: 20 searches at each of 7 points.",
+                        "With 1 try and the default ranges, 45 of 140 searches fit as generated, 70 after moves and 8 after damage changes, and 17 did not fit. Damage was needed only at fighter points.\n\n" +
+                        "With the tool's 50 tries, every search with the default ranges fit as generated. With ranges narrowed to two values the loop ran in 17 of 140 searches, and 16 of them fit."),
+                },
+            },
+            new Stage
+            {
+                Number = "14", Title = "THE SAME RESULTS, FASTER",
+                Motivation = "A search made the designer wait. Make it faster without changing anything the tool decides.",
+                Decisions = new[]
+                {
+                    new Decision("14.1",
+                        "The agent finds its ways with a heap, in the same order as before, and remembers the ways of a state it has met in the same game.",
+                        "Finding ways took 80% of a game. A game now takes 1 to 2 ms instead of 5 to 10."),
+                    new Decision("14.2",
+                        "The Scout's solver works out each tile's effects once per search, keeps its best states in chains, and reuses its tables.",
+                        "A search takes about 7 ms instead of 23. Reusing the tables leaves no garbage behind, which matters because the garbage collector in the Unity editor is slow."),
+                    new Decision("14.3",
+                        "The speed work counts only when every result stays the same.",
+                        "The point table came out the same line for line, the solver's answers on 300 levels were the same, and the loop gave the same labels and changes at all 14 settings. A search with the loop now takes 0.2 to 1.8 s on average instead of 1.2 to 7.5. Done on 2 January."),
                 },
             },
         };
@@ -755,10 +829,12 @@ namespace Playtester.Editor
             { "A check with human players", "Without it, the claim covers only the agents. It can say that agents modelling kinds of players finish a level and that their behaviour differs as intended, but not that people can play it. Holmgård et al. (2014) compared their personas with games played by people, decision by decision." },
             { "A coward's own kind of level", "A level could suit a coward because it leaves places to go away from the monsters it meets. For now, the coward's HP at the exit and its way of playing stand in for this (7.2)." },
             { "MCTS agents", "Holmgård et al. (2018) play MiniDungeons 2 with Monte Carlo tree search. The planner here is fast enough for the generation loop (7.4), so it stays." },
-            { "A whole Roguelite run", "The agents play one level at a time. The tool can also make a run of 10 levels with the HP carried from level to level, and the agents do not play it yet." },
+            { "A whole Roguelite run", "The agents play one level at a time. Roguelite makes its run of 10 levels without the square goal, because the research does not need it (decided on 2 January)." },
             { "A limit on the chance of death", "Each level is played once (7.3), so the rule cannot say how often an agent would die over many rolls." },
-            { "A rule that holds on most rolls", "The fight rule holds on 6.1 of 10 other damage rolls (11.4). Playing several rolls for each level would make its promise hold more often, and the search about ten times slower." },
+            { "A rule that holds on most rolls", "A level is kept with its own damage roll. The final check counts the other rolls for every level the tool returns (13.4). Requiring most rolls during the search would make it about ten times slower." },
             { "Levels with many monsters, reduced", "Low fight targets are rare because every level has 8 monsters (7.1). A generator that starts with more monsters and removes some could reach them." },
+            { "A measure of what the agents add", "Part of a player's price comes from the map and from the damage roll. How other studies measure what agents add beyond them, without bias, is still being read." },
+            { "A bold player", "A player who bets its life on a fight would be a preference of its own, a third scale (12.4)." },
             { "The rest of the screens", "Where the advanced panel for researchers lives, the coward's and the regular player's portraits, which are stand-ins, and small polish. These wait until the end of the project." },
         };
 
