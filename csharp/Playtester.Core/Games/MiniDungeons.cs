@@ -363,7 +363,6 @@ namespace Playtester.Core.Games
                     Toggle(SquareGoal.Enabled, "On", false),
                     Number("fight", "Fight", 50, 0, 100, "The point's place on the fight scale."),
                     Number("treasure", "Treasure", 50, 0, 100, "The point's place on the treasure scale."),
-                    Toggle(SquareGoal.Guard, "Guard", false, "The opposite player must reach the exit too, with its own prices in their ranges."),
                 },
             };
 

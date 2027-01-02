@@ -127,15 +127,6 @@ namespace Playtester.Core
             return new List<double>(handles) { [k] = Middle };
         }
 
-        // The point on the other side of the middle on every scale: the
-        // player who wants the opposite.
-        public static List<double> Opposite(IList<double> handles)
-        {
-            var o = new List<double>();
-            foreach (double h in handles) o.Add(2 * Middle - h);
-            return o;
-        }
-
         // The measures of the point, in the square's order. None at a point
         // where no side has one.
         public List<PointMeasure> MeasuresAt(IList<double> handles) => Measures.FindAll(m => On(m.Sides, handles));

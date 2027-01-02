@@ -268,20 +268,18 @@ namespace Playtester.Editor
 
     // The square: one cell for each point in steps of 5, coloured by where it
     // leans (SquareLook.CellColour). The picked point carries the player's
-    // face, the eight points around it have a thin ring (the side card counts
-    // them), and the opposite point has a pale ring (the player who wants
-    // the opposite). The corners name the four mixes.
+    // face, and the eight points around it have a thin ring (the side card
+    // counts them). The corners name the four mixes.
     //
     // Dragging or clicking picks a point, and the arrow keys move it one
     // step. Moved reports each new point at once, so the page follows the
     // pointer; Committed reports when the pointer lets go or a key moved it.
     public class SquarePad : VisualElement
     {
-        const float FaceSize = 52f, OppositeSize = 26f;
+        const float FaceSize = 52f;
 
         readonly GameDefinition game;
         readonly BlendFace face;
-        readonly VisualElement opposite;
         double fight, treasure;
         bool dragging;
 
@@ -306,9 +304,6 @@ namespace Playtester.Editor
                 label.pickingMode = PickingMode.Ignore;
                 Add(label);
             }
-            opposite = new VisualElement { pickingMode = PickingMode.Ignore };
-            opposite.AddToClassList("vg-pad__opposite");
-            Add(opposite);
             face = new BlendFace("vg-blend--round");
             face.AddToClassList("vg-pad__face");
             Add(face);
@@ -395,8 +390,6 @@ namespace Playtester.Editor
             if (float.IsNaN(c) || c <= 0f) return;
             face.style.left = (float)(fight / SquareLook.Step) * c + c / 2f - FaceSize / 2f;
             face.style.top = (float)((100 - treasure) / SquareLook.Step) * c + c / 2f - FaceSize / 2f;
-            opposite.style.left = (float)((100 - fight) / SquareLook.Step) * c + c / 2f - OppositeSize / 2f;
-            opposite.style.top = (float)(treasure / SquareLook.Step) * c + c / 2f - OppositeSize / 2f;
         }
 
         void Draw(MeshGenerationContext ctx)

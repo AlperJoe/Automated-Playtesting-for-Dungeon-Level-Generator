@@ -20,8 +20,8 @@ namespace Playtester.Core
         public string Reason = "";
         public List<int> Cells = new List<int>(); // problem tiles, or the path that was measured
         public int Value = -1;                    // the measured number, when there is one
-        // The check of the designer's square goal: the chosen point's player,
-        // then the guard when it is on (SquareGoal).
+        // The check of the designer's square goal: the chosen point's player
+        // (SquareGoal).
         public List<SquarePlayer> Square = new List<SquarePlayer>();
     }
 

@@ -271,18 +271,18 @@ out at that point.
 
 The point and the ranges are designer values (`DesignerValues`):
 `check/square/enabled`, `check/square/fight`, `check/square/treasure`,
-`check/square/guard`, and `square/<price or map fact>/min` and `max`.
+and `square/<price or map fact>/min` and `max`.
 
 `CheckResult.Square` holds the player with each deciding price, its value and
 its range, and why it failed: the player died, a price was out of its range,
 or the map fact was. For the level that is shown,
 `GenerationLoop.AddSideCard` also records what other players do
-(`GenerationReport.SideCard`): the point's other prices, the prices of the
-opposite point (100 − fight, 100 − treasure), how many of the points within 5
-pay the same prices within the same ranges, and any deaths. That is
-information and never changes whether a level passes. The designer can turn
-the opposite point into a guard (`check/square/guard`): then it must reach the
-exit too, with its own deciding prices in their ranges.
+(`GenerationReport.SideCard`): the point's other prices, how many of the
+points within 5 pay the same prices within the same ranges, and any deaths.
+That is information and never changes whether a level passes. The opposite
+point and the guard were removed on 2 January 2027: the price is already
+measured against the same point without the wish, so the opposite player
+added nothing to whether a level fits the chosen player.
 
 All of this is read from the point table, `levels/minidungeons/point-table.txt`
 (`Checks/PointTable.cs`): what the player at every point, in steps of 5, paid

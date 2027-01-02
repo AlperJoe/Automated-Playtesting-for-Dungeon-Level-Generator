@@ -35,13 +35,12 @@
 // a card with the scale's reference players.
 //
 // In One level with a player picked on the square, the roster is different:
-// Albert, then that player (PLAYER), then the guard at the opposite point
-// (GUARD) when the guard is on (Roster). The level was made for that player,
-// so its report is the one that matters, and WATCH shows it playing. Its
+// Albert, then that player (PLAYER) (Roster). The level was made for that
+// player, so its report is the one that matters, and WATCH shows it playing. Its
 // portrait is the same mix as on the square page (BlendFace). The players at
 // the ends of the scales are left out: after the square replaced the four
 // goals they no longer stand for anything the designer asked, and what the
-// opposite point and the neighbours do on the level is on the side card.
+// neighbours do on the level is on the side card.
 //
 // Under the reports is how monster damage is counted: RANDOM (each monster
 // rolled once, like the game), BEST CASE, AVERAGE CASE and WORST CASE, each
@@ -83,15 +82,14 @@ namespace Playtester.Editor
             public string PortraitLo = "", PortraitHi = "";    // the two reference players beside it
             public float Share;                                // how far from the lower one to the upper one, 0 to 1
 
-            // The player on the square: its point, and whether it is the guard
-            // (the opposite point). Handles is null for every other member.
+            // The player on the square: its point. Handles is null for every
+            // other member.
             public List<double> Handles;
-            public bool Guard;
             internal GameDefinition Game;                      // for its mixed portrait
         }
 
         // The members on the tab now. In One level with a player picked on
-        // the square: the Scout, that player, and the guard when it is on.
+        // the square: the Scout and that player.
         // Otherwise (Roguelite, or no square): Members.
         public static List<Member> Roster(ToolState state)
         {
@@ -99,21 +97,14 @@ namespace Playtester.Editor
             List<double> picked = state.Roguelite || game.Square == null ? null : SquareGoal.Picked(game);
             if (picked == null) return Members(game, state.ScalePoints);
             var members = new List<Member> { Scout() };
-            Member player = SquareMember(game, picked, false);
+            Member player = SquareMember(game, picked);
             if (player != null) members.Add(player);
-            Check check = SquareGoal.CheckOf(game);
-            Param guard = check != null ? check.Settings.Find(p => p.Id == SquareGoal.Guard) : null;
-            if (player != null && guard != null && guard.Value != 0)
-            {
-                Member opposite = SquareMember(game, PlayerSquare.Opposite(picked), true);
-                if (opposite != null) members.Add(opposite);
-            }
             return members;
         }
 
         // The player at a point of the square, made like the square check
         // makes it (PointPlay.Player).
-        static Member SquareMember(GameDefinition game, List<double> handles, bool guard)
+        static Member SquareMember(GameDefinition game, List<double> handles)
         {
             Persona p = PointPlay.Player(game, handles);
             if (p == null) return null;
@@ -131,15 +122,13 @@ namespace Playtester.Editor
             }
             return new Member
             {
-                Persona = p, Handles = handles, Guard = guard, Game = game,
-                Short = guard ? "GUARD" : "PLAYER",
-                Rank = (guard ? "THE GUARD " : "YOUR PLAYER ") + at,
+                Persona = p, Handles = handles, Game = game,
+                Short = "PLAYER",
+                Rank = "YOUR PLAYER " + at,
                 Name = SquareLook.NameOf(game, handles),
                 Motto = says,
                 Portrait = face != null ? PortraitOf(face.Persona) : "scout",
-                Tip = (guard
-                          ? "The guard at " + at + ", the opposite point. Its prices must stay in their ranges too. "
-                          : "Your player at " + at + ", the one the level is made for. ") + says,
+                Tip = "Your player at " + at + ", the one the level is made for. " + says,
             };
         }
 
@@ -919,7 +908,7 @@ namespace Playtester.Editor
             {
                 tooltip = who.Persona == null
                     ? "Albert walks his way here, step by step. Space pauses, Esc goes back."
-                    : (who.Handles != null ? (who.Guard ? "The guard at " : "Your player at ") + SquareLook.At(who.Handles)
+                    : (who.Handles != null ? "Your player at " + SquareLook.At(who.Handles)
                        : who.Scale != null ? "The player at " + who.Point + " on the " + who.Scale.Name.ToLowerInvariant() + " scale"
                        : "The " + who.Persona.Name.ToLowerInvariant()) +
                       " plays the level here, step by step. Space pauses, Esc goes back.",

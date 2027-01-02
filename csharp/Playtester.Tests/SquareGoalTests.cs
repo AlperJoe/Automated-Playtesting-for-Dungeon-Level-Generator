@@ -216,16 +216,13 @@ namespace Playtester.Tests
             // Every value comes back on a fresh copy of the game.
             SquareGoal.Pick(game, new[] { 100.0, 50.0 });
             SetRange(game, "hp_at_exit", 1, 5);
-            check.Settings.Find(p => p.Id == "guard").Value = 1;
-            SetRange(game, "caution_steps", 2, 30);
             GameDefinition fresh = WithTable();
             List<ValueEntry> kept = DesignerValues.Capture(game);
             CheckEq(DesignerValues.Apply(fresh, kept), kept.Count, "every value is used");
             CheckList(SquareGoal.Picked(fresh), new[] { 100.0, 50.0 }, "the point comes back");
             CheckEq(RangeOf(fresh, "hp_at_exit"), "1 to 5", "with the designer's range");
-            CheckEq(RangeOf(fresh, "caution_steps"), "2 to 30", "and the guard's");
-            CheckEq(Def.Setting(SquareGoal.CheckOf(fresh), "guard", 0), 1, "and the guard is on");
-            foreach (string path in new[] { "check/square/enabled", "check/square/fight", "check/square/treasure", "check/square/guard",
+            Check(!SquareGoal.CheckOf(fresh).Settings.Exists(p => p.Id == "guard"), "the guard was removed on 2 January");
+            foreach (string path in new[] { "check/square/enabled", "check/square/fight", "check/square/treasure",
                                             "square/hp_at_exit/min", "square/hp_at_exit/max", "square/on_shortest_way:treasure/max" })
                 Check(kept.Exists(e => e.Path == path), "the value " + path);
             SquareGoal.Clear(fresh);
@@ -326,24 +323,11 @@ namespace Playtester.Tests
                 SetRange(game, "on_shortest_way:treasure", 0, 7);
                 Check(On(rich).Passed, "with any number allowed it passes");
 
-                // The guard: the opposite player must pass too.
+                // Only the chosen point plays for the check.
                 SquareGoal.Pick(game, new[] { 100.0, 50.0 });
-                CheckEq(RangeOf(game, "caution_steps"), "6 to 20", "the guard's range starts from its own default");
-                SetRange(game, "hp_at_exit", 0, 40);
-                check.Settings.Find(p => p.Id == "guard").Value = 1;
-                PointRow coward = t.At(new[] { 0.0, 50.0 });
-                CheckEq(SquareGoal.Passing(game), Enumerable.Range(0, t.Levels).Count(i => t.At(new[] { 100.0, 50.0 }).Reached[i] && coward.Reached[i] &&
-                                                        coward.Prices["caution_steps"][i] >= 6 && coward.Prices["caution_steps"][i] <= 20), "the count includes the guard");
-                Check(SquareGoal.Offers(game, "caution_steps") != null, "its range has offered values");
+                CheckEq(RangeOf(game, "caution_steps"), "0 to 0", "the opposite point's price gets no range");
                 for (int i = 0; i < 12; ++i)
-                {
-                    CheckResult r = On(i);
-                    int steps = coward.Prices["caution_steps"][i];
-                    CheckEq(r.Square.Count, 2, "level " + i + ": the guard plays too");
-                    Check(r.Square[1].Guard && r.Square[1].Handles.SequenceEqual(new[] { 0.0, 50.0 }), "level " + i + ": at the opposite point");
-                    CheckEq(r.Square[1].Prices[0].Value, steps, "level " + i + ": its price as in the table");
-                    CheckEq(r.Passed, r.Square[0].Passed && steps >= 6 && steps <= 20, "level " + i + ": both have to pass");
-                }
+                    CheckEq(On(i).Square.Count, 1, "level " + i + ": only the chosen point plays");
 
                 // At (50, 50) there is nothing to test, and a goal that cannot
                 // be read never lets a level through.
@@ -406,25 +390,16 @@ namespace Playtester.Tests
 
                         // Its numbers are the table's.
                         SideCard card = report.SideCard;
-                        PointRow row = t.At(at), opposite = t.At(PlayerSquare.Opposite(at));
+                        PointRow row = t.At(at);
                         List<string> used = SquareGoal.Used(q, at).Select(d => d.Id).ToList();
                         var others = q.MeasuresAt(at).Select(m => m.Id).Concat(q.FactsAt(at).Select(f => f.Fact)).Except(used).ToList();
                         CheckList(card.Others.Select(o => o.Id).ToList(), others, what + "the prices that do not decide");
                         foreach (PriceReading o in card.Others)
                             CheckEq(o.Value, (o.IsFact ? t.Facts[o.Id] : row.Prices[o.Id])[i], what + o.Id);
-                        CheckList(card.OppositeHandles, PlayerSquare.Opposite(at), what + "the opposite point");
-                        CheckEq(card.OppositeReached, opposite.Reached[i], what + "the opposite player reached the exit");
-                        CheckList(card.Opposite.Where(o => !o.IsFact).Select(o => o.Id).ToList(), opposite.Prices.Keys.ToList(), what + "every price of the opposite point");
-                        foreach (PriceReading o in card.Opposite)
-                        {
-                            CheckEq(o.Value, (o.IsFact ? t.Facts[o.Id] : opposite.Prices[o.Id])[i], what + "opposite " + o.Id);
-                            Check(!o.Decides, what + "without a guard it decides nothing");
-                        }
 
                         int near = 0, same = 0, within = 0;
                         var deaths = new HashSet<string>();
                         if (!row.Reached[i]) deaths.Add(SquareGoal.At(at));
-                        if (!opposite.Reached[i]) deaths.Add(SquareGoal.At(card.OppositeHandles));
                         for (int f = -5; f <= 5; f += 5)
                             for (int h = -5; h <= 5; h += 5)
                             {
@@ -472,12 +447,6 @@ namespace Playtester.Tests
                     GenerationLoop.AddSideCard(game, kept);
                     Check(kept.Passed && kept.SideCard.Deaths.Count > 0, "a level passes although a player beside the point dies");
                 }
-
-                // With the guard on, its deciding price has its range here too.
-                SquareGoal.Pick(game, new[] { 100.0, 50.0 });
-                check.Settings.Find(p => p.Id == "guard").Value = 1;
-                PriceReading guard = SquareGoal.Card(game, source.Generate(game, t.Seeds[0]), t.Seeds[0]).Opposite.Find(o => o.Id == "caution_steps");
-                Check(guard.Decides && guard.Min == 6 && guard.Max == 20, "the guard's price shows its range");
 
                 SquareGoal.Clear(game);
                 Check(SquareGoal.Card(game, source.Generate(game, t.Seeds[0]), t.Seeds[0]) == null, "no card when the goal is off");

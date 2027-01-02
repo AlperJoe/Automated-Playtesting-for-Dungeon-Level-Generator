@@ -23,10 +23,10 @@
 // All of this is read from the point table (PointTable), so nothing here
 // plays a game except Run and Card.
 //
-// Other players only inform (SideCard), but the designer can turn the
-// opposite point into a guard: it must reach the goal too, with its own
-// deciding prices in their ranges. A price of the opposite point is never a
-// price of the point itself, so both can keep their range on the measure.
+// Other players only inform (SideCard). The opposite point and the guard
+// were removed on 2 January: the price is already measured against the same
+// point without the wish, so the opposite player added nothing to whether a
+// level fits the chosen player.
 
 using System;
 using System.Collections.Generic;
@@ -82,7 +82,6 @@ namespace Playtester.Core
     public class SquarePlayer
     {
         public List<double> Handles = new List<double>();
-        public bool Guard;                                              // the opposite point, not the chosen one
         public bool Reached, Died;
         public List<PriceReading> Prices = new List<PriceReading>();    // the ones that decide
         public List<SquareFailure> Failures = new List<SquareFailure>();
@@ -96,9 +95,6 @@ namespace Playtester.Core
     {
         public List<double> Handles = new List<double>();               // the chosen point
         public List<PriceReading> Others = new List<PriceReading>();    // its prices and facts that do not decide
-        public List<double> OppositeHandles = new List<double>();
-        public bool OppositeReached;
-        public List<PriceReading> Opposite = new List<PriceReading>();  // every price and fact of the opposite point
         public int Neighbours;          // the points within 5 on each scale, up to 8
         public int SamePrices;          // of those, how many have the same deciding prices
         public int InRange;             // of those, how many reach the goal with every price in the chosen point's ranges
@@ -112,7 +108,7 @@ namespace Playtester.Core
 
         // The settings of the check besides its handles, which have the ids
         // of the scales.
-        public const string Enabled = "enabled", Guard = "guard";
+        public const string Enabled = "enabled";
 
         // ── What decides at a point ─────────────────────────────────────────
 
@@ -202,7 +198,7 @@ namespace Playtester.Core
         }
 
         // How many development levels pass the goal as the designer has set it
-        // now, with the guard when it is on. -1 without a point or a table.
+        // now. -1 without a point or a table.
         public static int Passing(GameDefinition game)
         {
             List<Asked> asked = AskedOf(game, false);
@@ -215,8 +211,8 @@ namespace Playtester.Core
 
         // The values that each end of a deciding price's range can move to at
         // the point the designer picked, by the id of the price or the map
-        // fact. Everything else stays at its default. The guard counts when
-        // it is on. The other side of each end runs to the lowest and the
+        // fact. Everything else stays at its default. The other side of each
+        // end runs to the lowest and the
         // highest value on the development levels, which is no limit. Null
         // when the price does not decide there.
         public static OfferedRange Offers(GameDefinition game, string id)
@@ -283,16 +279,13 @@ namespace Playtester.Core
             }
         }
 
-        // The chosen point, and the guard when it is on, with their ranges.
+        // The chosen point with its ranges.
         static List<Asked> AskedOf(GameDefinition game, bool defaults)
         {
             Check check = CheckOf(game);
             List<double> handles = Handles(game, check);
             if (handles == null || game.Square.Table?.At(handles) == null) return null;
-            var asked = new List<Asked> { new Asked(game.Square, handles, Used(game.Square, handles), defaults) };
-            List<double> opposite = PlayerSquare.Opposite(handles);
-            if (Def.Setting(check, Guard, 0) != 0) asked.Add(new Asked(game.Square, opposite, Used(game.Square, opposite), defaults));
-            return asked;
+            return new List<Asked> { new Asked(game.Square, handles, Used(game.Square, handles), defaults) };
         }
 
         // ── The designer's values ───────────────────────────────────────────
@@ -313,8 +306,8 @@ namespace Playtester.Core
             return game.Square.Scales.ConvertAll(s => (double)Def.Setting(check, s, (int)PlayerSquare.Middle));
         }
 
-        // The designer picks a point: the goal is on, the guard is off, and
-        // the ranges are the defaults of the point and of its opposite. The
+        // The designer picks a point: the goal is on, and the ranges are the
+        // defaults of the point. The
         // handles move to the nearest point of the table. False when the game
         // has no square goal or no table.
         public static bool Pick(GameDefinition game, IList<double> handles)
@@ -326,11 +319,9 @@ namespace Playtester.Core
             if (q.Table.At(at) == null) return false;
             for (int k = 0; k < at.Count; ++k) Set(check.Settings, q.Scales[k], (int)at[k]);
             Set(check.Settings, Enabled, 1);
-            Set(check.Settings, Guard, 0);
             foreach (PointMeasure m in q.Measures) SetRange(m.Range, 0, 0);
             foreach (PointFact f in q.Facts) SetRange(f.Range, f.DefaultMin, f.DefaultMax);
-            foreach (List<double> player in new[] { at, PlayerSquare.Opposite(at) })
-                foreach (DecidingPrice d in Used(q, player)) SetRange(d.Range, d.DefaultMin, d.DefaultMax);
+            foreach (DecidingPrice d in Used(q, at)) SetRange(d.Range, d.DefaultMin, d.DefaultMax);
             return true;
         }
 
@@ -362,12 +353,12 @@ namespace Playtester.Core
 
         // ── The check ───────────────────────────────────────────────────────
 
-        // Plays the chosen point, and the guard when it is on, beside the
-        // counterparts their deciding prices need, once each with the level's
+        // Plays the chosen point beside the counterparts its deciding prices
+        // need, once each with the level's
         // seed, and checks the ranges. With `fast` it stops at the first
         // failure: a map fact needs no game, so facts come first.
         //
-        // CheckResult.Square holds each player with its prices, their ranges
+        // CheckResult.Square holds the player with its prices, their ranges
         // and why it failed. Value is the first price of the chosen point and
         // Cells its way, so pointing at the rule shows that way.
         public static CheckResult Run(GameDefinition game, Level level, Check check, ulong seed, bool fast)
@@ -389,9 +380,7 @@ namespace Playtester.Core
                 return r;
             }
             var games = new Games(game, level, seed);
-            r.Square.Add(Play(games, handles, false, fast));
-            if (Def.Setting(check, Guard, 0) != 0 && (!fast || r.Square[0].Passed))
-                r.Square.Add(Play(games, PlayerSquare.Opposite(handles), true, fast));
+            r.Square.Add(Play(games, handles, fast));
             r.Passed = r.Square.TrueForAll(p => p.Passed);
             r.Reason = string.Join(" ", r.Square.Select(p => Words(p, Checks.GoalName(game))));
             if (r.Square[0].Prices.Count > 0) r.Value = r.Square[0].Prices[0].Value;
@@ -399,9 +388,9 @@ namespace Playtester.Core
             return r;
         }
 
-        static SquarePlayer Play(Games games, List<double> handles, bool guard, bool fast)
+        static SquarePlayer Play(Games games, List<double> handles, bool fast)
         {
-            var p = new SquarePlayer { Handles = handles, Guard = guard };
+            var p = new SquarePlayer { Handles = handles };
             List<DecidingPrice> used = Used(games.Game.Square, handles);
             foreach (DecidingPrice d in used)
             {
@@ -489,22 +478,14 @@ namespace Playtester.Core
             if (handles == null || q.Table?.At(handles) == null || Deciding(q, handles).Count == 0) return null;
             var games = new Games(game, level, seed);
             List<DecidingPrice> used = Used(q, handles);
-            var card = new SideCard { Handles = handles, OppositeHandles = PlayerSquare.Opposite(handles) };
+            var card = new SideCard { Handles = handles };
 
             foreach (PointMeasure m in q.MeasuresAt(handles))
                 if (!used.Exists(d => d.Measure == m)) card.Others.Add(games.Read(m, handles, false));
             foreach (PointFact f in q.FactsAt(handles))
                 if (!used.Exists(d => d.Fact == f)) card.Others.Add(games.Read(f, false));
 
-            bool guard = Def.Setting(CheckOf(game), Guard, 0) != 0;
-            List<DecidingPrice> theirs = Used(q, card.OppositeHandles);
-            card.OppositeReached = games.At(card.OppositeHandles).Result == PlayResult.Won;
-            foreach (PointMeasure m in q.MeasuresAt(card.OppositeHandles))
-                card.Opposite.Add(games.Read(m, card.OppositeHandles, guard && theirs.Exists(d => d.Measure == m)));
-            foreach (PointFact f in q.FactsAt(card.OppositeHandles))
-                card.Opposite.Add(games.Read(f, guard && theirs.Exists(d => d.Fact == f)));
-
-            var players = new List<List<double>> { handles, card.OppositeHandles };
+            var players = new List<List<double>> { handles };
             foreach (List<double> n in Neighbours(q, handles))
             {
                 ++card.Neighbours;
@@ -540,7 +521,7 @@ namespace Playtester.Core
         static string Words(SquarePlayer p, string exit)
         {
             var said = new List<string>();
-            string who = (p.Guard ? "The guard at " : "The player at ") + At(p.Handles);
+            string who = "The player at " + At(p.Handles);
             if (p.Game != null)
                 said.Add(who + (p.Reached ? " reached " + exit + "." : p.Died ? " died." : " did not reach " + exit + "."));
             else

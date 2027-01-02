@@ -974,7 +974,7 @@ namespace Playtester.Editor
                 Playtrace t = State.AgentGameOf(State.HoverCheck.Substring(ToolState.AgentPathPrefix.Length));
                 if (t != null) marks.Path = t.Path;
             }
-            // The way of the player on the square (or of the guard).
+            // The way of the player on the square.
             if (State.HoverCheck.StartsWith(ToolState.SquarePathPrefix, System.StringComparison.Ordinal))
             {
                 Playtrace t = State.SquareGame(ToolState.SquareHandles(State.HoverCheck.Substring(ToolState.SquarePathPrefix.Length)));

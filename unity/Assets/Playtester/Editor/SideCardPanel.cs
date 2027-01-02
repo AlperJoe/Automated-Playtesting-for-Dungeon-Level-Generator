@@ -8,8 +8,8 @@
 //   - WHAT IT PAID: each deciding price on this level, with the range it was
 //     asked for, and where this level stands among the development levels
 //     (PriceRange with a marker);
-//   - ALSO ON THIS LEVEL: its other prices, the opposite player, how many of
-//     the players around the point pay within the same ranges, and deaths.
+//   - ALSO ON THIS LEVEL: its other prices, how many of the players around
+//     the point pay within the same ranges, and deaths.
 // Everything comes from the check's result (CheckResult.Square) and the side
 // card (GenerationReport.SideCard); the bars come from the point table.
 
@@ -185,8 +185,7 @@ namespace Playtester.Editor
             return block;
         }
 
-        // The other prices, the opposite player, the players around the
-        // point, and deaths.
+        // The other prices, the players around the point, and deaths.
         static VisualElement Also(GameDefinition game, SideCard card)
         {
             var block = Section("ALSO ON THIS LEVEL", "information only");
@@ -199,24 +198,6 @@ namespace Playtester.Editor
                 block.Add(others);
             }
 
-            var opposite = new VisualElement();
-            opposite.AddToClassList("vg-sidecard__box");
-            var head = Widgets.Row("vg-sidecard__opposite");
-            var face = new BlendFace("vg-blend--round");
-            face.AddToClassList("vg-square__guard-face");
-            face.Show(game, card.OppositeHandles);
-            head.Add(face);
-            var words = new VisualElement();
-            words.Add(Theme.Text(SquareLook.NameOf(game, card.OppositeHandles) + "  " + SquareLook.At(card.OppositeHandles), "vg-heavy",
-                                 "vg-square__guard-name"));
-            var reached = Theme.Text(card.OppositeReached ? "reached the exit" : "did not reach the exit", "vg-body", "vg-sidecard__state");
-            reached.AddToClassList(card.OppositeReached ? "vg-sidecard__state--alive" : "vg-sidecard__state--dead");
-            words.Add(reached);
-            head.Add(words);
-            opposite.Add(head);
-            foreach (PriceReading r in card.Opposite) opposite.Add(Line(r));
-            block.Add(opposite);
-
             string near = card.SamePrices == 0
                 ? "None of the " + card.Neighbours + " players around the point pays the same prices."
                 : card.InRange + " of the " + card.SamePrices + " players around the point who pay the same prices stay within the ranges.";
@@ -224,7 +205,7 @@ namespace Playtester.Editor
 
             if (card.Deaths.Count == 0)
             {
-                var none = Theme.Text("No one died: not the player, its opposite or the players around it.", "vg-body", "vg-sidecard__line");
+                var none = Theme.Text("No one died: not the player or the players around it.", "vg-body", "vg-sidecard__line");
                 none.AddToClassList("vg-sidecard__state--alive");
                 block.Add(none);
             }

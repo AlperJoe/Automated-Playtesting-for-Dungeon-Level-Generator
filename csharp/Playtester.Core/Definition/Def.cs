@@ -183,7 +183,7 @@ namespace Playtester.Core
                     continue;
                 }
                 if (!c.NeedsAgents) Problem("check '" + c.Id + "' plays agents, so it must say NeedsAgents");
-                var needed = new List<string>(game.Square.Scales) { SquareGoal.Enabled, SquareGoal.Guard };
+                var needed = new List<string>(game.Square.Scales) { SquareGoal.Enabled };
                 foreach (string id in needed)
                     if (!c.Settings.Exists(p => p.Id == id)) Problem("check '" + c.Id + "' needs a setting '" + id + "'");
             }

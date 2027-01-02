@@ -19,7 +19,6 @@
 //   - WHAT IT MUST PAY: the deciding price of each side (SquareGoal), with
 //     what it was on the development levels (PriceRange). The designer drags
 //     the range's ends; each end stops where too few levels would be left;
-//   - the opposite player, which can be made a guard;
 //   - how many of the development levels keep the ranges, and GENERATE.
 //
 // Moving the point picks it at once (SquareGoal.Pick, with the point's
@@ -305,7 +304,6 @@ namespace Playtester.Editor
                 info.Add(Header(at));
                 info.Add(Wants());
                 info.Add(Pays(at));
-                info.Add(Guard(at));
                 info.Add(Passing());
                 var go = new VisualElement { tooltip = "Makes a level that this player keeps (G on the next page makes another)." };
                 go.AddToClassList("vg-square__go");
@@ -517,49 +515,8 @@ namespace Playtester.Editor
                 return "vs " + SquareLook.NameOf(game, other) + " at " + SquareLook.At(other);
             }
 
-            // The opposite player, and the switch that makes it a guard. With
-            // the guard on, what it must pay is listed under it.
-            VisualElement Guard(List<double> at)
-            {
-                var block = new VisualElement();
-                block.AddToClassList("vg-square__guard");
-                Check check = SquareGoal.CheckOf(game);
-                Param guard = check.Settings.Find(p => p.Id == SquareGoal.Guard);
-                List<double> opposite = PlayerSquare.Opposite(at);
-                var row = Widgets.Row("vg-square__guard-row");
-                var face = new BlendFace("vg-blend--round");
-                face.AddToClassList("vg-square__guard-face");
-                face.Show(game, opposite);
-                row.Add(face);
-                var words = new VisualElement();
-                words.AddToClassList("vg-square__guard-words");
-                words.Add(Theme.Text(SquareLook.NameOf(game, opposite), "vg-heavy", "vg-square__guard-name"));
-                words.Add(Theme.Text("The opposite player. As a guard, it must keep the level too.", "vg-body", "vg-square__note"));
-                row.Add(words);
-                row.Add(Widgets.Spacer());
-                if (guard != null)
-                {
-                    var localBinder = new Binder();
-                    row.Add(Widgets.Switch(() => guard.Value != 0, on =>
-                    {
-                        guard.Value = on ? 1 : 0;
-                        window.ValueChanged(on ? "Make the opposite a guard" : "No guard", false);
-                        // Built again on the next update, never inside the
-                        // click of the switch that is being replaced.
-                        info.schedule.Execute(BuildInfo);
-                    }, localBinder, "Makes the opposite player a guard: it must reach the exit and pay its own prices too."));
-                    updates.Add(localBinder.Run);
-                }
-                block.Add(row);
-                if (guard != null && guard.Value != 0)
-                    foreach (DecidingPrice d in SquareGoal.Used(game.Square, opposite))
-                        block.Add(Theme.Text("Must also pay: " + d.Label.ToLowerInvariant() + " " + d.DefaultMin + "–" + d.DefaultMax + " " +
-                                             SquareLook.Unit(d.Unit, d.DefaultMax), "vg-body", "vg-square__note"));
-                return block;
-            }
-
             // How many of the development levels keep the ranges, as they
-            // are set now, with the guard when it is on.
+            // are set now.
             VisualElement Passing()
             {
                 var row = Widgets.Row("vg-square__passing");
